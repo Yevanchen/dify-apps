@@ -64,6 +64,22 @@ Enterprise Application Control Plane based on [OpenShip](https://github.com/obli
 | `apps/dashboard/src/lib/sidebar-nav.test.ts` | Modified | Unit tests updated for the five-module enterprise rail and `/settings?tab=mcp` mutual exclusion. |
 | `apps/dashboard/src/components/sidebar.test.tsx` | Modified | Component tests updated for Dify Apps branding, enterprise rail entries, and `Health & logs` issue badge. |
 
+## Production-Ready Roadmap (Confirmed Boundary)
+
+Aligned with `Dify Enterprise 产品版图（内部讨论稿）` ([Feishu wiki](https://langgenius.feishu.cn/wiki/CWfxwjTAciM6pzkJnu2ccgwNnbb)): **Dify Portal** owns IAM, auditing, and enterprise app store listing; **Dify Apps** stays focused on the OpenShip-based hosting & deployment control plane.
+
+### In Scope (P0 / P1)
+
+1. **Enterprise SSO / SCIM & ForwardAuth Gateway (P0)**: Connect OIDC/SAML/SCIM via Dify Portal IAM and front internal apps with OpenResty ForwardAuth / oauth2-proxy so unauthenticated traffic cannot reach employee-built apps.
+2. **External Secrets Manager & Unified Log Redaction (P0)**: Integrate HashiCorp Vault / AWS Secrets Manager / KMS (`vault://` references) and enforce consistent `redactSecrets` across build logs, runtime stdout/stderr, and MCP responses.
+3. **Control-Plane HA & BYOC Data-Plane Isolation (P1)**: Move from single-node PGlite to HA PostgreSQL + Redis queue + S3/R2 object storage, and isolate customer BYOC VPC traffic over outbound tunnel / WireGuard / mTLS agents instead of exposing SSH port 22.
+4. **Production Observability, WORM Audit & Build Sandbox Hardening (P1/P2)**: Wire OpenTelemetry (logs/metrics/traces) + alerting, archive audit logs immutably (WORM / S3 Object Lock), isolate untrusted Docker/Vibe builds (rootless BuildKit / gVisor / dedicated build hosts), and add full API-backed E2E coverage.
+
+### Out of Scope / Deferred
+
+- **Ownership Handoff & Offboarding Token Revocation**: Owned by **Dify Portal IAM**, not implemented inside Dify Apps business logic.
+- **Enterprise Policy Guardrail / OPA Engine**: Absent in upstream OpenShip; deferred to future backlog TODO rather than blocking the current phase.
+
 ## Keeping Up With Upstream
 
 ```bash
