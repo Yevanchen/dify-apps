@@ -36,14 +36,14 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-it.each(["grid", "list"])("keeps catalog apps out of the project %s view", async (view) => {
+it.each(["grid", "list"])("shows both custom projects and template-installed apps in the unified project %s view (Option B)", async (view) => {
   localStorage.setItem("openship-projects-view", view);
   await act(async () => root.render(<I18nProvider><ModalProvider><ProjectsPage /></ModalProvider></I18nProvider>));
   expect(container.textContent).toContain("Custom website");
-  expect(container.textContent).not.toContain("Catalog automation");
-  expect(container.textContent).not.toContain("Draft catalog app");
+  expect(container.textContent).toContain("Catalog automation");
+  expect(container.textContent).toContain("Draft catalog app");
   expect(container.querySelector('a[href="/projects/custom"]')).not.toBeNull();
-  expect(container.querySelector('a[href="/projects/catalog"]')).toBeNull();
+  expect(container.querySelector('a[href="/projects/catalog"]')).not.toBeNull();
 });
 
 it("filters managed destinations independently of named servers with the same provider", async () => {

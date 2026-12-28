@@ -68,16 +68,14 @@ const HELP_SECTION: NavSection = {
 };
 
 /**
- * The Dify Apps control plane rail (Shape Up 1-month MVP, 3-person team).
- * Two sections, six entries — each 1:1 backed by a real OpenShip API/route:
- *   - Main: Projects (/projects, also /), Apps (/apps), Monitoring (/monitoring).
+ * The Dify Apps control plane rail (Shape Up 1-month MVP, Option B — Zeabur-aligned).
+ * Two sections, five entries — each 1:1 backed by a real OpenShip API/route:
+ *   - Main: Projects (/projects, also / and /apps), Monitoring (/monitoring).
  *   - Infrastructure: Cloud providers (/providers), Servers (/servers), Backups (/backups).
  *
- * Low-frequency entries (CLI & MCP, Settings, Audit log) live under the
- * bottom-left account menu popover rather than occupying primary rail slots.
- * Personal SaaS entries (billing, referrals, emails, support) and v1 no-gos
- * (actions CI runner, jobs cron scheduler, assistant, empty /domains,
- * billing-redirect /resources) stay off the rail.
+ * One-click databases/templates live under + New Project / project topology instead
+ * of a competing parallel `Apps` rail tab. Low-frequency entries (CLI & MCP,
+ * Settings, Audit log) live under the bottom-left account menu popover.
  *
  * The parameters keep the original signature so callers need no change.
  */
@@ -90,8 +88,7 @@ export function getNavSections(
     {
       section: "main",
       items: [
-        { key: "projects", href: "/projects", icon: "project", alsoAt: ["/"] },
-        { key: "apps", href: "/apps", icon: "grid" },
+        { key: "projects", href: "/projects", icon: "project", alsoAt: ["/", "/apps"] },
         { key: "monitoring", href: "/monitoring", icon: "activity", alsoAt: ["/issues"] },
       ],
     },

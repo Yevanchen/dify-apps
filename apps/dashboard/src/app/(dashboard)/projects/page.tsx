@@ -23,10 +23,7 @@ export default function ProjectsPage() {
   const { t } = useI18n();
   const { selfHosted } = usePlatform();
   const { projects: allProjects, loading, removeProject } = useDashboardHome();
-  const projects = useMemo(
-    () => allProjects.filter(project => !project.isApp),
-    [allProjects],
-  );
+  const projects = allProjects;
   const copy = t.dashboard.pages.projects;
   const countCopy = t.projects.list;
   const searchLabel = copy.searchPlaceholder;

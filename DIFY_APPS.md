@@ -55,26 +55,27 @@ Enterprise Application Control Plane based on [OpenShip](https://github.com/obli
 | `apps/dashboard/src/lib/product-view.ts` | Modified | `DIFY_APPS_BRAND`; `brandNameFor` returns "Dify Apps" for the platform shell (mail shell keeps `<brand> Mail`). |
 | `apps/dashboard/src/components/i18n-provider.tsx` | Modified | Updated doc comment for `useBrandName`. |
 | `apps/dashboard/src/components/logo.tsx` | Modified | Dify Apps geometric mark (SVG, Dify tokens); `Logo` props unchanged. |
-| `apps/dashboard/src/lib/sidebar-nav.ts` | Modified | Slimmed 2-group, 6-item Shape Up rail (`Main`: `Projects` `/projects` `alsoAt: ["/"]`, `Apps` `/apps`, `Monitoring` `/monitoring` `alsoAt: ["/issues"]`; `Infrastructure`: `Cloud providers` `/providers`, `Servers` `/servers`, `Backups` `/backups`). Drops `/resources` (billing redirect), `/domains` (empty `<div />`), `/jobs`, `/actions`, `/assistant`, `/emails`, `/billing`, `/referrals`, `/support`, and top-level `CLI & MCP`. |
-| `apps/dashboard/src/components/sidebar.tsx` | Modified | Counts follow `projects`, `apps`, and `monitoring`; adds `CLI & MCP` (`/settings?tab=mcp`), `Settings` (`/settings`), and `Audit log` (`/audit`) inside the bottom-left account menu popover (available both with and without multiple orgs); billing badge and pending-checkout read removed. |
+| `apps/dashboard/src/lib/sidebar-nav.ts` | Modified | Slimmed 2-group, 5-item Shape Up + Option B rail (`Main`: `Projects` `/projects` `alsoAt: ["/", "/apps"]`, `Monitoring` `/monitoring` `alsoAt: ["/issues"]`; `Infrastructure`: `Cloud providers` `/providers`, `Servers` `/servers`, `Backups` `/backups`). Drops `/apps` as a separate parallel tab (aligned with Zeabur's single `Projects` mental model), plus `/resources`, `/domains`, `/jobs`, `/actions`, `/assistant`, `/emails`, `/billing`, `/referrals`, `/support`, and top-level `CLI & MCP`. |
+| `apps/dashboard/src/components/sidebar.tsx` | Modified | Unified `projects` count (`projects + apps`), keeps `Projects` lit on `/apps` and `/projects/[id]` (no `/apps` rewrite), and adds `CLI & MCP` (`/settings?tab=mcp`), `Settings` (`/settings`), and `Audit log` (`/audit`) inside the bottom-left account menu popover (available with or without orgs); billing badge and pending-checkout read removed. |
+| `apps/dashboard/src/app/(dashboard)/projects/page.tsx` & `page.test.tsx` | Modified | Removed `.filter(project => !project.isApp)` so code repos and template-installed services render in one unified Zeabur-style `Projects` list; updated unit test to assert unified grid and list views. |
 | `apps/dashboard/src/components/dashboard-shell.tsx` | Modified | Mobile backdrop uses `--th-overlay`. |
-| `apps/dashboard/src/app/(dashboard)/DashboardHomeClient.tsx` | Modified | Streamlined control-plane home: managed applications, CLI & MCP quick connect, updates, and catalog (removed fabricated `GovernanceSummary` KPI strip & `GuardrailsCard`). |
+| `apps/dashboard/src/app/(dashboard)/DashboardHomeClient.tsx` | Modified | Streamlined control-plane home showing unified `projects` list alongside CLI & MCP quick connect, updates, and catalog (removed fabricated `GovernanceSummary` KPI strip & `GuardrailsCard`). |
 | `apps/dashboard/src/i18n/locales/{ar,de,en,es,fr,ja,pt,ru,tr,zh}/dashboard.json` | Modified | New `nav.*`, `nav.sections.*` and `controlPlane.*` strings across all 10 locales. |
 | `apps/dashboard/src/app/layout-icons.test.tsx` | Modified | Asserts SSR `<html>` background uses `DIFY_PAGE_BACKGROUND` and never legacy OpenShip hex values. |
-| `apps/dashboard/src/lib/sidebar-nav.test.ts` | Modified | Unit tests updated for the 6-item Shape Up rail (`main` + `infrastructure`), `alsoAt` matching, and exclusion of dropped/demoted entries. |
-| `apps/dashboard/src/components/sidebar.test.tsx` | Modified | Component tests updated for Dify Apps branding, 6-item rail active states, `Monitoring` issue badge, and bottom-left account menu popover (`CLI & MCP`, `Settings`, `Audit log`). |
+| `apps/dashboard/src/lib/sidebar-nav.test.ts` | Modified | Unit tests updated for the 5-item Shape Up + Option B rail (`main` + `infrastructure`), `alsoAt` matching (`/`, `/apps`, `/issues`), and exclusion of dropped/demoted entries. |
+| `apps/dashboard/src/components/sidebar.test.tsx` | Modified | Component tests updated for Dify Apps branding, 5-item rail active states, unified `Projects` count, `Monitoring` issue badge, and bottom-left account menu popover (`CLI & MCP`, `Settings`, `Audit log`). |
 
-## Shape Up 1-Month MVP Sidebar Boundary (3-Person Team)
+## Shape Up 1-Month MVP Sidebar Boundary (3-Person Team, Option B)
 
-Applied **First Principles**, **Musk's Five-Step Process**, and **Basecamp Shape Up** boundaries against OpenShip's real 16-item upstream rail and route handlers:
+Applied **First Principles**, **Musk's Five-Step Process**, and **Basecamp Shape Up** boundaries against OpenShip's real 16-item upstream rail and route handlers, then applied **Option B** to eliminate the confusing `Projects (!isApp)` vs `Apps (isApp)` split:
 
-- **Primary Rail (6 items, 100% backed by real OpenShip APIs)**:
-  - **Main**: `Projects` (`/projects`, also `/` landing), `Apps` (`/apps`, managed DBs/one-click services), `Monitoring` (`/monitoring`, real `IssuesView`).
+- **Primary Rail (5 items, 100% backed by real OpenShip APIs, Zeabur-aligned)**:
+  - **Main**: `Projects` (`/projects`, `alsoAt: ["/", "/apps"]` — unified list for both code repos and template-installed services), `Monitoring` (`/monitoring`, real `IssuesView`).
   - **Infrastructure**: `Cloud providers` (`/providers`), `Servers` (`/servers`), `Backups` (`/backups`).
 - **Bottom-left Account Menu (demoted from main rail)**: `CLI & MCP` (`/settings?tab=mcp`), `Settings` (`/settings`), `Audit log` (`/audit`), plus workspace switcher and sign out.
 - **Explicitly Cut / Deferred ("We don't do that")**:
-  - `Emails` (use enterprise mail), `Assistant` (belongs to Dify Teams / Dify Agent), `Billing` & `Referrals` (internal enterprise control plane, owned by Dify Portal), `Support` (internal IT/Feishu), `Actions` CI runner (use GitHub Actions / GitLab CI), `Jobs` generic cron scheduler (use Dify Workflow / Temporal; backup schedules stay in `Backups`).
-  - Fabricated `Governance Alerts`, `Ownership Handoff` (belongs to Dify Portal IAM), `Policy Guardrails / OPA` (v1.1 TODO), standalone `/resources` (actually redirects to `/billing` in OpenShip), and standalone `/domains` (actually an empty `<div />` in OpenShip; domains & ForwardAuth SSO belong inside each project).
+  - Separate `Apps` (`/apps`) parallel rail tab (templates & DBs live in `+ New Project` → Templates and project topology `+ Add service`), `Emails`, `Assistant`, `Billing` & `Referrals`, `Support`, `Actions` CI runner, `Jobs` generic cron scheduler.
+  - Fabricated `Governance Alerts`, `Ownership Handoff` (belongs to Dify Portal IAM), `Policy Guardrails / OPA` (v1.1 TODO), standalone `/resources` (actually redirects to `/billing`), and standalone `/domains` (actually an empty `<div />`).
 - **What we deliberately add (0 extra top-level tabs)**: ① Dify Portal SSO + per-project ForwardAuth gate, ② Coding Agent MCP UX + mandatory Vault/`redactSecrets`, ③ control-plane HA + build sandbox isolation + audit streaming to Portal, ④ unified Dify Design System.
 
 ## Production-Ready Roadmap (Confirmed Boundary)
@@ -87,6 +88,7 @@ Aligned with `Dify Enterprise 产品版图（内部讨论稿）` ([Feishu wiki](
 2. **External Secrets Manager & Unified Log Redaction (P0)**: Integrate HashiCorp Vault / AWS Secrets Manager / KMS (`vault://` references) and enforce consistent `redactSecrets` across build logs, runtime stdout/stderr, and MCP responses.
 3. **Control-Plane HA & BYOC Data-Plane Isolation (P1)**: Move from single-node PGlite to HA PostgreSQL + Redis queue + S3/R2 object storage, and isolate customer BYOC VPC traffic over outbound tunnel / WireGuard / mTLS agents instead of exposing SSH port 22.
 4. **Production Observability, WORM Audit & Build Sandbox Hardening (P1/P2)**: Wire OpenTelemetry (logs/metrics/traces) + alerting, archive audit logs immutably (WORM / S3 Object Lock), isolate untrusted Docker/Vibe builds (rootless BuildKit / gVisor / dedicated build hosts), and add full API-backed E2E coverage.
+5. **Decouple Pre-built Image Catalog from Oblien Cloud (P1)**: `apps/api/src/modules/images/images.service.ts` currently proxies `workspaces.images.list` from Oblien Cloud (degrading to custom image only when disconnected). Bundle a local/private-registry template manifest so air-gapped enterprise deployments stay 100% self-contained.
 
 ### Out of Scope / Deferred
 

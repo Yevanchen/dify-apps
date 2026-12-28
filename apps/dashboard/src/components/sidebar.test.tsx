@@ -112,12 +112,12 @@ it("keeps Support and Billing off the enterprise rail whether or not the account
   }
 });
 
-it("renders the Dify Apps brand, exact 6 primary rail links, and moves CLI & MCP, Settings, and Audit log to the account menu", async () => {
+it("renders the Dify Apps brand, exact 5 primary rail links, and moves CLI & MCP, Settings, and Audit log to the account menu", async () => {
   await render();
   expect(host.textContent).toContain("Dify Apps");
   const navHrefs = [...host.querySelectorAll("nav a")].map((el) => el.getAttribute("href"));
-  expect(navHrefs).toEqual(["/projects", "/apps", "/monitoring", "/providers", "/servers", "/backups"]);
-  for (const gone of ["/resources", "/domains", "/jobs", "/actions", "/assistant", "/settings", "/audit", "/settings?tab=mcp"]) {
+  expect(navHrefs).toEqual(["/projects", "/monitoring", "/providers", "/servers", "/backups"]);
+  for (const gone of ["/apps", "/resources", "/domains", "/jobs", "/actions", "/assistant", "/settings", "/audit", "/settings?tab=mcp"]) {
     expect(host.querySelector(`nav a[href="${gone}"]`)).toBeNull();
   }
   const trigger = host.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')!;
@@ -310,13 +310,13 @@ describe("Sidebar collapse", () => {
 });
 
 describe("Monitoring sidebar count", () => {
-  it("keeps the distinct project total alongside actionable issues, excluding updates", async () => {
+  it("keeps the unified distinct project total alongside actionable issues, excluding updates", async () => {
     mocks.projects.mockResolvedValue({
       success: true,
       projects: [{ id: "project-a" }, { id: "project-b", isApp: true }, { id: "project-a" }],
     });
     await render();
-    expect(host.querySelector('a[href="/projects"] .tabular-nums')?.textContent).toBe("1");
+    expect(host.querySelector('a[href="/projects"] .tabular-nums')?.textContent).toBe("2");
     expect(badge()?.textContent).toBe("3");
     expect(monitoring().textContent).toContain(baseDictionary.dashboard.nav.monitoring);
     await act(async () => sidebarToggle().click());

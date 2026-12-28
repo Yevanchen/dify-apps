@@ -33,7 +33,7 @@ export default function DashboardHomeClient({ initialData }: DashboardHomeClient
   const { t } = useI18n();
   const cp = t.dashboard.controlPlane;
   const { projects, loading } = useDashboardHome(initialData);
-  const sourceProjects = projects.filter((project) => !project.isApp);
+  const sourceProjects = projects;
   const attention = useAttentionFeed();
 
   return (

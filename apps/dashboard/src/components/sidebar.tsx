@@ -167,8 +167,7 @@ export function Sidebar({
     // Monitoring shows actionable issues and resources with security findings.
     if (isMonitoringKey(key))
       return (issueCounts?.outage ?? 0) + (issueCounts?.actionRequired ?? 0) + securityCount;
-    if (key === "projects") return navCounts?.projects ?? null;
-    if (key === "apps") return navCounts?.apps ?? null;
+    if (key === "projects") return navCounts ? navCounts.projects + navCounts.apps : null;
     return null;
   };
 
@@ -305,9 +304,7 @@ export function Sidebar({
   // `?tab=` is only meaningful for the mail rail's entries, which all share the
   // /emails route; every other item still matches by path (see isNavItemActive).
   const currentTab = searchParams.get("tab");
-  const navPathname = pathname.startsWith("/projects/") && navCounts?.appIds.has(pathname.split("/")[2] ?? "")
-    ? "/apps"
-    : pathname;
+  const navPathname = pathname;
 
   const label = (key: string, source?: "nav" | "mailTab") =>
     source === "mailTab"
