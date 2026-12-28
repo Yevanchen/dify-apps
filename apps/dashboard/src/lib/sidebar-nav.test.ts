@@ -69,7 +69,14 @@ describe("getNavSections (the Dify Apps control plane rail)", () => {
     expect(keysOf(find(s, "resources"))).toEqual(["managedResources", "backups"]);
     expect(keysOf(find(s, "domains"))).toEqual(["domainsRouting"]);
     expect(keysOf(find(s, "cliMcp"))).toEqual(["cliMcp"]);
-    expect(keysOf(find(s, "infraAudit"))).toEqual(["targets", "healthLogs", "audit", "settings"]);
+    expect(keysOf(find(s, "infraAudit"))).toEqual([
+      "providers",
+      "targets",
+      "jobs",
+      "healthLogs",
+      "audit",
+      "settings",
+    ]);
   });
 
   it("links every module to its route", () => {
@@ -84,7 +91,9 @@ describe("getNavSections (the Dify Apps control plane rail)", () => {
       backups: "/backups",
       domainsRouting: "/domains",
       cliMcp: "/settings?tab=mcp",
+      providers: "/providers",
       targets: "/servers",
+      jobs: "/jobs",
       healthLogs: "/monitoring",
       audit: "/audit",
       settings: "/settings",
@@ -118,6 +127,18 @@ describe("getNavSections (the Dify Apps control plane rail)", () => {
     expect(isNavItemActive(settings, "/settings", null)).toBe(true);
     expect(isNavItemActive(mcp, "/settings", "team")).toBe(false);
     expect(isNavItemActive(settings, "/settings", "team")).toBe(true);
+  });
+
+  it("lights Cloud providers and Jobs across their detail routes", () => {
+    const items = getNavSections(false, true).flatMap((section) => section.items);
+    const providers = items.find((item) => item.key === "providers")!;
+    const jobs = items.find((item) => item.key === "jobs")!;
+    expect(isNavItemActive(providers, "/providers", null)).toBe(true);
+    expect(isNavItemActive(providers, "/providers/hetzner", null)).toBe(true);
+    expect(isNavItemActive(providers, "/providers-legacy", null)).toBe(false);
+    expect(isNavItemActive(jobs, "/jobs", null)).toBe(true);
+    expect(isNavItemActive(jobs, "/jobs/new", null)).toBe(true);
+    expect(isNavItemActive(jobs, "/jobs-legacy", null)).toBe(false);
   });
 });
 

@@ -107,7 +107,9 @@ export function getNavSections(
     {
       section: "infraAudit",
       items: [
+        { key: "providers", href: "/providers", icon: "clouds" },
         { key: "targets", href: "/servers", icon: "server" },
+        { key: "jobs", href: "/jobs", icon: "clock" },
         { key: "healthLogs", href: "/monitoring", icon: "activity" },
         { key: "audit", href: "/audit", icon: "clipboard-list" },
         { key: "settings", href: "/settings", icon: "settings", excludeTabs: ["mcp"] },

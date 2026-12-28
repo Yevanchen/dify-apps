@@ -55,7 +55,7 @@ Enterprise Application Control Plane based on [OpenShip](https://github.com/obli
 | `apps/dashboard/src/lib/product-view.ts` | Modified | `DIFY_APPS_BRAND`; `brandNameFor` returns "Dify Apps" for the platform shell (mail shell keeps `<brand> Mail`). |
 | `apps/dashboard/src/components/i18n-provider.tsx` | Modified | Updated doc comment for `useBrandName`. |
 | `apps/dashboard/src/components/logo.tsx` | Modified | Dify Apps geometric mark (SVG, Dify tokens); `Logo` props unchanged. |
-| `apps/dashboard/src/lib/sidebar-nav.ts` | Modified | Five-module rail (Apps, Resources, Domains, CLI & MCP, Infrastructure & audit); `excludeTabs`; non-mail `?tab=` items match the raw query. Exports unchanged. |
+| `apps/dashboard/src/lib/sidebar-nav.ts` | Modified | Five-module rail (Apps, Resources, Domains, CLI & MCP, Infrastructure & audit — including `Cloud providers` (`/providers`) and `Jobs` (`/jobs`)); `excludeTabs`; non-mail `?tab=` items match the raw query. Exports unchanged. |
 | `apps/dashboard/src/components/sidebar.tsx` | Modified | Counts follow the new keys; billing badge and pending-checkout read removed. |
 | `apps/dashboard/src/components/dashboard-shell.tsx` | Modified | Mobile backdrop uses `--th-overlay`. |
 | `apps/dashboard/src/app/(dashboard)/DashboardHomeClient.tsx` | Modified | Control-plane home: governance summary, managed applications, CLI & MCP quick connect, guardrails, updates, catalog. |

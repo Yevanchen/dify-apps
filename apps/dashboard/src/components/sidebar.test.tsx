@@ -119,6 +119,23 @@ it("renders the Dify Apps brand and lights CLI, MCP & tokens on its settings tab
   expect(mcp?.textContent).toContain(baseDictionary.dashboard.nav.cliMcp);
 });
 
+it("renders Cloud providers and Jobs in the Infrastructure & audit rail with active state and no count badges", async () => {
+  mocks.pathname = "/providers/hetzner";
+  await render();
+  const providers = host.querySelector<HTMLAnchorElement>('nav a[href="/providers"]');
+  const jobs = host.querySelector<HTMLAnchorElement>('nav a[href="/jobs"]');
+  expect(providers?.textContent).toContain(baseDictionary.dashboard.nav.providers);
+  expect(providers?.getAttribute("aria-current")).toBe("page");
+  expect(providers?.querySelector(".tabular-nums")).toBeNull();
+  expect(jobs?.textContent).toContain(baseDictionary.dashboard.nav.jobs);
+  expect(jobs?.getAttribute("aria-current")).toBeNull();
+  expect(jobs?.querySelector(".tabular-nums")).toBeNull();
+
+  await navigate("/jobs/nightly-backup");
+  expect(host.querySelector('nav a[href="/providers"]')?.getAttribute("aria-current")).toBeNull();
+  expect(host.querySelector('nav a[href="/jobs"]')?.getAttribute("aria-current")).toBe("page");
+});
+
 it.each([
   { workspaceId: "managed-workspace" },
   { deployTarget: "cloud" },
