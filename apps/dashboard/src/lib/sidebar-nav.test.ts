@@ -54,53 +54,70 @@ const mailAt = (input: Partial<MailNavInput> = {}): NavSection[] =>
  */
 const ALL_TABS: readonly string[] = MAIL_TAB_KEYS;
 
-describe("getNavSections (the platform rail)", () => {
-  it("orders self-hosted navigation as main, infrastructure, then settings", () => {
+describe("getNavSections (the Dify Apps control plane rail)", () => {
+  const MODES: [boolean, boolean][] = [
+    [false, true],
+    [true, false],
+    [true, true],
+    [false, false],
+  ];
+
+  it("renders the five enterprise modules in order", () => {
     const s = getNavSections(false, true);
-    expect(sectionsOf(s)).toEqual(["main", "infrastructure", "settings"]);
-    expect(keysOf(find(s, "main"))).toEqual([
-      "home",
-      "projects",
-      "apps",
-      "issues",
-      "assistant",
-    ]);
-    expect(keysOf(find(s, "infrastructure"))).toEqual(["providers", "servers", "emails", "jobs", "actions", "backups"]);
-    expect(keysOf(find(s, "settings"))).toEqual(["settings", "billing", "audit"]);
-    expect(find(s, "settings")?.items.find(item => item.key === "billing")?.href).toBe("/billing/providers");
+    expect(sectionsOf(s)).toEqual(["apps", "resources", "domains", "cliMcp", "infraAudit"]);
+    expect(keysOf(find(s, "apps"))).toEqual(["overview", "applications", "catalog"]);
+    expect(keysOf(find(s, "resources"))).toEqual(["managedResources", "backups"]);
+    expect(keysOf(find(s, "domains"))).toEqual(["domainsRouting"]);
+    expect(keysOf(find(s, "cliMcp"))).toEqual(["cliMcp"]);
+    expect(keysOf(find(s, "infraAudit"))).toEqual(["targets", "healthLogs", "audit", "settings"]);
   });
 
-  it("links Emails once directly below Apps in Cloud and includes Billing before infrastructure", () => {
-    const s = getNavSections(true, false);
-    expect(keysOf(find(s, "main"))).toEqual(["home", "projects", "apps", "emails", "issues", "assistant"]);
-    expect(s.flatMap(section => section.items).filter(item => item.href === "/emails")).toHaveLength(1);
-    expect(sectionsOf(s)).toEqual(["main", "settings", "infrastructure", "help"]);
-    expect(find(s, "infrastructure")?.items.find((item) => item.key === "actions")).toMatchObject({
-      href: "/actions",
+  it("links every module to its route", () => {
+    const hrefs = Object.fromEntries(
+      getNavSections(false, true).flatMap((section) => section.items).map((item) => [item.key, item.href]),
+    );
+    expect(hrefs).toEqual({
+      overview: "/",
+      applications: "/projects",
+      catalog: "/apps",
+      managedResources: "/resources",
+      backups: "/backups",
+      domainsRouting: "/domains",
+      cliMcp: "/settings?tab=mcp",
+      targets: "/servers",
+      healthLogs: "/monitoring",
+      audit: "/audit",
+      settings: "/settings",
     });
-    expect(s.at(-1)?.items.at(-1)).toMatchObject({ key: "support", href: "/support" });
-    expect(keysOf(find(s, "settings"))).toEqual(["settings", "billing", "referrals", "audit"]);
-    expect(find(s, "settings")?.items.find((item) => item.key === "referrals")).toMatchObject({ href: "/referrals" });
-    expect(keysOf(find(s, "infrastructure"))).toEqual(["providers", "servers", "jobs", "actions", "backups"]);
-    expect(find(s, "settings")?.items.find(item => item.key === "billing")).toMatchObject({ href: "/billing", alsoAt: ["/resources"] });
   });
 
-  it("keeps Infrastructure before Settings on a cloud-linked self-hosted box", () => {
-    const s = getNavSections(true, true);
-    expect(sectionsOf(s)).toEqual(["main", "infrastructure", "settings", "help"]);
-    const keys = s.flatMap((x) => keysOf(x));
-    expect(keysOf(find(s, "infrastructure"))).not.toContain("resources");
-    expect(s.at(-1)?.items.at(-1)).toMatchObject({ key: "support", href: "/support" });
-    for (const host of ["servers", "emails", "jobs", "actions", "backups"]) {
-      expect(keys.indexOf(host), host).toBeLessThan(keys.indexOf("billing"));
+  it("is identical in every deploy mode, with or without support access", () => {
+    const reference = getNavSections(false, true);
+    for (const [isSaaS, selfHosted] of MODES) {
+      expect(getNavSections(isSaaS, selfHosted)).toEqual(reference);
+      expect(getNavSections(isSaaS, selfHosted, true)).toEqual(reference);
     }
-    expect(keysOf(find(s, "settings"))).toEqual(["settings", "billing", "referrals", "audit"]);
   });
 
-  it("keeps /emails in the platform rail", () => {
-    // Mail mode promotes the tabs, it doesn't move the page: an operator on the
-    // full platform still reaches mail the way they always did.
-    expect(keysOf(find(getNavSections(false, true), "infrastructure"))).toContain("emails");
+  it("keeps personal SaaS entries off the enterprise rail", () => {
+    for (const [isSaaS, selfHosted] of MODES) {
+      const keys = getNavSections(isSaaS, selfHosted, true).flatMap((x) => keysOf(x));
+      for (const personal of ["billing", "referrals", "emails", "support"]) {
+        expect(keys, personal).not.toContain(personal);
+      }
+    }
+  });
+
+  it("lights CLI, MCP & tokens or Settings, never both, on /settings", () => {
+    const items = getNavSections(false, true).flatMap((section) => section.items);
+    const mcp = items.find((item) => item.key === "cliMcp")!;
+    const settings = items.find((item) => item.key === "settings")!;
+    expect(isNavItemActive(mcp, "/settings", "mcp")).toBe(true);
+    expect(isNavItemActive(settings, "/settings", "mcp")).toBe(false);
+    expect(isNavItemActive(mcp, "/settings", null)).toBe(false);
+    expect(isNavItemActive(settings, "/settings", null)).toBe(true);
+    expect(isNavItemActive(mcp, "/settings", "team")).toBe(false);
+    expect(isNavItemActive(settings, "/settings", "team")).toBe(true);
   });
 });
 
@@ -425,12 +442,10 @@ describe("every rail label resolves in the English dictionary", () => {
   });
 });
 
-it("keeps Cloud space details under the single Plans & billing entry", () => {
+it("lights Managed resources across Cloud space detail pages", () => {
   const items = getNavSections(true, false).flatMap(section => section.items);
-  expect(items.filter(item => item.key === "billing")).toHaveLength(1);
-  expect(items.some(item => item.key === "resources")).toBe(false);
-  const billing = items.find(item => item.key === "billing")!;
-  for (const path of ["/billing", "/billing/plans", "/resources", "/resources/space-one"])
-    expect(isNavItemActive(billing, path, null)).toBe(true);
-  expect(isNavItemActive(billing, "/resources-legacy", null)).toBe(false);
+  const resources = items.find(item => item.key === "managedResources")!;
+  for (const path of ["/resources", "/resources/space-one"])
+    expect(isNavItemActive(resources, path, null)).toBe(true);
+  expect(isNavItemActive(resources, "/resources-legacy", null)).toBe(false);
 });

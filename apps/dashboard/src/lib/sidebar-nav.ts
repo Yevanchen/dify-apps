@@ -4,7 +4,9 @@ import type { IconName } from "@repo/ui/icons";
  * unit-testable without rendering a sidebar.
  *
  * Two products share one shell:
- *   - `getNavSections()`     → the full deploy platform.
+ *   - `getNavSections()`     → the Dify Apps enterprise control plane: five
+ *                              modules (Apps, Resources, Domains, CLI & MCP,
+ *                              Infrastructure & audit).
  *   - `getMailNavSections()` → Openship Mail: /emails' ten admin tabs promoted
  *                              to rail entries across three headings, plus the
  *                              host and settings rows an operator still needs.
@@ -17,7 +19,7 @@ import type { IconName } from "@repo/ui/icons";
  */
 
 
-import { canonicalMailTab, type MailTabKey } from "./mail-tabs";
+import { canonicalMailTab, MAIL_TAB_KEYS, type MailTabKey } from "./mail-tabs";
 
 export type NavIcon = IconName;
 
@@ -39,6 +41,11 @@ export interface NavItem {
    */
   tab?: string;
   /**
+   * Path items only: `?tab=` values owned by a sibling tab item on the same route.
+   * Settings lists `mcp` so it stays unlit while CLI, MCP & tokens is selected.
+   */
+  excludeTabs?: string[];
+  /**
    * Extra pathnames this item also owns, for the active highlight only — `href`
    * stays the canonical link. Openship Mail renders the mail console at `/` as
    * well as /emails (`(dashboard)/page.tsx`), and `/` is where login lands; with
@@ -55,62 +62,58 @@ export interface NavSection {
   items: NavItem[];
 }
 
-const EMAILS_ITEM: NavItem = { key: "emails", href: "/emails", icon: "mail" };
-
 const HELP_SECTION: NavSection = {
   section: "help",
   items: [{ key: "support", href: "/support", icon: "help-circle" }],
 };
 
-/** Build nav sections dynamically */
+/**
+ * The Dify Apps control plane rail. Identical in every deploy mode: an enterprise
+ * operator sees the same five modules whether the box is self-hosted, desktop or
+ * Cloud-linked, and personal-account entries (billing, referrals, mail, support)
+ * stay off the default rail. Their routes still resolve for direct links.
+ *
+ * The parameters keep the original signature so callers need no change.
+ */
 export function getNavSections(
-  isSaaS: boolean,
-  selfHosted: boolean,
-  supportAvailable = isSaaS,
+  _isSaaS: boolean,
+  _selfHosted: boolean,
+  _supportAvailable = _isSaaS,
 ): NavSection[] {
-  const cloudMail = isSaaS && !selfHosted;
-  const mainItems: NavItem[] = [
-    { key: "home", href: "/", icon: "home" },
-    { key: "projects", href: "/projects", icon: "project" },
-    { key: "apps", href: "/apps", icon: "grid" },
-    ...(cloudMail ? [EMAILS_ITEM] : []),
-    { key: "issues", href: "/monitoring", icon: "activity" },
-    { key: "assistant", href: "/assistant", icon: "assistant" },
-  ];
-  const settingsItems: NavItem[] = [
-    { key: "settings", href: "/settings", icon: "settings" },
-  ];
-  // Connected account statements stay local even without an OpenShip Cloud plan.
-  if (isSaaS) {
-    settingsItems.push({ key: "billing", href: "/billing", icon: "credit-card", alsoAt: ["/resources"] });
-    settingsItems.push({ key: "referrals", href: "/referrals", icon: "gift" });
-  } else {
-    settingsItems.push({ key: "billing", href: "/billing/providers", icon: "credit-card", alsoAt: ["/billing"] });
-  }
-  // Keep audit history alongside account settings and billing.
-  settingsItems.push({ key: "audit", href: "/audit", icon: "clipboard-list" });
-
-  const infraItems: NavItem[] = [
-    { key: "providers", href: "/providers", icon: "clouds" },
-    { key: "servers", href: "/servers", icon: "server" },
-    ...(cloudMail ? [] : [EMAILS_ITEM]),
-    { key: "jobs", href: "/jobs", icon: "clock" },
-    { key: "actions", href: "/actions", icon: "play-circle" },
-    { key: "backups", href: "/backups", icon: "database-backup" },
-  ];
-  // infraItems.push(
-  //   { key: "monitoring", href: "/monitoring", icon: Activity },
-  //   { key: "domains",    href: "/domains",    icon: Globe },
-  // );
-
-  const settings: NavSection = { section: "settings", items: settingsItems };
-  const infrastructure: NavSection = { section: "infrastructure", items: infraItems };
-  // Linked Cloud accounts keep the self-hosted navigation order.
   return [
-    { section: "main", items: mainItems },
-    ...(selfHosted ? [infrastructure, settings] : [settings, infrastructure]),
-    ...(supportAvailable ? [HELP_SECTION] : []),
-  ].filter((s) => s.items.length > 0);
+    {
+      section: "apps",
+      items: [
+        { key: "overview", href: "/", icon: "dashboard" },
+        { key: "applications", href: "/projects", icon: "project" },
+        { key: "catalog", href: "/apps", icon: "grid" },
+      ],
+    },
+    {
+      section: "resources",
+      items: [
+        { key: "managedResources", href: "/resources", icon: "database" },
+        { key: "backups", href: "/backups", icon: "database-backup" },
+      ],
+    },
+    {
+      section: "domains",
+      items: [{ key: "domainsRouting", href: "/domains", icon: "globe" }],
+    },
+    {
+      section: "cliMcp",
+      items: [{ key: "cliMcp", href: "/settings?tab=mcp", icon: "mcp", tab: "mcp" }],
+    },
+    {
+      section: "infraAudit",
+      items: [
+        { key: "targets", href: "/servers", icon: "server" },
+        { key: "healthLogs", href: "/monitoring", icon: "activity" },
+        { key: "audit", href: "/audit", icon: "clipboard-list" },
+        { key: "settings", href: "/settings", icon: "settings", excludeTabs: ["mcp"] },
+      ],
+    },
+  ];
 }
 
 /* ------------------------------------------------------------------ */
@@ -322,12 +325,18 @@ export function isNavItemActive(
   const owns = (path: string) => pathname === path || !!item.alsoAt?.includes(pathname);
 
   if (item.tab) {
-    // Compared canonical, not raw: the panel resolves a retired `?tab=` to the
-    // section that absorbed it, and an exact compare against the raw value would
-    // render that section with nothing in the rail lit. Bare /emails renders
-    // Overview, which is the null case `canonicalMailTab` already answers.
-    return owns(item.href.split("?")[0]) && canonicalMailTab(currentTab) === item.tab;
+    const path = item.href.split("?")[0];
+    // Mail entries compare canonical, not raw: the panel resolves a retired `?tab=`
+    // to the section that absorbed it, and an exact compare against the raw value
+    // would render that section with nothing in the rail lit. Bare /emails renders
+    // Overview, which is the null case `canonicalMailTab` already answers. Any
+    // other tab item (CLI, MCP & tokens on /settings) matches the raw query.
+    const tabMatches = (MAIL_TAB_KEYS as readonly string[]).includes(item.tab)
+      ? canonicalMailTab(currentTab) === item.tab
+      : currentTab === item.tab;
+    return owns(path) && tabMatches;
   }
+  if (currentTab && item.excludeTabs?.includes(currentTab)) return false;
   // Home is an exact match or it would swallow every route below it.
   if (item.href === "/") return pathname === "/";
   const path = item.href.split("?")[0];

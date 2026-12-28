@@ -10,7 +10,6 @@ import { useIssueCounts } from "@/hooks/useIssueCounts";
 import { Sidebar } from "./sidebar";
 import { SidebarLayoutProvider, useSidebarCollapseRequest } from "@/context/SidebarLayoutContext";
 import { DashboardPaymentsProvider, PendingCheckoutsProvider } from "./billing/PendingCheckoutsContext";
-import { invalidatePayments } from "@/lib/billing-events";
 import { WORKSPACE_NAME_CHANGED } from "@/lib/workspace-name";
 
 const mocks = vi.hoisted(() => ({
@@ -103,27 +102,33 @@ function PlanLayoutRequest() {
   return null;
 }
 
-it("shows Support last when the self-hosted account connects to Cloud, and removes it on disconnect", async () => {
+it("keeps Support and Billing off the enterprise rail whether or not the account connects to Cloud", async () => {
+  for (const connected of [false, true]) {
+    mocks.cloudConnected = connected;
+    await render();
+    expect(host.querySelector('nav a[href="/support"]')).toBeNull();
+    expect(host.querySelector('nav a[href^="/billing"]')).toBeNull();
+    expect(host.querySelector('nav a[href="/referrals"]')).toBeNull();
+  }
+});
+
+it("renders the Dify Apps brand and lights CLI, MCP & tokens on its settings tab", async () => {
   await render();
-  expect(host.querySelector('a[href="/support"]')).toBeNull();
-  mocks.cloudConnected = true;
-  await render();
-  const links = [...host.querySelectorAll('nav a[href]')];
-  expect(links.at(-1)?.getAttribute("href")).toBe("/support");
-  mocks.cloudConnected = false;
-  await render();
-  expect(host.querySelector('a[href="/support"]')).toBeNull();
+  expect(host.textContent).toContain("Dify Apps");
+  const mcp = host.querySelector('nav a[href="/settings?tab=mcp"]');
+  expect(mcp?.textContent).toContain(baseDictionary.dashboard.nav.cliMcp);
 });
 
 it.each([
   { workspaceId: "managed-workspace" },
   { deployTarget: "cloud" },
   { source: "cloud" },
-])("keeps Support reachable for an existing Cloud project when disconnected: %o", async (cloudProject) => {
+])("keeps the enterprise rail unchanged for an existing Cloud project when disconnected: %o", async (cloudProject) => {
   mocks.projects.mockResolvedValue({ success: true, projects: [{ id: "cloud-project", ...cloudProject }] });
   await render();
-  expect(host.querySelector('nav a[href="/support"]')).not.toBeNull();
+  expect(host.querySelector('nav a[href="/support"]')).toBeNull();
   expect(host.querySelector('nav a[href="/billing"]')).toBeNull();
+  expect(host.querySelector('nav a[href="/projects"]')).not.toBeNull();
   expect(mocks.projects).toHaveBeenCalledOnce();
 });
 
@@ -161,30 +166,13 @@ it("shows the saved workspace name even when the initial list is still loading",
   expect(mocks.organizations).toHaveBeenCalledOnce();
 });
 
-it("counts unpaid Cloud plans and Manage once in the sidebar and refreshes after payment changes", async () => {
+it("renders no billing link or pending-payment badge even when Cloud has pending checkouts", async () => {
   mocks.cloudConnected = true;
-  mocks.payments.mockResolvedValue({ data: { items: [
-    { id: "one", server: { id: "space-a" } },
-    { id: "two", server: { id: "space-a" } },
-    { id: "three", server: { id: "space-b" } },
-  ] } });
+  mocks.payments.mockResolvedValue({ data: { items: [{ id: "one", server: { id: "space-a" } }] } });
   mocks.management.mockResolvedValue({ data: { pendingCheckout: true, subscription: null, change: null } });
   await render({}, true);
-  const link = () => host.querySelector<HTMLAnchorElement>('a[href="/billing"]')!;
-  expect(link().querySelector(".tabular-nums")?.textContent).toBe("3");
-  expect(link().querySelector(".tabular-nums")?.className).toContain("text-danger");
-  expect(link().getAttribute("aria-label")).toContain("Pending: 3");
-  // The hub's nested provider reuses the organization-wide read.
-  expect(mocks.payments).toHaveBeenCalledOnce();
-  await act(async () => sidebarToggle().click());
-  expect(link().title).toContain("Pending: 3");
-  expect(link().querySelector(".tabular-nums")?.textContent).toBe("3");
-  mocks.payments.mockResolvedValue({ data: { items: [] } });
-  mocks.management.mockResolvedValue({ data: { pendingCheckout: false, subscription: null, change: null } });
-  await act(async () => invalidatePayments());
-  expect(link().getAttribute("aria-label")).toBeNull();
-  await act(async () => sidebarToggle().click());
-  expect(link().querySelector(".tabular-nums")).toBeNull();
+  expect(host.querySelector('a[href^="/billing"]')).toBeNull();
+  expect(host.querySelector('a[aria-label*="Pending"]')).toBeNull();
 });
 
 it("does not request payment data on an installation disconnected from Cloud", async () => {
@@ -293,9 +281,9 @@ describe("Monitoring sidebar count", () => {
     await render();
     expect(host.querySelector('a[href="/projects"] .tabular-nums')?.textContent).toBe("1");
     expect(badge()?.textContent).toBe("3");
-    expect(monitoring().textContent).toContain(baseDictionary.dashboard.nav.issues);
+    expect(monitoring().textContent).toContain(baseDictionary.dashboard.nav.healthLogs);
     await act(async () => sidebarToggle().click());
-    expect(monitoring().getAttribute("aria-label")).toBe("Monitoring: 3 issues");
+    expect(monitoring().getAttribute("aria-label")).toBe("Health & logs: 3 issues");
     expect(badge()?.textContent).toBe("3");
   });
 
@@ -306,7 +294,7 @@ describe("Monitoring sidebar count", () => {
     await act(async () => window.dispatchEvent(new Event("focus")));
     await act(async () => sidebarToggle().click());
     expect(badge()?.classList.contains("text-danger")).toBe(true);
-    expect(monitoring().getAttribute("aria-label")).toBe("Monitoring: 2 issues");
+    expect(monitoring().getAttribute("aria-label")).toBe("Health & logs: 2 issues");
     await render({ securityCount: 0 });
     expect(badge()).toBeNull();
   });

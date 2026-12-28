@@ -1,4 +1,25 @@
-<h1 align="center">Openship</h1>
+<h1 align="center">Dify Apps</h1>
+
+<p align="center">
+  <strong>Enterprise Application Control Plane based on <a href="https://github.com/oblien/openship">OpenShip</a></strong><br>
+  Govern, deploy, and operate enterprise Vibe-Coding tools and AI-built applications via <code>openship.json</code>, <code>compose.yaml</code>, CLI, and permission-scoped MCP.
+</p>
+
+<p align="center">
+  <a href="DIFY_APPS.md">Fork Overview (DIFY_APPS.md)</a> ·
+  <a href="demo/Dify-Apps.html">Standalone Prototype (demo/Dify-Apps.html)</a> ·
+  <a href="#quick-start">Quick Start</a> ·
+  <a href="#how-it-works">How It Works</a> ·
+  <a href="#interfaces">Interfaces</a> ·
+  <a href="LICENSE">Apache-2.0 License</a>
+</p>
+
+> [!NOTE]
+> **Upstream Attribution:** Dify Apps is forked from [`oblien/openship`](https://github.com/oblien/openship) (Apache License 2.0, base commit `6106bac0816b04be9f8a70d91b100175b1f42106`). Backend API, CLI, MCP, and `openship.json` / `compose.yaml` schemas stay aligned with upstream OpenShip, while the dashboard UI (`apps/dashboard`) adopts Dify Apps branding, design tokens, and enterprise information architecture. See [DIFY_APPS.md](DIFY_APPS.md) for fork scope and upstream sync details, and [demo/Dify-Apps.html](demo/Dify-Apps.html) for the standalone UI prototype.
+
+---
+
+<h2 align="center">Upstream OpenShip Reference</h2>
 
 <p align="center">
   Open-source, self-hostable deployment platform with built-in CI/CD.<br>

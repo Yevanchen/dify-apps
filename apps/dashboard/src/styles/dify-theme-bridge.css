@@ -1,0 +1,158 @@
+/*
+ * Dify Apps theme bridge.
+ *
+ * Remaps the OpenShip palette (--th-*, --st-*) and the shadcn bridge variables
+ * onto the Dify unified design tokens in ./dify-tokens/tokens.css
+ * (Mairuis/dify-entrepreneur-meta@517bea1, 2026-12-28-unified-design-system).
+ *
+ * Every value is a var() reference to a Dify semantic token, or a color-mix() of
+ * one. The Dify tokens switch per theme on <html data-theme>, so a single block
+ * covers light, dark and dim. `html:root` outranks both the generated
+ * theme-tokens.css selectors and the shadcn block that theme.css declares after
+ * this import. Personal appearance themes still win: they are inline styles on
+ * <html>.
+ */
+
+html:root {
+  /* Foreground overlays: hairlines, hovers and tints derived from primary text. */
+  --th-on-04: color-mix(in srgb, var(--color-text-primary) 4%, transparent);
+  --th-on-05: color-mix(in srgb, var(--color-text-primary) 5%, transparent);
+  --th-on-06: color-mix(in srgb, var(--color-text-primary) 6%, transparent);
+  --th-on-08: color-mix(in srgb, var(--color-text-primary) 8%, transparent);
+  --th-on-10: color-mix(in srgb, var(--color-text-primary) 10%, transparent);
+  --th-on-12: color-mix(in srgb, var(--color-text-primary) 12%, transparent);
+  --th-on-14: color-mix(in srgb, var(--color-text-primary) 14%, transparent);
+  --th-on-15: color-mix(in srgb, var(--color-text-primary) 15%, transparent);
+  --th-on-16: color-mix(in srgb, var(--color-text-primary) 16%, transparent);
+  --th-on-20: color-mix(in srgb, var(--color-text-primary) 20%, transparent);
+  --th-on-25: color-mix(in srgb, var(--color-text-primary) 25%, transparent);
+  --th-on-30: color-mix(in srgb, var(--color-text-primary) 30%, transparent);
+  --th-on-40: color-mix(in srgb, var(--color-text-primary) 40%, transparent);
+  --th-on-50: color-mix(in srgb, var(--color-text-primary) 50%, transparent);
+  --th-on-60: color-mix(in srgb, var(--color-text-primary) 60%, transparent);
+  --th-on-70: color-mix(in srgb, var(--color-text-primary) 70%, transparent);
+  --th-on-80: color-mix(in srgb, var(--color-text-primary) 80%, transparent);
+  --th-on-90: color-mix(in srgb, var(--color-text-primary) 90%, transparent);
+  --th-on-95: color-mix(in srgb, var(--color-text-primary) 95%, transparent);
+  --th-sf-01: var(--color-state-base-hover-subtle);
+  --th-sf-02: var(--color-state-base-hover-subtle);
+  --th-sf-03: var(--color-state-base-hover-subtle);
+  --th-sf-04: var(--color-state-base-hover);
+  --th-sf-05: var(--color-state-base-hover);
+  --th-sf-06: var(--color-state-base-hover);
+  --th-sf-08: var(--color-state-base-hover-alt);
+
+  /* Text */
+  --th-text-heading: var(--color-text-primary);
+  --th-text-title: var(--color-text-primary);
+  --th-text-strong: var(--color-text-secondary);
+  --th-text-body: var(--color-text-secondary);
+  --th-text-secondary: var(--color-text-tertiary);
+  --th-text-muted: var(--color-text-tertiary);
+  --th-text-label: var(--color-text-tertiary);
+  --th-text-hint: var(--color-text-placeholder);
+  --th-text-ghost: var(--color-text-quaternary);
+
+  /* Surfaces */
+  --th-bg-page: var(--color-background-body);
+  --th-bg-card: var(--color-components-panel-bg);
+  --th-bg-subtle: var(--color-state-base-hover-subtle);
+  --th-bg-hover: var(--color-state-base-hover);
+  --th-bg-inset: var(--color-background-section);
+  --th-card-bg: var(--color-components-panel-bg);
+  --th-card-on-page: var(--color-components-panel-bg);
+  --th-card-bg-solid: var(--color-components-panel-bg);
+  --th-card-bd: var(--color-divider-subtle);
+  --th-card-bd-hover: var(--color-divider-deep);
+  --th-card-shadow: none;
+  --th-overlay: var(--color-background-overlay);
+
+  /* Borders */
+  --th-bd-default: var(--color-divider-regular);
+  --th-bd-subtle: var(--color-divider-subtle);
+  --th-bd-strong: var(--color-divider-deep);
+  --th-bd-card: var(--color-divider-subtle);
+  --th-divider: var(--color-divider-regular);
+
+  /* Inputs */
+  --th-input-bg: var(--color-components-input-bg-normal);
+  --th-input-bd: var(--color-divider-regular);
+  --th-input-text: var(--color-components-input-text-filled);
+  --th-input-placeholder: var(--color-components-input-text-placeholder);
+  --th-input-bg-focus: var(--color-components-input-bg-active);
+  --th-input-bd-focus: var(--color-components-input-border-active);
+
+  /* Buttons: one solid Dify primary, no gradient accent. */
+  --th-btn-bg: var(--color-components-button-primary-bg);
+  --th-btn-text: var(--color-components-button-primary-text);
+  --th-btn-bg-hover: var(--color-components-button-primary-bg-hover);
+  --th-btn-accent-from: var(--color-components-button-primary-bg);
+  --th-btn-accent-via: var(--color-components-button-primary-bg);
+  --th-btn-accent-to: var(--color-components-button-primary-bg);
+  --th-btn-accent-text: var(--color-components-button-primary-text);
+  --th-btn-accent-highlight: transparent;
+  --th-btn-accent-shadow: var(--color-shadow-shadow-3);
+  --th-btn-accent-shadow-hover: var(--color-shadow-shadow-5);
+  --th-btn-ghost-bd: var(--color-components-button-secondary-border);
+  --th-btn-ghost-text: var(--color-components-button-secondary-text);
+  --th-btn-ghost-bd-hover: var(--color-components-button-secondary-border-hover);
+  --th-btn-ghost-text-hover: var(--color-text-primary);
+  --th-btn-ghost-bg-hover: var(--color-components-button-secondary-bg-hover);
+
+  /* Menus */
+  --th-dropdown-bg: var(--color-components-panel-bg);
+  --th-dropdown-bd: var(--color-components-panel-border);
+  --th-dropdown-shadow: var(--shadow-floating);
+  --th-spinner-track: var(--color-divider-regular);
+  --th-spinner-fill: var(--color-state-accent-solid);
+
+  /* Status */
+  --st-success-fg: var(--color-text-success);
+  --st-success-bg: var(--color-state-success-hover);
+  --st-success-bd: var(--color-state-success-active);
+  --st-danger-fg: var(--color-text-destructive);
+  --st-danger-bg: var(--color-state-destructive-hover);
+  --st-danger-bd: var(--color-state-destructive-border);
+  --st-warning-fg: var(--color-text-warning);
+  --st-warning-bg: var(--color-state-warning-hover);
+  --st-warning-bd: var(--color-state-warning-active);
+  --st-info-fg: var(--color-text-accent);
+  --st-info-bg: var(--color-state-accent-hover);
+  --st-info-bd: var(--color-state-accent-hover-alt);
+  --st-neutral-fg: var(--color-text-tertiary);
+  --st-neutral-bg: var(--color-components-badge-bg-gray-soft);
+  --st-neutral-bd: var(--color-divider-regular);
+  --st-success-solid: var(--color-state-success-solid);
+  --st-danger-solid: var(--color-state-destructive-solid);
+  --st-warning-solid: var(--color-state-warning-solid);
+  --st-info-solid: var(--color-state-accent-solid);
+  --st-neutral-solid: var(--color-util-colors-gray-gray-500);
+
+  /* shadcn bridge, mapped straight onto Dify semantics. */
+  --background: var(--color-background-body);
+  --foreground: var(--color-text-primary);
+  --card: var(--color-components-panel-bg);
+  --card-foreground: var(--color-text-primary);
+  --popover: var(--color-components-panel-bg);
+  --popover-foreground: var(--color-text-primary);
+  --primary: var(--color-components-button-primary-bg);
+  --primary-foreground: var(--color-components-button-primary-text);
+  --secondary: var(--color-components-button-secondary-bg);
+  --secondary-foreground: var(--color-components-button-secondary-text);
+  --muted: var(--color-state-base-hover);
+  --muted-foreground: var(--color-text-tertiary);
+  --accent: var(--color-state-base-hover);
+  --accent-foreground: var(--color-text-primary);
+  --destructive: var(--color-components-button-destructive-primary-bg);
+  --destructive-foreground: var(--color-components-button-destructive-primary-text);
+  --border: var(--color-divider-regular);
+  --input: var(--color-divider-deep);
+  --ring: var(--color-state-accent-solid);
+  --radius: var(--radius-card);
+}
+
+/* Selected rail entry: Dify accent tint instead of a neutral wash. */
+html .th-nav-item[aria-current="page"] {
+  color: var(--color-text-accent);
+  background-color: var(--color-state-accent-active);
+}

@@ -1,6 +1,5 @@
 import { reportCaughtError } from "@repo/core/diagnostics";
 import {
-  APPEARANCE_DEFAULTS,
   APPEARANCE_TOKENS,
   appearanceTheme,
   appearanceVariables,
@@ -9,6 +8,7 @@ import {
   type ThemeMode,
 } from "@repo/core";
 import { THEME_COOKIE, themeCookieValue, type ThemePreference } from "./theme-cookie";
+import { DIFY_PAGE_BACKGROUND } from "./dify-theme";
 
 export const APPEARANCE_CACHE_POINTER = "openship-appearance-owner";
 export const APPEARANCE_CHANGED = "openship:appearance-changed";
@@ -57,7 +57,7 @@ export function applyAppearance(preferences: AppearancePreferences, mode: ThemeM
   for (const [key, value] of Object.entries(variables)) root.style.setProperty(key, value);
   root.style.fontSize = variables["--appearance-font-size"] ?? "";
   root.style.backgroundColor =
-    custom?.tokens["--th-bg-page"] ?? APPEARANCE_DEFAULTS[mode]["--th-bg-page"];
+    custom?.tokens["--th-bg-page"] ?? DIFY_PAGE_BACKGROUND;
   for (const [key, face] of fontFaces) {
     if (!custom?.fonts.some((font) => key === `${custom.id}:${font.role}:${font.data}`)) {
       document.fonts.delete(face);

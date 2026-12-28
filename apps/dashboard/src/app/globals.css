@@ -3,7 +3,9 @@
 @import "streamdown/styles.css";
 @source "../../../../packages/ui/src/AppLogo.tsx";
 @source "../../node_modules/streamdown/dist/*.js";
-@import "../styles/fonts.css";
+/* Dify unified tokens (colors, --font-*, --radius-*, --shadow-*) load before the
+ * OpenShip theme so the bridge in theme.css can resolve against them. */
+@import "../styles/dify-tokens/tokens.css";
 @import "../styles/theme.css";
 @import "../styles/chart.css";
 @import "@repo/ui/desktop-titlebar.css";
@@ -124,9 +126,8 @@
   --radius-4xl: calc(var(--radius) + 20px);
 }
 
+/* --font-sans and --font-mono come from dify-tokens/tokens.css. */
 @theme inline {
-  --font-sans: "Gellix", "SF Arabic", system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", "Fira Code", Menlo, Consolas, monospace;
   --text-xs: 0.8125rem;
   --text-xs--line-height: 1.25rem;
 }

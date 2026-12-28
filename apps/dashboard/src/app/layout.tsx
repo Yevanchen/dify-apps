@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { APPEARANCE_DEFAULTS, runtimeTarget } from "@repo/core";
+import { runtimeTarget } from "@repo/core";
 import { CLOUD_ICON_BASE_URL, IconProvider, LOCAL_ICON_BASE_URL } from "@repo/ui/icons";
 import { cookies, headers } from "next/headers";
 import "@mindwire-ai/client/ui.css";
@@ -17,6 +17,7 @@ import { ModalProvider } from "@/context/ModalContext";
 import { DesktopChrome } from "@/components/desktop-chrome";
 import { DesktopInstanceLinks } from "@/components/instance/DesktopInstanceLinks";
 import { parseThemeCookie, THEME_COOKIE, THEME_HEADER } from "@/lib/theme-cookie";
+import { DIFY_PAGE_BACKGROUND } from "@/lib/dify-theme";
 import {
   baseDictionary,
   defaultLocale,
@@ -128,7 +129,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       lang={locale}
       dir={dir}
       data-theme={initialMode}
-      style={{ backgroundColor: APPEARANCE_DEFAULTS[initialMode]["--th-bg-page"] }}
+      style={{ backgroundColor: DIFY_PAGE_BACKGROUND }}
       suppressHydrationWarning
     >
       <head>

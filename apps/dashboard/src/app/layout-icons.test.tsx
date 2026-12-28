@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CLOUD_ICON_BASE_URL, Icon, iconAssetUrl, outlineModern } from "@repo/ui/icons";
 import { APPEARANCE_DEFAULTS } from "@repo/core";
+import { DIFY_PAGE_BACKGROUND } from "@/lib/dify-theme";
 
 const mocks = vi.hoisted(() => ({
   deployment: vi.fn(),
@@ -52,11 +53,13 @@ beforeEach(() => {
 });
 
 describe("dashboard theme before hydration", () => {
-  it.each(["light", "dim", "dark"] as const)("renders the saved %s palette on the server", async (mode) => {
+  it.each(["light", "dim", "dark"] as const)("renders the saved %s theme over the Dify body token", async (mode) => {
     mocks.themeCookie = `${mode}:${mode}`;
     const html = renderToStaticMarkup(await RootLayout({ children: null }));
     expect(html).toContain(`data-theme="${mode}"`);
-    expect(html).toContain(`background-color:${APPEARANCE_DEFAULTS[mode]["--th-bg-page"]}`);
+    expect(html).toContain(`background-color:${DIFY_PAGE_BACKGROUND}`);
+    // The legacy OpenShip page hex must not flash under the Dify body background.
+    expect(html).not.toContain(`background-color:${APPEARANCE_DEFAULTS[mode]["--th-bg-page"]}`);
   });
 
   it("reads the proxy's theme header when SSR cookies are unavailable", async () => {

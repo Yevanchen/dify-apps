@@ -25,7 +25,6 @@ import { projectsApi } from "@/lib/api";
 import { useSidebarCollapse } from "@/hooks/useSidebarCollapse";
 import { useSidebarLayout } from "@/context/SidebarLayoutContext";
 import { useIssueCounts } from "@/hooks/useIssueCounts";
-import { usePendingCheckouts } from "@/components/billing/PendingCheckoutsContext";
 import { countProjectCollections, getSidebarNavCountsRevision, subscribeSidebarNavCounts } from "@/lib/sidebar-nav-counts";
 import {
   getMailNavSections,
@@ -160,15 +159,16 @@ export function Sidebar({
   const [orgRoles, setOrgRoles] = useState<Record<string, string>>({});
   const [orgsLoaded, setOrgsLoaded] = useState(false);
   const [switchingOrgId, setSwitchingOrgId] = useState<string | null>(null);
-  const hasMonitoring = navSections.some(({ items }) => items.some(({ key }) => key === "issues"));
+  // "issues" is the mail rail's Monitoring row; "healthLogs" is the platform's.
+  const isMonitoringKey = (key: string) => key === "issues" || key === "healthLogs";
+  const hasMonitoring = navSections.some(({ items }) => items.some(({ key }) => isMonitoringKey(key)));
   const issueCounts = useIssueCounts(orgsLoaded && hasMonitoring ? activeOrgId : undefined);
-  const payments = usePendingCheckouts();
   const countFor = (key: string): number | null => {
     // Monitoring shows actionable issues and resources with security findings.
-    if (key === "issues")
+    if (isMonitoringKey(key))
       return (issueCounts?.outage ?? 0) + (issueCounts?.actionRequired ?? 0) + securityCount;
-    if (key === "projects" || key === "apps") return navCounts?.[key] ?? null;
-    if (key === "billing") return payments?.attentionCount ?? null;
+    if (key === "applications") return navCounts?.projects ?? null;
+    if (key === "catalog") return navCounts?.apps ?? null;
     return null;
   };
 
@@ -396,13 +396,11 @@ export function Sidebar({
                   const { key, href, icon: Icon, labelSource } = item;
                   const active = isNavItemActive(item, navPathname, currentTab);
                   const count = countFor(key);
-                  const attentionBadge = key === "issues" || key === "billing";
+                  const attentionBadge = isMonitoringKey(key);
                   const attentionLabel =
-                    key === "issues" && count != null && count > 0
+                    attentionBadge && count != null && count > 0
                       ? `${label(key, labelSource)}: ${count === 1 ? t.dashboard.home.oneIssue : interpolate(t.dashboard.home.manyIssues, { n: String(count) })}`
-                      : key === "billing" && count != null && count > 0
-                        ? `${label(key, labelSource)}: ${interpolate(t.billing.pendingPayments.count, { count: String(count) })}`
-                        : undefined;
+                      : undefined;
                   return (
                     <Link
                       key={key}

@@ -1,4 +1,6 @@
 @import "./theme-tokens.css";
+/* Dify Apps: remap the generated palette onto the Dify unified tokens. */
+@import "./dify-theme-bridge.css";
 
 /* Built-in palettes are generated from packages/core/src/appearance-defaults.json.
  * Keep semantic utilities and aliases here; personal themes override the same tokens. */

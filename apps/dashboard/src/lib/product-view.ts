@@ -33,10 +33,15 @@ export function isProductView(value: unknown): value is ProductView {
   return PRODUCT_VIEWS.includes(value as ProductView);
 }
 
+/** The platform shell's product name. A brand, so it is not translated. */
+export const DIFY_APPS_BRAND = "Dify Apps";
+
 /**
- * The product name to show in chrome: "OpenShip" or "OpenShip Mail". "Mail" is a
- * product suffix, not a translatable word (cf. Google Mail / Yahoo Mail), so it's
- * appended to the single `brand` string rather than forked across 9 dictionaries.
+ * The product name to show in chrome: "Dify Apps" on the platform shell, or
+ * "<brand> Mail" for the mail shell. "Mail" is a product suffix, not a
+ * translatable word (cf. Google Mail / Yahoo Mail), so it's appended to the
+ * single `brand` string rather than forked across 9 dictionaries. The mail shell
+ * keeps the dictionary brand so mail copy and tests stay on their own name.
  *
  * Lives HERE, not in i18n-provider.tsx, because `generateMetadata` in
  * app/layout.tsx calls it to build the document title. Every export of a
@@ -45,7 +50,7 @@ export function isProductView(value: unknown): value is ProductView {
  * "Attempted to call brandNameFor() from the server" on every page load.
  */
 export function brandNameFor(brand: string, view: ProductView): string {
-  return view === "mail" ? `${brand} Mail` : brand;
+  return view === "mail" ? `${brand} Mail` : DIFY_APPS_BRAND;
 }
 
 export type ResolveProductViewInput = {

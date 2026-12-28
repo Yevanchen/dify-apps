@@ -23,6 +23,7 @@ import {
   persistThemeCookie,
 } from "@/lib/appearance-runtime";
 import type { ThemePreference } from "@/lib/theme-cookie";
+import { DIFY_PAGE_BACKGROUND } from "@/lib/dify-theme";
 
 type Theme = ThemeMode | "system";
 interface ThemeContextValue {
@@ -288,7 +289,8 @@ export function ThemeProvider({
 }
 /** Uses the same cached variables as the runtime painter, before styles/hydration arrive. */
 export function ThemeScript({ initialTheme }: { initialTheme?: ThemePreference | null }) {
-  const script = `(${bootAppearance.toString()})(${JSON.stringify(Object.fromEntries(Object.entries(APPEARANCE_DEFAULTS).map(([mode, values]) => [mode, { "--th-bg-page": values["--th-bg-page"] }])))},${JSON.stringify(APPEARANCE_TOKENS.map(({ key, type }) => ({ key, type })))},${JSON.stringify(initialTheme ?? null)});`;
+  // Every mode paints the Dify body token, never the legacy hex page color.
+  const script = `(${bootAppearance.toString()})(${JSON.stringify(Object.fromEntries(Object.keys(APPEARANCE_DEFAULTS).map((mode) => [mode, { "--th-bg-page": DIFY_PAGE_BACKGROUND }])))},${JSON.stringify(APPEARANCE_TOKENS.map(({ key, type }) => ({ key, type })))},${JSON.stringify(initialTheme ?? null)});`;
   return (
     <script dangerouslySetInnerHTML={{ __html: script.replaceAll("</script", "<\\/script") }} />
   );

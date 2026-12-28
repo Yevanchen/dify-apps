@@ -42,7 +42,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         <UiIcon name="menu" className="size-5" aria-hidden="true" />
       </button>
     </header>
-    {mobileOpen && <div aria-hidden="true" className="fixed inset-0 z-40 touch-none bg-black/40 md:hidden" onClick={() => setMobileOpen(false)} />}
+    {mobileOpen && <div aria-hidden="true" className="fixed inset-0 z-40 touch-none bg-[var(--th-overlay)] md:hidden" onClick={() => setMobileOpen(false)} />}
     <div ref={drawer} id="dashboard-navigation" role={mobileOpen ? "dialog" : undefined} aria-modal={mobileOpen ? true : undefined}
       aria-label={mobileOpen ? t.dashboard.nav.sections.main : undefined}
       className={`fixed inset-y-0 start-0 z-50 bg-background shadow-xl ${mobileOpen ? "flex" : "hidden"} md:static md:z-auto md:flex md:bg-transparent md:shadow-none`}
