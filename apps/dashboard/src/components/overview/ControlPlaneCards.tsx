@@ -1,6 +1,6 @@
 "use client";
 
-import { Icon as UiIcon, type IconName } from "@repo/ui/icons";
+import { Icon as UiIcon } from "@repo/ui/icons";
 import { reportCaughtError } from "@repo/core/diagnostics";
 
 import Link from "next/link";
@@ -16,56 +16,6 @@ import { getMcpEndpointUrl } from "@/lib/api/urls";
 const CLI_VALIDATE = "openship config validate";
 const CLI_DEPLOY_PREVIEW = "openship deploy --env preview";
 const CLI_INIT = "openship config init";
-
-/** Guardrails the platform applies by default, in the order the home lists them. */
-export const GUARDRAILS = ["Schema", "Redaction", "HealthGate", "Audit"] as const;
-
-/* ------------------------------------------------------------------ */
-/*  Governance summary strip                                          */
-/* ------------------------------------------------------------------ */
-
-export interface SummaryMetric {
-  label: string;
-  value: string;
-  hint: string;
-  icon: IconName;
-  /** Tints the hint when the metric needs an operator. */
-  tone?: "warning";
-}
-
-export function GovernanceSummary({ metrics, label }: { metrics: SummaryMetric[]; label: string }) {
-  return (
-    <section
-      aria-label={label}
-      className="mb-6 grid grid-cols-2 overflow-hidden rounded-2xl border border-border/50 bg-card lg:grid-cols-4"
-    >
-      {metrics.map((metric, index) => (
-        <div
-          key={metric.label}
-          className={[
-            "min-w-0 px-5 py-4",
-            index % 2 === 1 ? "border-s border-border/60" : "",
-            index >= 2 ? "border-t border-border/60 lg:border-t-0" : "",
-            index === 2 ? "lg:border-s" : "",
-          ].join(" ")}
-        >
-          <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-            <UiIcon name={metric.icon} className="size-3.5 shrink-0" />
-            <span className="truncate">{metric.label}</span>
-          </div>
-          <p className="mt-2 text-2xl font-semibold tabular-nums tracking-tight text-foreground">
-            {metric.value}
-          </p>
-          <p
-            className={`mt-0.5 truncate text-xs ${metric.tone === "warning" ? "text-warning" : "text-muted-foreground"}`}
-          >
-            {metric.hint}
-          </p>
-        </div>
-      ))}
-    </section>
-  );
-}
 
 /* ------------------------------------------------------------------ */
 /*  Copyable command line                                             */
@@ -154,54 +104,6 @@ export function CliMcpQuickConnect() {
           {cp.manageTokens}
         </span>
         <UiIcon name="arrow-right" className="size-3.5 text-muted-foreground rtl:rotate-180" />
-      </Link>
-    </section>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/*  Enterprise guardrails                                             */
-/* ------------------------------------------------------------------ */
-
-export function GuardrailsCard() {
-  const { t } = useI18n();
-  const cp = t.dashboard.controlPlane;
-  const rows: { key: (typeof GUARDRAILS)[number]; icon: IconName; title: string; desc: string }[] = [
-    { key: "Schema", icon: "file-code", title: cp.guardrailSchema, desc: cp.guardrailSchemaDesc },
-    { key: "Redaction", icon: "eye-off", title: cp.guardrailRedaction, desc: cp.guardrailRedactionDesc },
-    { key: "HealthGate", icon: "shield-check", title: cp.guardrailHealthGate, desc: cp.guardrailHealthGateDesc },
-    { key: "Audit", icon: "clipboard-list", title: cp.guardrailAudit, desc: cp.guardrailAuditDesc },
-  ];
-
-  return (
-    <section className="rounded-2xl border border-border/50 bg-card p-5">
-      <div className="flex items-center gap-2">
-        <UiIcon name="shield" className="size-4 text-muted-foreground" />
-        <h3 className="text-sm font-semibold text-foreground">{cp.guardrailsTitle}</h3>
-      </div>
-      <p className="mt-1 text-xs text-muted-foreground">{cp.guardrailsDesc}</p>
-
-      <ul className="mt-4 space-y-3">
-        {rows.map((row) => (
-          <li key={row.key} className="flex items-start gap-3">
-            <UiIcon name={row.icon} className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium text-foreground">{row.title}</p>
-              <p className="text-xs text-muted-foreground">{row.desc}</p>
-            </div>
-            <span className="shrink-0 rounded-full bg-success-bg px-2 py-0.5 text-[10px] font-medium text-success">
-              {cp.guardrailOn}
-            </span>
-          </li>
-        ))}
-      </ul>
-
-      <Link
-        href="/audit"
-        className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
-      >
-        {cp.viewAudit}
-        <UiIcon name="arrow-right" className="size-3.5 rtl:rotate-180" />
       </Link>
     </section>
   );

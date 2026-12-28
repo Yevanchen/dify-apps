@@ -68,10 +68,16 @@ const HELP_SECTION: NavSection = {
 };
 
 /**
- * The Dify Apps control plane rail. Identical in every deploy mode: an enterprise
- * operator sees the same five modules whether the box is self-hosted, desktop or
- * Cloud-linked, and personal-account entries (billing, referrals, mail, support)
- * stay off the default rail. Their routes still resolve for direct links.
+ * The Dify Apps control plane rail (Shape Up 1-month MVP, 3-person team).
+ * Two sections, six entries — each 1:1 backed by a real OpenShip API/route:
+ *   - Main: Projects (/projects, also /), Apps (/apps), Monitoring (/monitoring).
+ *   - Infrastructure: Cloud providers (/providers), Servers (/servers), Backups (/backups).
+ *
+ * Low-frequency entries (CLI & MCP, Settings, Audit log) live under the
+ * bottom-left account menu popover rather than occupying primary rail slots.
+ * Personal SaaS entries (billing, referrals, emails, support) and v1 no-gos
+ * (actions CI runner, jobs cron scheduler, assistant, empty /domains,
+ * billing-redirect /resources) stay off the rail.
  *
  * The parameters keep the original signature so callers need no change.
  */
@@ -82,37 +88,19 @@ export function getNavSections(
 ): NavSection[] {
   return [
     {
-      section: "apps",
+      section: "main",
       items: [
-        { key: "overview", href: "/", icon: "dashboard" },
-        { key: "applications", href: "/projects", icon: "project" },
-        { key: "catalog", href: "/apps", icon: "grid" },
+        { key: "projects", href: "/projects", icon: "project", alsoAt: ["/"] },
+        { key: "apps", href: "/apps", icon: "grid" },
+        { key: "monitoring", href: "/monitoring", icon: "activity", alsoAt: ["/issues"] },
       ],
     },
     {
-      section: "resources",
-      items: [
-        { key: "managedResources", href: "/resources", icon: "database" },
-        { key: "backups", href: "/backups", icon: "database-backup" },
-      ],
-    },
-    {
-      section: "domains",
-      items: [{ key: "domainsRouting", href: "/domains", icon: "globe" }],
-    },
-    {
-      section: "cliMcp",
-      items: [{ key: "cliMcp", href: "/settings?tab=mcp", icon: "mcp", tab: "mcp" }],
-    },
-    {
-      section: "infraAudit",
+      section: "infrastructure",
       items: [
         { key: "providers", href: "/providers", icon: "clouds" },
-        { key: "targets", href: "/servers", icon: "server" },
-        { key: "jobs", href: "/jobs", icon: "clock" },
-        { key: "healthLogs", href: "/monitoring", icon: "activity" },
-        { key: "audit", href: "/audit", icon: "clipboard-list" },
-        { key: "settings", href: "/settings", icon: "settings", excludeTabs: ["mcp"] },
+        { key: "servers", href: "/servers", icon: "server" },
+        { key: "backups", href: "/backups", icon: "database-backup" },
       ],
     },
   ];

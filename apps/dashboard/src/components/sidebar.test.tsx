@@ -112,28 +112,48 @@ it("keeps Support and Billing off the enterprise rail whether or not the account
   }
 });
 
-it("renders the Dify Apps brand and lights CLI, MCP & tokens on its settings tab", async () => {
+it("renders the Dify Apps brand, exact 6 primary rail links, and moves CLI & MCP, Settings, and Audit log to the account menu", async () => {
   await render();
   expect(host.textContent).toContain("Dify Apps");
-  const mcp = host.querySelector('nav a[href="/settings?tab=mcp"]');
-  expect(mcp?.textContent).toContain(baseDictionary.dashboard.nav.cliMcp);
+  const navHrefs = [...host.querySelectorAll("nav a")].map((el) => el.getAttribute("href"));
+  expect(navHrefs).toEqual(["/projects", "/apps", "/monitoring", "/providers", "/servers", "/backups"]);
+  for (const gone of ["/resources", "/domains", "/jobs", "/actions", "/assistant", "/settings", "/audit", "/settings?tab=mcp"]) {
+    expect(host.querySelector(`nav a[href="${gone}"]`)).toBeNull();
+  }
+  const trigger = host.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')!;
+  await act(async () => trigger.click());
+  expect(host.querySelector('a[href="/settings?tab=mcp"]')?.textContent).toContain(baseDictionary.dashboard.nav.cliMcp);
+  expect(host.querySelector('a[href="/settings"]')?.textContent).toContain(baseDictionary.dashboard.nav.settings);
+  expect(host.querySelector('a[href="/audit"]')?.textContent).toContain(baseDictionary.dashboard.nav.audit);
 });
 
-it("renders Cloud providers and Jobs in the Infrastructure & audit rail with active state and no count badges", async () => {
+it("renders Cloud providers, Servers, and Backups in Infrastructure with active state and no count badges", async () => {
   mocks.pathname = "/providers/hetzner";
   await render();
   const providers = host.querySelector<HTMLAnchorElement>('nav a[href="/providers"]');
-  const jobs = host.querySelector<HTMLAnchorElement>('nav a[href="/jobs"]');
+  const servers = host.querySelector<HTMLAnchorElement>('nav a[href="/servers"]');
+  const backups = host.querySelector<HTMLAnchorElement>('nav a[href="/backups"]');
   expect(providers?.textContent).toContain(baseDictionary.dashboard.nav.providers);
   expect(providers?.getAttribute("aria-current")).toBe("page");
   expect(providers?.querySelector(".tabular-nums")).toBeNull();
-  expect(jobs?.textContent).toContain(baseDictionary.dashboard.nav.jobs);
-  expect(jobs?.getAttribute("aria-current")).toBeNull();
-  expect(jobs?.querySelector(".tabular-nums")).toBeNull();
+  expect(servers?.textContent).toContain(baseDictionary.dashboard.nav.servers);
+  expect(servers?.getAttribute("aria-current")).toBeNull();
+  expect(backups?.textContent).toContain(baseDictionary.dashboard.nav.backups);
+  expect(backups?.querySelector(".tabular-nums")).toBeNull();
 
-  await navigate("/jobs/nightly-backup");
+  await navigate("/backups/dest-1");
   expect(host.querySelector('nav a[href="/providers"]')?.getAttribute("aria-current")).toBeNull();
-  expect(host.querySelector('nav a[href="/jobs"]')?.getAttribute("aria-current")).toBe("page");
+  expect(host.querySelector('nav a[href="/backups"]')?.getAttribute("aria-current")).toBe("page");
+});
+
+it("exposes CLI & MCP, Settings, and Audit log from the org switcher popover when orgs are loaded", async () => {
+  mocks.organizations.mockResolvedValue({ data: [{ id: "org-a", name: "SpaceX" }] });
+  await render();
+  const trigger = host.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')!;
+  await act(async () => trigger.click());
+  expect(host.querySelector('a[href="/settings?tab=mcp"]')).not.toBeNull();
+  expect(host.querySelector('a[href="/settings"]')).not.toBeNull();
+  expect(host.querySelector('a[href="/audit"]')).not.toBeNull();
 });
 
 it.each([
@@ -298,9 +318,9 @@ describe("Monitoring sidebar count", () => {
     await render();
     expect(host.querySelector('a[href="/projects"] .tabular-nums')?.textContent).toBe("1");
     expect(badge()?.textContent).toBe("3");
-    expect(monitoring().textContent).toContain(baseDictionary.dashboard.nav.healthLogs);
+    expect(monitoring().textContent).toContain(baseDictionary.dashboard.nav.monitoring);
     await act(async () => sidebarToggle().click());
-    expect(monitoring().getAttribute("aria-label")).toBe("Health & logs: 3 issues");
+    expect(monitoring().getAttribute("aria-label")).toBe("Monitoring: 3 issues");
     expect(badge()?.textContent).toBe("3");
   });
 
@@ -311,7 +331,7 @@ describe("Monitoring sidebar count", () => {
     await act(async () => window.dispatchEvent(new Event("focus")));
     await act(async () => sidebarToggle().click());
     expect(badge()?.classList.contains("text-danger")).toBe(true);
-    expect(monitoring().getAttribute("aria-label")).toBe("Health & logs: 2 issues");
+    expect(monitoring().getAttribute("aria-label")).toBe("Monitoring: 2 issues");
     await render({ securityCount: 0 });
     expect(badge()).toBeNull();
   });

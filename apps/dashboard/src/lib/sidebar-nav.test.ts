@@ -62,41 +62,24 @@ describe("getNavSections (the Dify Apps control plane rail)", () => {
     [false, false],
   ];
 
-  it("renders the five enterprise modules in order", () => {
+  it("renders the slim 2-group, 6-item Shape Up rail", () => {
     const s = getNavSections(false, true);
-    expect(sectionsOf(s)).toEqual(["apps", "resources", "domains", "cliMcp", "infraAudit"]);
-    expect(keysOf(find(s, "apps"))).toEqual(["overview", "applications", "catalog"]);
-    expect(keysOf(find(s, "resources"))).toEqual(["managedResources", "backups"]);
-    expect(keysOf(find(s, "domains"))).toEqual(["domainsRouting"]);
-    expect(keysOf(find(s, "cliMcp"))).toEqual(["cliMcp"]);
-    expect(keysOf(find(s, "infraAudit"))).toEqual([
-      "providers",
-      "targets",
-      "jobs",
-      "healthLogs",
-      "audit",
-      "settings",
-    ]);
+    expect(sectionsOf(s)).toEqual(["main", "infrastructure"]);
+    expect(keysOf(find(s, "main"))).toEqual(["projects", "apps", "monitoring"]);
+    expect(keysOf(find(s, "infrastructure"))).toEqual(["providers", "servers", "backups"]);
   });
 
-  it("links every module to its route", () => {
+  it("links every module to its real OpenShip route", () => {
     const hrefs = Object.fromEntries(
       getNavSections(false, true).flatMap((section) => section.items).map((item) => [item.key, item.href]),
     );
     expect(hrefs).toEqual({
-      overview: "/",
-      applications: "/projects",
-      catalog: "/apps",
-      managedResources: "/resources",
-      backups: "/backups",
-      domainsRouting: "/domains",
-      cliMcp: "/settings?tab=mcp",
+      projects: "/projects",
+      apps: "/apps",
+      monitoring: "/monitoring",
       providers: "/providers",
-      targets: "/servers",
-      jobs: "/jobs",
-      healthLogs: "/monitoring",
-      audit: "/audit",
-      settings: "/settings",
+      servers: "/servers",
+      backups: "/backups",
     });
   });
 
@@ -108,37 +91,56 @@ describe("getNavSections (the Dify Apps control plane rail)", () => {
     }
   });
 
-  it("keeps personal SaaS entries off the enterprise rail", () => {
+  it("keeps dropped, personal, and account-menu entries off the primary rail", () => {
+    const excluded = [
+      "billing",
+      "referrals",
+      "emails",
+      "support",
+      "assistant",
+      "actions",
+      "jobs",
+      "resources",
+      "managedResources",
+      "domains",
+      "domainsRouting",
+      "cliMcp",
+      "settings",
+      "audit",
+    ];
     for (const [isSaaS, selfHosted] of MODES) {
       const keys = getNavSections(isSaaS, selfHosted, true).flatMap((x) => keysOf(x));
-      for (const personal of ["billing", "referrals", "emails", "support"]) {
-        expect(keys, personal).not.toContain(personal);
+      for (const item of excluded) {
+        expect(keys, item).not.toContain(item);
       }
     }
   });
 
-  it("lights CLI, MCP & tokens or Settings, never both, on /settings", () => {
+  it("lights Projects on / and /projects/* and Monitoring on /monitoring and /issues", () => {
     const items = getNavSections(false, true).flatMap((section) => section.items);
-    const mcp = items.find((item) => item.key === "cliMcp")!;
-    const settings = items.find((item) => item.key === "settings")!;
-    expect(isNavItemActive(mcp, "/settings", "mcp")).toBe(true);
-    expect(isNavItemActive(settings, "/settings", "mcp")).toBe(false);
-    expect(isNavItemActive(mcp, "/settings", null)).toBe(false);
-    expect(isNavItemActive(settings, "/settings", null)).toBe(true);
-    expect(isNavItemActive(mcp, "/settings", "team")).toBe(false);
-    expect(isNavItemActive(settings, "/settings", "team")).toBe(true);
+    const projects = items.find((item) => item.key === "projects")!;
+    const monitoring = items.find((item) => item.key === "monitoring")!;
+    expect(isNavItemActive(projects, "/", null)).toBe(true);
+    expect(isNavItemActive(projects, "/projects", null)).toBe(true);
+    expect(isNavItemActive(projects, "/projects/proj-1", null)).toBe(true);
+    expect(isNavItemActive(projects, "/apps", null)).toBe(false);
+    expect(isNavItemActive(monitoring, "/monitoring", null)).toBe(true);
+    expect(isNavItemActive(monitoring, "/issues", null)).toBe(true);
+    expect(isNavItemActive(monitoring, "/monitoring-legacy", null)).toBe(false);
   });
 
-  it("lights Cloud providers and Jobs across their detail routes", () => {
+  it("lights Cloud providers, Servers, and Backups across their detail routes", () => {
     const items = getNavSections(false, true).flatMap((section) => section.items);
     const providers = items.find((item) => item.key === "providers")!;
-    const jobs = items.find((item) => item.key === "jobs")!;
+    const servers = items.find((item) => item.key === "servers")!;
+    const backups = items.find((item) => item.key === "backups")!;
     expect(isNavItemActive(providers, "/providers", null)).toBe(true);
     expect(isNavItemActive(providers, "/providers/hetzner", null)).toBe(true);
     expect(isNavItemActive(providers, "/providers-legacy", null)).toBe(false);
-    expect(isNavItemActive(jobs, "/jobs", null)).toBe(true);
-    expect(isNavItemActive(jobs, "/jobs/new", null)).toBe(true);
-    expect(isNavItemActive(jobs, "/jobs-legacy", null)).toBe(false);
+    expect(isNavItemActive(servers, "/servers", null)).toBe(true);
+    expect(isNavItemActive(servers, "/servers/srv-1", null)).toBe(true);
+    expect(isNavItemActive(backups, "/backups", null)).toBe(true);
+    expect(isNavItemActive(backups, "/backups/dest-1", null)).toBe(true);
   });
 });
 
@@ -463,10 +465,3 @@ describe("every rail label resolves in the English dictionary", () => {
   });
 });
 
-it("lights Managed resources across Cloud space detail pages", () => {
-  const items = getNavSections(true, false).flatMap(section => section.items);
-  const resources = items.find(item => item.key === "managedResources")!;
-  for (const path of ["/resources", "/resources/space-one"])
-    expect(isNavItemActive(resources, path, null)).toBe(true);
-  expect(isNavItemActive(resources, "/resources-legacy", null)).toBe(false);
-});

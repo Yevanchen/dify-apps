@@ -45,7 +45,7 @@ Enterprise Application Control Plane based on [OpenShip](https://github.com/obli
 | `apps/dashboard/src/styles/dify-tokens/tokens.json` | Added | Dify machine-readable token snapshot (`Mairuis/dify-entrepreneur-meta@517bea1`). |
 | `apps/dashboard/src/styles/dify-theme-bridge.css` | Added | `--th-*`, `--st-*`, shadcn vars and `--radius` mapped onto Dify `--color-*`, `--radius-*`, `--shadow-*`; accent-tinted active rail item. |
 | `apps/dashboard/src/lib/dify-theme.ts` | Added | `DIFY_PAGE_BACKGROUND` (`var(--color-background-body)`) for the inline `<html>` background. |
-| `apps/dashboard/src/components/overview/ControlPlaneCards.tsx` | Added | Governance summary strip, CLI & MCP quick connect, guardrails card, and onboarding empty state. |
+| `apps/dashboard/src/components/overview/ControlPlaneCards.tsx` | Modified | Keeps real OpenShip-backed `CliMcpQuickConnect` and `OnboardingEmptyState`; removes fabricated `GovernanceSummary` and `GuardrailsCard` (Shape Up MVP cut). |
 | `apps/dashboard/src/components/overview/ManagedAppRow.tsx` | Added | Managed app row with domain, topology size, `openship.json` config link, deployments link and status. |
 | `apps/dashboard/src/app/globals.css` | Modified | Imports `dify-tokens/tokens.css` before `theme.css`; drops the `fonts.css` (Gellix CDN) import and the `--font-sans` / `--font-mono` overrides. |
 | `apps/dashboard/src/styles/theme.css` | Modified | Imports `dify-theme-bridge.css` right after `theme-tokens.css`. |
@@ -55,14 +55,27 @@ Enterprise Application Control Plane based on [OpenShip](https://github.com/obli
 | `apps/dashboard/src/lib/product-view.ts` | Modified | `DIFY_APPS_BRAND`; `brandNameFor` returns "Dify Apps" for the platform shell (mail shell keeps `<brand> Mail`). |
 | `apps/dashboard/src/components/i18n-provider.tsx` | Modified | Updated doc comment for `useBrandName`. |
 | `apps/dashboard/src/components/logo.tsx` | Modified | Dify Apps geometric mark (SVG, Dify tokens); `Logo` props unchanged. |
-| `apps/dashboard/src/lib/sidebar-nav.ts` | Modified | Five-module rail (Apps, Resources, Domains, CLI & MCP, Infrastructure & audit — including `Cloud providers` (`/providers`) and `Jobs` (`/jobs`)); `excludeTabs`; non-mail `?tab=` items match the raw query. Exports unchanged. |
-| `apps/dashboard/src/components/sidebar.tsx` | Modified | Counts follow the new keys; billing badge and pending-checkout read removed. |
+| `apps/dashboard/src/lib/sidebar-nav.ts` | Modified | Slimmed 2-group, 6-item Shape Up rail (`Main`: `Projects` `/projects` `alsoAt: ["/"]`, `Apps` `/apps`, `Monitoring` `/monitoring` `alsoAt: ["/issues"]`; `Infrastructure`: `Cloud providers` `/providers`, `Servers` `/servers`, `Backups` `/backups`). Drops `/resources` (billing redirect), `/domains` (empty `<div />`), `/jobs`, `/actions`, `/assistant`, `/emails`, `/billing`, `/referrals`, `/support`, and top-level `CLI & MCP`. |
+| `apps/dashboard/src/components/sidebar.tsx` | Modified | Counts follow `projects`, `apps`, and `monitoring`; adds `CLI & MCP` (`/settings?tab=mcp`), `Settings` (`/settings`), and `Audit log` (`/audit`) inside the bottom-left account menu popover (available both with and without multiple orgs); billing badge and pending-checkout read removed. |
 | `apps/dashboard/src/components/dashboard-shell.tsx` | Modified | Mobile backdrop uses `--th-overlay`. |
-| `apps/dashboard/src/app/(dashboard)/DashboardHomeClient.tsx` | Modified | Control-plane home: governance summary, managed applications, CLI & MCP quick connect, guardrails, updates, catalog. |
+| `apps/dashboard/src/app/(dashboard)/DashboardHomeClient.tsx` | Modified | Streamlined control-plane home: managed applications, CLI & MCP quick connect, updates, and catalog (removed fabricated `GovernanceSummary` KPI strip & `GuardrailsCard`). |
 | `apps/dashboard/src/i18n/locales/{ar,de,en,es,fr,ja,pt,ru,tr,zh}/dashboard.json` | Modified | New `nav.*`, `nav.sections.*` and `controlPlane.*` strings across all 10 locales. |
 | `apps/dashboard/src/app/layout-icons.test.tsx` | Modified | Asserts SSR `<html>` background uses `DIFY_PAGE_BACKGROUND` and never legacy OpenShip hex values. |
-| `apps/dashboard/src/lib/sidebar-nav.test.ts` | Modified | Unit tests updated for the five-module enterprise rail and `/settings?tab=mcp` mutual exclusion. |
-| `apps/dashboard/src/components/sidebar.test.tsx` | Modified | Component tests updated for Dify Apps branding, enterprise rail entries, and `Health & logs` issue badge. |
+| `apps/dashboard/src/lib/sidebar-nav.test.ts` | Modified | Unit tests updated for the 6-item Shape Up rail (`main` + `infrastructure`), `alsoAt` matching, and exclusion of dropped/demoted entries. |
+| `apps/dashboard/src/components/sidebar.test.tsx` | Modified | Component tests updated for Dify Apps branding, 6-item rail active states, `Monitoring` issue badge, and bottom-left account menu popover (`CLI & MCP`, `Settings`, `Audit log`). |
+
+## Shape Up 1-Month MVP Sidebar Boundary (3-Person Team)
+
+Applied **First Principles**, **Musk's Five-Step Process**, and **Basecamp Shape Up** boundaries against OpenShip's real 16-item upstream rail and route handlers:
+
+- **Primary Rail (6 items, 100% backed by real OpenShip APIs)**:
+  - **Main**: `Projects` (`/projects`, also `/` landing), `Apps` (`/apps`, managed DBs/one-click services), `Monitoring` (`/monitoring`, real `IssuesView`).
+  - **Infrastructure**: `Cloud providers` (`/providers`), `Servers` (`/servers`), `Backups` (`/backups`).
+- **Bottom-left Account Menu (demoted from main rail)**: `CLI & MCP` (`/settings?tab=mcp`), `Settings` (`/settings`), `Audit log` (`/audit`), plus workspace switcher and sign out.
+- **Explicitly Cut / Deferred ("We don't do that")**:
+  - `Emails` (use enterprise mail), `Assistant` (belongs to Dify Teams / Dify Agent), `Billing` & `Referrals` (internal enterprise control plane, owned by Dify Portal), `Support` (internal IT/Feishu), `Actions` CI runner (use GitHub Actions / GitLab CI), `Jobs` generic cron scheduler (use Dify Workflow / Temporal; backup schedules stay in `Backups`).
+  - Fabricated `Governance Alerts`, `Ownership Handoff` (belongs to Dify Portal IAM), `Policy Guardrails / OPA` (v1.1 TODO), standalone `/resources` (actually redirects to `/billing` in OpenShip), and standalone `/domains` (actually an empty `<div />` in OpenShip; domains & ForwardAuth SSO belong inside each project).
+- **What we deliberately add (0 extra top-level tabs)**: ① Dify Portal SSO + per-project ForwardAuth gate, ② Coding Agent MCP UX + mandatory Vault/`redactSecrets`, ③ control-plane HA + build sandbox isolation + audit streaming to Portal, ④ unified Dify Design System.
 
 ## Production-Ready Roadmap (Confirmed Boundary)
 

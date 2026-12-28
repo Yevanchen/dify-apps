@@ -159,16 +159,16 @@ export function Sidebar({
   const [orgRoles, setOrgRoles] = useState<Record<string, string>>({});
   const [orgsLoaded, setOrgsLoaded] = useState(false);
   const [switchingOrgId, setSwitchingOrgId] = useState<string | null>(null);
-  // "issues" is the mail rail's Monitoring row; "healthLogs" is the platform's.
-  const isMonitoringKey = (key: string) => key === "issues" || key === "healthLogs";
+  // "issues" is the mail rail's Monitoring row; "monitoring" is the platform's.
+  const isMonitoringKey = (key: string) => key === "issues" || key === "monitoring";
   const hasMonitoring = navSections.some(({ items }) => items.some(({ key }) => isMonitoringKey(key)));
   const issueCounts = useIssueCounts(orgsLoaded && hasMonitoring ? activeOrgId : undefined);
   const countFor = (key: string): number | null => {
     // Monitoring shows actionable issues and resources with security findings.
     if (isMonitoringKey(key))
       return (issueCounts?.outage ?? 0) + (issueCounts?.actionRequired ?? 0) + securityCount;
-    if (key === "applications") return navCounts?.projects ?? null;
-    if (key === "catalog") return navCounts?.apps ?? null;
+    if (key === "projects") return navCounts?.projects ?? null;
+    if (key === "apps") return navCounts?.apps ?? null;
     return null;
   };
 
@@ -316,6 +316,12 @@ export function Sidebar({
 
   const sectionLabel = (key: string) =>
     (t.dashboard.nav.sections as unknown as Record<string, string>)[key] ?? key;
+
+  const accountMenuLinks = [
+    { key: "cliMcp", href: "/settings?tab=mcp", icon: "mcp" as const },
+    { key: "settings", href: "/settings", icon: "settings" as const },
+    { key: "audit", href: "/audit", icon: "clipboard-list" as const },
+  ];
 
   // The primary CTA. Mail view swaps New Project for Add mailbox, but only once
   // there's an installed server to add one to — before that the rail's own "Set
@@ -579,8 +585,22 @@ export function Sidebar({
                   })}
                 </div>
 
-                {/* Footer separator + signed-in-as + sign out */}
+                {/* Account shortcuts (CLI & MCP, Settings, Audit log) + sign out */}
                 <div className="border-t border-border/40 px-2 py-2">
+                  <div className="mb-1 space-y-0.5">
+                    {accountMenuLinks.map((item) => (
+                      <Link
+                        key={item.key}
+                        href={item.href}
+                        onClick={() => setOrgsOpen(false)}
+                        className="flex w-full items-center gap-2 rounded-xl px-2 py-2 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
+                      >
+                        <UiIcon name={item.icon} className="size-4 shrink-0" />
+                        <span className="truncate">{label(item.key)}</span>
+                      </Link>
+                    ))}
+                  </div>
+                  <div className="my-1 h-px bg-border/40" />
                   <div className="flex items-center gap-2.5 rounded-xl px-2 py-1.5">
                     <UserAvatar image={user?.image} name={displayInitial} className="size-7 text-[11px]" />
                     <div className="min-w-0 flex-1">
@@ -621,13 +641,18 @@ export function Sidebar({
           </DismissiblePopover>
         ) : (
           /* Fallback: no org context (desktop / pre-org-bootstrap / fetch
-             failure). Keep the original avatar + email + sign-out row so
-             the operator can still log out. */
-          <>
-            <div
-              className={`flex items-center rounded-xl px-2 py-2 ${
+             failure). Keep the avatar row clickable so CLI & MCP, Settings,
+             Audit log, and Log out remain reachable from the account menu. */
+          <DismissiblePopover open={orgsOpen} onOpenChange={setOrgsOpen} className="relative">
+            <button
+              type="button"
+              onClick={() => setOrgsOpen((v) => !v)}
+              className={`group flex w-full items-center rounded-xl px-2 py-2 text-start transition-colors hover:bg-foreground/[0.06] ${
                 collapsed ? "justify-center" : "gap-3"
               }`}
+              aria-haspopup="dialog"
+              aria-expanded={orgsOpen}
+              title={collapsed ? displayName : undefined}
             >
               <UserAvatar image={user?.image} name={displayInitial} />
 
@@ -651,44 +676,55 @@ export function Sidebar({
                       </p>
                     )}
                   </div>
+                  <UiIcon name="chevrons-up-down" className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" />
+                </>
+              )}
+            </button>
+
+            {orgsOpen && (
+              <div
+                className={`absolute z-50 overflow-hidden rounded-2xl border border-border/50 bg-popover shadow-[var(--th-dropdown-shadow)] ${
+                  collapsed ? "start-full bottom-0 ms-2 w-64" : "start-0 end-0 bottom-full mb-2"
+                }`}
+              >
+                <div className="px-2 py-2">
+                  <div className="space-y-0.5">
+                    {accountMenuLinks.map((item) => (
+                      <Link
+                        key={item.key}
+                        href={item.href}
+                        onClick={() => setOrgsOpen(false)}
+                        className="flex w-full items-center gap-2 rounded-xl px-2 py-2 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
+                      >
+                        <UiIcon name={item.icon} className="size-4 shrink-0" />
+                        <span className="truncate">{label(item.key)}</span>
+                      </Link>
+                    ))}
+                  </div>
+                  <div className="my-1 h-px bg-border/40" />
                   <button
+                    type="button"
                     onClick={handleLogout}
                     disabled={loggingOut}
-                    className="flex size-8 shrink-0 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground disabled:opacity-50"
-                    aria-label={isDesktop ? t.chrome.sidebar.backToSetup : t.dashboard.user.logout}
-                    title={isDesktop ? t.chrome.sidebar.backToSetup : t.dashboard.user.logout}
+                    className="flex w-full items-center gap-2 rounded-xl px-2 py-2 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground disabled:opacity-50"
                   >
                     {loggingOut ? (
                       <UiIcon name="spinner" className="size-4 animate-spin" />
                     ) : (
                       <UiIcon name="logout" className="size-4" />
                     )}
+                    {isDesktop ? t.chrome.sidebar.backToSetup : t.dashboard.user.logout}
                   </button>
-                </>
-              )}
-            </div>
-
-            {collapsed && (
-              <button
-                onClick={handleLogout}
-                disabled={loggingOut}
-                className="mt-2 flex w-full items-center justify-center rounded-xl py-2.5 text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground disabled:opacity-50"
-                title={isDesktop ? t.chrome.sidebar.backToSetup : t.dashboard.user.logout}
-              >
-                {loggingOut ? (
-                  <UiIcon name="spinner" className="size-4 animate-spin" />
-                ) : (
-                  <UiIcon name="logout" className="size-4" />
-                )}
-              </button>
+                </div>
+              </div>
             )}
-          </>
+          </DismissiblePopover>
         )}
 
         {/* Collapsed: surface logout when switcher is shown but popover
             closed, so users without a pointer-friendly path still have a
             shortcut. The switcher itself handles the trigger spot. */}
-        {collapsed && showOrgSwitcher && !orgsOpen && (
+        {collapsed && !orgsOpen && (
           <button
             onClick={handleLogout}
             disabled={loggingOut}

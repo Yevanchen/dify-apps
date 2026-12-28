@@ -9,16 +9,11 @@ import HomeSidebar from "@/components/overview/HomeSidebar";
 import ManagedAppRow from "@/components/overview/ManagedAppRow";
 import {
   CliMcpQuickConnect,
-  GovernanceSummary,
-  GUARDRAILS,
-  GuardrailsCard,
   OnboardingEmptyState,
-  type SummaryMetric,
 } from "@/components/overview/ControlPlaneCards";
 import { useI18n, interpolate } from "@/components/i18n-provider";
 import { DIFY_APPS_BRAND } from "@/lib/product-view";
 import { PageContainer } from "@/components/ui/PageContainer";
-import { getProjectStatus } from "@/utils/project-status";
 import { useDashboardHome } from "@/hooks/useDashboardHome";
 import { useAttentionFeed } from "@/hooks/useAttentionFeed";
 
@@ -30,53 +25,16 @@ interface DashboardHomeClientProps {
 }
 
 /**
- * The Dify Apps control-plane home: a governance summary over every managed app,
- * the governed application list, and a rail for connecting the CLI and MCP agents
- * and reviewing the guardrails every deploy passes through.
+ * The Dify Apps control-plane home (Shape Up MVP): governed application list
+ * alongside real OpenShip-backed updates, catalog apps, and CLI/MCP connect.
+ * Fabricated governance KPI strips and guardrail cards were removed.
  */
 export default function DashboardHomeClient({ initialData }: DashboardHomeClientProps) {
   const { t } = useI18n();
   const cp = t.dashboard.controlPlane;
-  const { projects, numbers, loading } = useDashboardHome(initialData);
+  const { projects, loading } = useDashboardHome(initialData);
   const sourceProjects = projects.filter((project) => !project.isApp);
-  const catalogCount = projects.length - sourceProjects.length;
-  const liveCount = projects.filter((project) => getProjectStatus(project) === "live").length;
   const attention = useAttentionFeed();
-  const brokenCount = attention.broken.length;
-  const failedDeployments = numbers.total_failed_deployments ?? 0;
-
-  const pending = "–";
-  const metrics: SummaryMetric[] = [
-    {
-      label: cp.metricApps,
-      icon: "project",
-      value: loading ? pending : String(projects.length),
-      hint: interpolate(cp.metricAppsHint, { count: String(catalogCount) }),
-    },
-    {
-      label: cp.metricLive,
-      icon: "activity",
-      value: loading ? pending : String(liveCount),
-      hint:
-        brokenCount > 0
-          ? interpolate(cp.metricLiveHintIssues, { count: String(brokenCount) })
-          : cp.metricLiveHintOk,
-      tone: brokenCount > 0 ? "warning" : undefined,
-    },
-    {
-      label: cp.metricDeployments,
-      icon: "rocket",
-      value: loading ? pending : String(numbers.total_deployments ?? 0),
-      hint: interpolate(cp.metricDeploymentsHint, { count: String(failedDeployments) }),
-      tone: failedDeployments > 0 ? "warning" : undefined,
-    },
-    {
-      label: cp.metricGuardrails,
-      icon: "shield-check",
-      value: `${GUARDRAILS.length}/${GUARDRAILS.length}`,
-      hint: cp.metricGuardrailsHint,
-    },
-  ];
 
   return (
     <PageContainer>
@@ -104,8 +62,6 @@ export default function DashboardHomeClient({ initialData }: DashboardHomeClient
           </Link>
         </div>
       </header>
-
-      <GovernanceSummary metrics={metrics} label={cp.summaryLabel} />
 
       {/* ── Main grid ──────────────────────────────────────────── */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_340px]">
@@ -156,7 +112,6 @@ export default function DashboardHomeClient({ initialData }: DashboardHomeClient
         {/* ── Rail ───────────────────────────────────────────────── */}
         <HomeSidebar tip={null}>
           <CliMcpQuickConnect />
-          <GuardrailsCard />
           <UpdatesBlock feed={attention} />
           <HomeAppsCard projects={projects} loading={loading} />
         </HomeSidebar>
