@@ -1,4 +1,5 @@
 import { inProcessRequest } from "../../lib/in-process-request";
+import { redactSecretsDeep } from "@repo/core";
 import { SDK_SCOPE_HEADER } from "@repo/contracts";
 import { Value } from "@sinclair/typebox/value";
 import type { TSchema } from "@sinclair/typebox";
@@ -44,12 +45,38 @@ export interface DispatchOrigin {
 // so the PAT (a non-browser credential) is accepted by authMiddleware.
 const INTERNAL_BASE = "http://mcp.internal";
 
+function requestsSecretReveal(args: Record<string, unknown>): boolean {
+  const pending = [args.query, args.body];
+  const seen = new WeakSet<object>();
+  while (pending.length) {
+    const value = pending.pop();
+    if (!value || typeof value !== "object" || seen.has(value)) continue;
+    seen.add(value);
+    for (const [key, field] of Object.entries(value)) {
+      if (/^(reveal|includeSecrets|unmasked)$/i.test(key) && field &&
+          !(typeof field === "string" && /^(?:false|0|off|no)?$/i.test(field.trim()))) return true;
+      if (field && typeof field === "object") pending.push(field);
+    }
+  }
+  return false;
+}
+
 export async function dispatchTool(
   tool: McpToolDef,
   args: Record<string, unknown>,
   bearerToken: string,
   origin: DispatchOrigin,
 ): Promise<DispatchResult> {
+  if (/(?:^|\/)(?:env-reveal|reveal-env)(?:\/|$)/i.test(tool.path) || requestsSecretReveal(args)) {
+    return {
+      status: 403,
+      ok: false,
+      data: {
+        error: "Plaintext secret reveal is forbidden over MCP.",
+        code: "MCP_SECRET_REVEAL_FORBIDDEN",
+      },
+    };
+  }
   const orgId = args.organizationId;
   if (orgId !== undefined && !Value.Check(McpOrganizationIdSchema, orgId)) {
     return {
@@ -154,7 +181,7 @@ export async function dispatchTool(
   return {
     status: res.status,
     ok: res.ok,
-    data,
+    data: redactSecretsDeep(data, [], { maskSecretKeys: true }),
     ...(res.ok && typeof orgId === "string" ? { organizationId: orgId } : {}),
   };
 }

@@ -8,7 +8,8 @@ const state = vi.hoisted(() => ({
   effects: [] as string[],
   preparationReached: new Error("image preparation reached"),
 }));
-vi.mock("@repo/db", () => ({
+vi.mock("@repo/db", async () => ({
+  ...await import("../../../../../../packages/db/src/vault-ref"),
   repos: {
     service: { listByProject: async () => state.services },
     project: {
@@ -17,10 +18,6 @@ vi.mock("@repo/db", () => ({
     },
   },
 }));
-vi.mock("@repo/platform/engine/lib/encryption", async () => {
-  const { createEncryption } = await import("@repo/db/encryption");
-  return createEncryption("compose-preflight-test-secret");
-});
 vi.mock("@repo/platform/engine/modules/deployments/compose/build.service", () => ({
   buildComposeImages: async () => {
     state.effects.push("image preparation");
@@ -116,6 +113,52 @@ beforeEach(() => {
 });
 
 describe("required Compose environment before image preparation", () => {
+  it("resolves all env scopes before interpolation and shares protected values only within one execution", async () => {
+    vi.stubEnv("VAULT_ADDR", "https://vault.example.test");
+    vi.stubEnv("VAULT_TOKEN", "fixture");
+    const request = vi.fn(async () => Response.json({ data: { data: { key: "opaque-material" } } }));
+    vi.stubGlobal("fetch", request);
+    try {
+      const ref = "vault://app/prod/db#key";
+      state.env.api = sealed({ SCOPED: ref });
+      const logger = new BuildLogger();
+      const input = {
+        projectId: "project", dep: { trigger: "deploy", environment: "production" },
+        service: service("api", { INLINE: ref, URL: "db:${SCOPED}" },
+          { advanced: { environmentTemplateKeys: ["URL"] } }) as never,
+        projectEnv: { PROJECT: ref }, frozenEnv: { FROZEN: ref }, logger,
+      };
+      const build = await loadServiceDeployEnvironment({ ...input, phase: "build" });
+      const runtime = await loadServiceDeployEnvironment(input);
+      expect(runtime.env).toEqual({ PROJECT: "opaque-material", FROZEN: "opaque-material",
+        INLINE: "opaque-material", SCOPED: "opaque-material", URL: "db:opaque-material" });
+      expect(build.env).toEqual(runtime.env);
+      expect(logger.redact("value opaque-material")).toBe("value ***");
+      expect(request).toHaveBeenCalledOnce();
+      await loadServiceDeployEnvironment({ ...input, logger: new BuildLogger() });
+      expect(request).toHaveBeenCalledTimes(2);
+      expect(input.frozenEnv.FROZEN).toBe(ref);
+      expect(input.projectEnv.PROJECT).toBe(ref);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("fails before image preparation if a referenced field is unavailable", async () => {
+    vi.stubEnv("VAULT_ADDR", "https://vault.example.test");
+    vi.stubEnv("VAULT_TOKEN", "fixture");
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 403 })));
+    try {
+      state.services = [service("api", { SECRET: "${SECRET:?required}" })];
+      await expect(run({ frozen: { SECRET: "vault://db#key" } })).rejects.toThrow("Vault secret unavailable");
+      expect(state.effects).toEqual([]);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("retries the built image with the normal service-scoped secret loader", async () => {
     state.env.api = sealed({ SERVICE_TOKEN: "fixed-runtime-token" });
     const resolved = await loadServiceDeployEnvironment({

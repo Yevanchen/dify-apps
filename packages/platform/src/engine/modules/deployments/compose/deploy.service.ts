@@ -1963,6 +1963,8 @@ async function deployComposeServicesCore(
       );
     }
 
+    // loadServiceDeployEnvironment resolves Vault before interpolation. A returned
+    // value can itself begin with vault:// and must never be fetched a second time.
     const mergedEnv = runtimeSecrets?.materialize(templatedEnv) ?? templatedEnv;
     assertSecurityUpdateEnvironment(project.id, securitySnapshot?.securityApproval, service, mergedEnv);
     const resolved = {

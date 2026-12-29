@@ -36,6 +36,7 @@ import {
 import { checkNoActiveBuild } from "./build.service";
 import { livePrimaryContainerId } from "../services/service-container";
 import { decryptEnvMap } from "../../lib/encryption";
+import { redactRuntimeLogs } from "../projects/project-runtime.service";
 import { mergeServiceDeployEnv } from "./compose/service-env-layers";
 import * as sessionManager from "./session-manager";
 
@@ -530,7 +531,7 @@ export async function getDeploymentLogs(
   // Self-app adopt deployment: no container — its logs are the control plane's
   // own process output (OPENSHIP_INSTANCE_LOG), not a build session / container.
   if ((dep.meta as DeploymentMeta | null)?.adopt) {
-    return readInstanceLog(tail);
+    return redactRuntimeLogs(dep, readInstanceLog(tail));
   }
 
   // Keyed by deploymentId — findBuildSession filters by the build-session id and
@@ -538,7 +539,7 @@ export async function getDeploymentLogs(
   const buildSessions = await repos.deployment.findBuildSessionByDeploymentId(deploymentId);
   if (buildSessions?.logs) {
     const logs = buildSessions.logs as LogEntry[];
-    return Array.isArray(logs) ? tailStoredLogSnapshot(logs, tail) : logs;
+    return Array.isArray(logs) ? tailStoredLogSnapshot(await redactRuntimeLogs(dep, logs), tail) : [];
   }
 
   if (dep.containerId) {
@@ -547,7 +548,7 @@ export async function getDeploymentLogs(
       // one service in dependency order, i.e. the database (#498).
       const containerId = await livePrimaryContainerId(runtime, dep);
       if (!containerId) throw new ForbiddenError("Deployment has no container");
-      return runtime.getRuntimeLogs(containerId, tail);
+      return redactRuntimeLogs(dep, await runtime.getRuntimeLogs(containerId, tail));
     });
   }
 

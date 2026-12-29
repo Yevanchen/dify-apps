@@ -470,6 +470,42 @@ it("keeps an orphaned AWS cancellation pending until its provider hook succeeds 
   expect(await repos.deployment.hasLiveBuildExecution(dep.id, project.id)).toBe(false);
 });
 
+it("resolves Vault on managed release recovery without changing the stored reference", async () => {
+  const { organizationId } = await seedOrg();
+  const project = await seedProject(organizationId, {
+    awsRelease: { kind: "node", credentialId: await seedAwsCredential(organizationId), region: "us-east-1" },
+    gitOwner: "acme", gitRepo: "site", gitProvider: "github", gitUrl: "https://github.com/acme/site.git",
+    projectType: "app", framework: "express", workloadType: "web",
+  });
+  const envVars = { ACCESS: encrypt("vault://db#key") };
+  const dep = await seedDeployment(project, {
+    status: "building", commitSha: "c".repeat(40), envVars,
+    meta: { ...buildConfigSnapshot(project), awsBuildId: "saved:job" },
+  });
+  const session = await repos.deployment.createBuildSession({
+    projectId: project.id, deploymentId: dep.id, startedAt: new Date(), status: "building", executionFenced: true,
+  });
+  vi.stubEnv("VAULT_ADDR", "https://vault.example.test");
+  vi.stubEnv("VAULT_TOKEN", "fixture");
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ data: { data: { key: "vault-material" } } })));
+  try {
+    fake.aws.mockImplementationOnce(async (request: AwsReleaseRequest) => {
+      request.progress("Output vault-material");
+      return request.publish(async () => ({ url: "https://restored.cloudfront.net", resource: "distribution", revision: "old-job" }));
+    });
+    await recoverDeploymentExecution(dep, project, { recoverInterrupted: true });
+    expect(fake.aws.mock.calls[0]![0]).toMatchObject({
+      buildEnv: { ACCESS: "vault-material" }, runtimeEnv: { ACCESS: "vault-material" },
+    });
+    expect((await repos.deployment.findById(dep.id))?.envVars).toEqual(envVars);
+    const logs = (await repos.deployment.findBuildSession(session.id))?.logs;
+    expect(JSON.stringify(logs)).toContain("Output ***");
+    expect(JSON.stringify(logs)).not.toContain("vault-material");
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
 it("reattaches a newly claimed AWS job after restart, even if the first status check fails", async () => {
   const { organizationId } = await seedOrg();
   const project = await seedProject(organizationId, {

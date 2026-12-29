@@ -9,7 +9,9 @@ import { isArtifactRef } from "../../lib/container-ref";
 import { assertExpectedDeployment, findActiveDeployment } from "@repo/platform/engine/lib/active-deployment";
 import type { ProjectRuntimeLogsInput } from "@repo/contracts";
 import { roleLogContainerId } from "./project-roles";
-import { repos } from "@repo/db";
+import { repos, type Deployment } from "@repo/db";
+import { createSecretStreamRedactor } from "@repo/core";
+import { deploymentLogSecrets } from "../../lib/encryption";
 import { AppError, NotFoundError, ValidationError, safeErrorMessage, isProviderManagedRelease } from "@repo/core";
 import { checkEdge, edgeProxy } from "@repo/adapters";
 import type { LogEntry, ImportedSite, RuntimeAdapter } from "@repo/adapters";
@@ -39,6 +41,19 @@ import { resolveProjectLiveDeployTarget } from "./project-deploy-target";
 
 // ─── Runtime logs ────────────────────────────────────────────────────────────
 
+function safeLogEntry(entry: LogEntry, message: string): LogEntry {
+  // SSE also exposes the terminal bytes. Never forward the original copy.
+  return { ...entry, message, ...(entry.rawData && { rawData: Buffer.from(message).toString("base64") }) };
+}
+
+export async function redactRuntimeLogs(dep: Deployment, logs: LogEntry[]): Promise<LogEntry[]> {
+  if (!logs.length) return logs;
+  const filter = createSecretStreamRedactor(await deploymentLogSecrets(dep));
+  // The adapters strip line endings. Restore the boundary for token matching
+  // while keeping a multi-line PEM block masked across consecutive entries.
+  return logs.map(entry => safeLogEntry(entry, filter.write((entry.message ?? "") + "\n").replace(/\n$/, "")));
+}
+
 export async function getRuntimeLogs(
   projectId: string,
   organizationId: string,
@@ -59,7 +74,7 @@ export async function getRuntimeLogs(
 
   const roleContainerId = roleLogContainerId(dep, input);
   const monitor = await composeMonitor(p, dep);
-  if (monitor) return monitor.logs(tail);
+  if (monitor) return redactRuntimeLogs(dep, await monitor.logs(tail));
   // Resolved live inside the runtime, not read off `dep.containerId`: on a
   // multi-service project that column names one service, and in dependency order
   // that was the database (#498) — so "the project's logs" were postgres's.
@@ -68,7 +83,7 @@ export async function getRuntimeLogs(
     if (!containerId) {
       throw new NotFoundError("No running container for project", projectId);
     }
-    return runtime.getRuntimeLogs(containerId, tail);
+    return redactRuntimeLogs(dep, await runtime.getRuntimeLogs(containerId, tail));
   });
 }
 
@@ -92,7 +107,29 @@ export async function streamRuntimeLogs(
 
   const roleContainerId = roleLogContainerId(dep, opts);
   const monitor = await composeMonitor(p, dep);
-  if (monitor) return monitor.stream(onLog, opts);
+  const filter = createSecretStreamRedactor(await deploymentLogSecrets(dep));
+  let last: LogEntry | undefined;
+  let closed = false;
+  const write = (entry: LogEntry) => {
+    if (closed) return;
+    last = entry;
+    const message = filter.write(entry.message);
+    if (message) onLog(safeLogEntry(entry, message));
+  };
+  const close = (stop: () => void) => () => {
+    if (closed) return;
+    closed = true;
+    try {
+      stop();
+    } finally {
+      const tail = filter.end();
+      if (last && tail) onLog(safeLogEntry(last, tail));
+    }
+  };
+  if (monitor) {
+    const stream = await monitor.stream(write, opts);
+    return { ...stream, cleanup: close(stream.cleanup) };
+  }
   // NOT withDeploymentRuntime: the transport has to outlive this call, so the
   // runtime is disposed in the stream's cleanup instead — same shape as
   // streamServiceRuntimeLogs. Disposing here would kill the live stream.
@@ -111,17 +148,14 @@ export async function streamRuntimeLogs(
     throw new NotFoundError("No running container for project", projectId);
   }
   try {
-    const stop = await runtime.streamRuntimeLogs(containerId, onLog, { tail: opts?.tail });
-    let closed = false;
-    const cleanup = () => {
-      if (closed) return;
-      closed = true;
+    const stop = await runtime.streamRuntimeLogs(containerId, write, { tail: opts?.tail });
+    const cleanup = close(() => {
       try {
         stop();
       } finally {
         disposeRuntime(runtime);
       }
-    };
+    });
     return { cleanup, serverId };
   } catch (error) {
     disposeRuntime(runtime);

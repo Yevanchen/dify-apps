@@ -58,6 +58,7 @@ export * from "./cloud-capacity";
 export * from "./rollback-window";
 export * from "./deployment-history";
 export * from "./secret-keys";
+export * from "./secret-redaction";
 export * from "./credentials";
 export * from "./external-secrets";
 export * from "./url-credentials";

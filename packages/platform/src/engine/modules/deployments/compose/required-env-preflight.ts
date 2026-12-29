@@ -3,7 +3,7 @@ import type { DeploymentConfigSnapshot } from "../build.service";
 import type { RuntimeSecrets } from "../../external-secrets/runtime";
 import { repos, type Deployment, type Service } from "@repo/db";
 import type { BuildLogger } from "@repo/adapters";
-import { decryptEnvMap } from "../../../lib/encryption";
+import { decryptEnvMap, resolveVaultEnvMap } from "../../../lib/encryption";
 import { mergeServiceDeployEnv } from "./service-env-layers";
 import { newerThanRestoredRelease } from "./project-services";
 import { replaysFrozenDeployment } from "../deployment-artifacts";
@@ -22,13 +22,13 @@ export async function loadServiceDeployEnvironment(opts: {
   const { projectId, dep, service, projectEnv, frozenEnv, logger } = opts;
   const phase = opts.phase ?? "runtime";
   const saved = await repos.project.getEnvMap(projectId, dep.environment, service.id, phase);
-  const serviceEnv = decryptEnvMap(saved, (key) => {
+  const serviceEnv = await resolveVaultEnvMap(decryptEnvMap(saved, (key) => {
     logger.log(
       `Warning: failed to decrypt env var "${key}" for service "${service.name}", skipping.\n`,
       "warn",
       { serviceName: service.name },
     );
-  });
+  }), logger);
   const sharedSecrets = opts.runtimeSecrets?.layer(service.id, null);
   const scopedSecrets = opts.runtimeSecrets?.layer(service.id, service.id);
   const replay = replaysFrozenDeployment(dep);
@@ -43,9 +43,9 @@ export async function loadServiceDeployEnvironment(opts: {
     delete effectiveFrozen[key];
   return mergeServiceDeployEnv(
     {
-      project: { ...envForPhase(projectEnv, phases, phase), ...sharedSecrets },
-      frozen: effectiveFrozen,
-      inline: service.environment ?? {},
+      project: { ...await resolveVaultEnvMap(envForPhase(projectEnv, phases, phase), logger), ...sharedSecrets },
+      frozen: await resolveVaultEnvMap(effectiveFrozen, logger),
+      inline: await resolveVaultEnvMap(service.environment ?? {}, logger),
       templateKeys: service.advanced?.environmentTemplateKeys,
       service: { ...serviceEnv, ...scopedSecrets },
     },

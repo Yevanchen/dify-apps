@@ -1,3 +1,5 @@
+export { isVaultRef, resolveVaultRef, resolveVaultEnvMap } from "./vault-ref";
+
 // ─── Database client ─────────────────────────────────────────────────────────
 export {
   db,
