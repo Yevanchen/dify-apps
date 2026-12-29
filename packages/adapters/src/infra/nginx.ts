@@ -17,7 +17,10 @@
 
 import { renderStaticFallback, renderStaticTryFiles } from "./static-routing";
 import { EDGE_PAGES_FILE, renderEdgePageFilters, renderMaintenanceGuard, renderServerEdgePages, readServerEdgePages } from "./edge-pages";
-import { renderRouteProtection, assertRouteProtection, withRouteProtectionRuntime, ROUTE_AUTH_STATE, type RouteProtection } from "./route-protection";
+import {
+  renderRouteProtection, renderForwardAuthProxyHeaders, assertRouteProtection,
+  withRouteProtectionRuntime, FORWARD_AUTH_PATH, FORWARD_AUTH_SIGNIN, ROUTE_AUTH_STATE, type RouteProtection,
+} from "./route-protection";
 import { reportCaughtError as observeCaughtError, diagnostics as errorDiagnostics } from "@repo/core/diagnostics";
 import {
   access as fsAccess,
@@ -288,7 +291,7 @@ const DASHBOARD_UPLOAD_LOCATION = `location ~ "^${DASHBOARD_PROXY_PREFIX}${SOURC
 
 /** Only the adopted dashboard's ticketed relay gets larger defaults.
  * Explicit server settings are inherited independently for each directive. */
-function renderDashboardUpload(origin: string, proxy: ProxySettings | null | undefined, head: string): string {
+function renderDashboardUpload(origin: string, proxy: ProxySettings | null | undefined, head: string, headers: string): string {
   const timeout = `${SOURCE_UPLOAD.timeoutMs / 1000}s`;
   const defaults: Record<string, string> = {
     clientMaxBodySize: String(SOURCE_UPLOAD.maxBytes),
@@ -302,7 +305,7 @@ function renderDashboardUpload(origin: string, proxy: ProxySettings | null | und
     .map(({ key, directive }) => `${directive} ${defaults[key]};`);
   return `
     ${DASHBOARD_UPLOAD_LOCATION} {
-        ${head}${[...directives, `proxy_pass ${origin};`, PROXY_HEADERS].join("\n        ")}
+        ${head}${[...directives, `proxy_pass ${origin};`, headers].join("\n        ")}
     }
 `;
 }
@@ -348,7 +351,7 @@ function renderDashboardUpload(origin: string, proxy: ProxySettings | null | und
  * {@link assertNotReservedLocation}) because a location there is a security matter, not
  * a collision. Regex names are namespaced apart, as nginx keeps them.
  */
-function renderProxyLocations(route: RouteConfig, opts: { httpsUpgrade: boolean }): string {
+function renderProxyLocations(route: RouteConfig, opts: { httpsUpgrade: boolean; headers: string }): string {
   if (!route.proxyLocations || route.proxyLocations.length === 0) return "";
   const head = `${opts.httpsUpgrade ? HTTPS_UPGRADE : ""}${renderRedirectRules(route, "        ")}`;
   const claimed = new Set<string>([
@@ -358,11 +361,13 @@ function renderProxyLocations(route: RouteConfig, opts: { httpsUpgrade: boolean 
     // hijack the edge-owned delivery endpoint just as surely as a prefix would.
     `exact:${WEBHOOK_LOCATION_PREFIX}`,
   ]);
+  if (route.protection?.mode === "forward_auth") claimed.add(`exact:${FORWARD_AUTH_PATH}`);
   const blocks: string[] = [];
   for (const loc of route.proxyLocations) {
     assertValidUpstream(loc.targetUrl);
     assertNotReservedLocation(loc.pathPrefix);
-    const headers = loc.external ? externalProxyHeaders(loc.targetUrl) : PROXY_HEADERS;
+    // Third-party rewrites must not receive the authenticated user's identity.
+    const headers = loc.external ? externalProxyHeaders(loc.targetUrl) : opts.headers;
     if (!loc.pattern || !loc.upstreamPath) {
       assertValidLiteralPath(loc.pathPrefix, "proxy location prefix");
       const kind = loc.exact ? "exact" : "prefix";
@@ -2164,16 +2169,20 @@ export class NginxProvider implements RoutingProvider, SslProvider {
         route = { ...route, edgePages: saved?.edgePages };
       }
       if (route.protection === undefined && saved?.protection) route = { ...route, protection: saved.protection };
-      if (route.protection === undefined && !saved?.protection && previousConfig.includes("$openship_route_auth")) {
-        throw new Error("Cannot recover this protected route's policy. Reapply its saved password protection before updating the route.");
+      if (route.protection === undefined && !saved?.protection &&
+        (previousConfig.includes("$openship_route_auth") || previousConfig.includes(`auth_request ${FORWARD_AUTH_PATH};`))) {
+        throw new Error("Cannot recover this protected route's policy. Reapply its saved protection before updating the route.");
       }
     }
-    if (route.edgePages) await this.assertEdgePagesRuntime();
+    const forwardAuth = route.protection?.mode === "forward_auth";
+    if (route.edgePages || forwardAuth) await this.assertEdgePagesRuntime();
     const runtimeChanges: { path: string; content: string }[] = [];
     if (route.protection) {
       assertRouteProtection(route.protection);
       if (!route.tls || !route.terminatesTlsLocally || route.domain.startsWith("*."))
-        throw new Error("Password protection requires an exact hostname with HTTPS terminating on this edge.");
+        throw new Error("Route protection requires an exact hostname with HTTPS terminating on this edge.");
+    }
+    if (route.protection && !forwardAuth) {
       if (!luaSourceAvailable()) throw new Error("Password protection requires the OpenResty Lua bundle.");
       // Check the edge namespace without printing credential-bearing nginx config.
       // Public route writes do none of this work.
@@ -2206,6 +2215,8 @@ export class NginxProvider implements RoutingProvider, SslProvider {
     // its own, so the upstream/root is validated above (the destination is kept so
     // dropping the redirect restores a serving route) but never emitted.
     const hostRedirect = renderHostRedirect(route);
+    const identityHeaders = renderForwardAuthProxyHeaders(route.protection);
+    const proxyHeaders = PROXY_HEADERS + identityHeaders;
     // A second connection can recover a reset before response headers. Only the
     // adopted panel's root proxy opts in. Preserve the literal primary proxy_pass
     // so route recovery and the host-port ownership inventory still see it.
@@ -2213,9 +2224,11 @@ export class NginxProvider implements RoutingProvider, SslProvider {
       ? new URL(route.targetUrl) : null;
     const dashboardOrigin = dashboard && isLoopbackHost(dashboard.hostname) &&
       dashboard.pathname === "/" && !dashboard.search && !dashboard.hash ? dashboard.origin : null;
+    // Local error_page directives replace the entire server-level set.
+    const signIn = route.protection?.mode === "forward_auth" && route.protection.signInUrl;
     const retryErrors = dashboardOrigin ? `
         recursive_error_pages on;
-        error_page 502 = @osh_retry_dashboard;
+        error_page 502 = @osh_retry_dashboard;${signIn ? `\n        ${FORWARD_AUTH_SIGNIN}` : ""}
         error_page 504 ${EDGE_UPSTREAM_DOWN_LOCATION_NAME};` : "";
     const retryLocation = dashboardOrigin ? `
 
@@ -2225,7 +2238,7 @@ export class NginxProvider implements RoutingProvider, SslProvider {
         if ($uri ~ ^/api(?:/|$)) { return 502; }
         if ($http_upgrade != "") { return 502; }
         proxy_pass ${dashboardOrigin};
-        ${PROXY_HEADERS}
+        ${proxyHeaders}
     }` : "";
     const locationBody = hostRedirect
       ? hostRedirect
@@ -2236,7 +2249,7 @@ export class NginxProvider implements RoutingProvider, SslProvider {
         index index.html;
         ${renderStaticTryFiles(route)}`
           : `proxy_pass ${(route as { targetUrl: string }).targetUrl};
-        ${PROXY_HEADERS}${retryErrors}`;
+        ${proxyHeaders}${retryErrors}`;
 
     // `cleanUrls` / `trailingSlash` redirects. They live INSIDE `location /` so they
     // never see an internal rewrite or an ACME challenge — see renderUrlShape.
@@ -2258,10 +2271,10 @@ export class NginxProvider implements RoutingProvider, SslProvider {
     // deliberately KEPT — a redirecting host still issues its own certificate.)
     const extraLocations = (httpsUpgrade: boolean) => {
       if (hostRedirect) return "";
-      const locations = renderProxyLocations(route, { httpsUpgrade });
+      const locations = renderProxyLocations(route, { httpsUpgrade, headers: proxyHeaders });
       if (!dashboardOrigin) return locations;
       const head = (httpsUpgrade ? HTTPS_UPGRADE : "") + redirectRules + urlShape;
-      return locations + renderDashboardUpload(dashboardOrigin, route.proxy, head);
+      return locations + renderDashboardUpload(dashboardOrigin, route.proxy, head, proxyHeaders);
     };
     // Response headers: global ones literally, path-scoped ones via the map prelude.
     const serverHeaders = hostRedirect ? "" : renderServerHeaders(route, slug);
@@ -2297,7 +2310,7 @@ export class NginxProvider implements RoutingProvider, SslProvider {
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $openship_fwd_proto;
+        proxy_set_header X-Forwarded-Proto $openship_fwd_proto;${identityHeaders}
     }
 `
         : "";
@@ -2355,7 +2368,7 @@ export class NginxProvider implements RoutingProvider, SslProvider {
 
     // Everything both server blocks share, after the per-block preamble.
     const maintenance = renderMaintenanceGuard(route.edgePages);
-    const filters = route.edgePages ? renderEdgePageFilters(route.edgePages, !!route.protection) : undefined;
+    const filters = route.edgePages || forwardAuth ? renderEdgePageFilters(route.edgePages, !!route.protection) : undefined;
     const accessPages = route.protection
       ? renderRouteProtection(route.protection, maintenance, filters)
       : `${maintenance ? `    server_rewrite_by_lua_block {\n${maintenance}    }\n` : ""}${filters ?? ""}`;
@@ -2366,6 +2379,11 @@ ${webhookLocation}${extraLocations(false)}`;
     // exemption — a 30x there drops the delivery's POST body.
     const httpsUpgradeBody = `${accessPages}${serverHeaders}${proxyOpts}
 ${webhookLocation}${extraLocations(true)}`;
+
+    // HTTP-01 and edge verification must still work before a visitor can log in.
+    const verificationLocations = [ACME_CHALLENGE_LOCATION, EDGE_CHALLENGE_LOCATION]
+      .map(block => forwardAuth ? block.replace("{", "{\n        auth_request off;") : block)
+      .join("\n\n");
 
     // No TLS listener: either TLS isn't ours to terminate for this host, or a
     // placeholder cert couldn't be produced. provisionCert() re-registers with the
@@ -2380,9 +2398,7 @@ ${preamble}
 
 ${luaProxy}
 
-${ACME_CHALLENGE_LOCATION}
-
-${EDGE_CHALLENGE_LOCATION}
+${verificationLocations}
 ${sharedBody}
 ${serveLocation}
 }
@@ -2413,9 +2429,7 @@ ${preamble}
 
 ${luaProxy}
 
-${ACME_CHALLENGE_LOCATION}
-
-${EDGE_CHALLENGE_LOCATION}
+${verificationLocations}
 ${httpsUpgradeBody}
 ${redirectOrServeLocation}
 }
@@ -2459,9 +2473,7 @@ ${preamble}
 
 ${luaProxy}
 
-${ACME_CHALLENGE_LOCATION}
-
-${EDGE_CHALLENGE_LOCATION}
+${verificationLocations}
 ${sharedBody}
 ${serveLocation}
 }
