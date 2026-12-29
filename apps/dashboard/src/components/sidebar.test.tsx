@@ -127,6 +127,14 @@ it("renders the Dify Apps brand, exact 5 primary rail links, and moves CLI & MCP
   expect(host.querySelector('a[href="/audit"]')?.textContent).toContain(baseDictionary.dashboard.nav.audit);
 });
 
+it.each(["/", "/projects/project-a", "/apps"])("highlights Apps at %s and keeps /projects canonical", async (path) => {
+  mocks.pathname = path;
+  await render();
+  const apps = host.querySelector('nav a[href="/projects"]');
+  expect(apps?.textContent).toBe(baseDictionary.dashboard.nav.apps);
+  expect(apps?.getAttribute("aria-current")).toBe("page");
+});
+
 it("renders Cloud providers, Servers, and Backups in Infrastructure with active state and no count badges", async () => {
   mocks.pathname = "/providers/hetzner";
   await render();
@@ -310,7 +318,7 @@ describe("Sidebar collapse", () => {
 });
 
 describe("Monitoring sidebar count", () => {
-  it("keeps the unified distinct project total alongside actionable issues, excluding updates", async () => {
+  it("keeps the unified distinct Apps count alongside actionable issues, excluding updates", async () => {
     mocks.projects.mockResolvedValue({
       success: true,
       projects: [{ id: "project-a" }, { id: "project-b", isApp: true }, { id: "project-a" }],

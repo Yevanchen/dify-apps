@@ -448,6 +448,7 @@ const ProjectDeployments = () => {
       <DeploymentsContent
         projectId={id}
         projectName={projectData.name}
+        projectEnvironmentType={projectData.environmentType}
         appTemplateId={projectData.isApp ? (projectData.appTemplateId ?? undefined) : undefined}
         hideHeader
         hideSidebar

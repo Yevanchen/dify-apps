@@ -65,7 +65,7 @@ describe("getNavSections (the Dify Apps control plane rail)", () => {
   it("renders the slim 2-group, 5-item Shape Up rail (Option B)", () => {
     const s = getNavSections(false, true);
     expect(sectionsOf(s)).toEqual(["main", "infrastructure"]);
-    expect(keysOf(find(s, "main"))).toEqual(["projects", "monitoring"]);
+    expect(keysOf(find(s, "main"))).toEqual(["apps", "monitoring"]);
     expect(keysOf(find(s, "infrastructure"))).toEqual(["providers", "servers", "backups"]);
   });
 
@@ -74,7 +74,7 @@ describe("getNavSections (the Dify Apps control plane rail)", () => {
       getNavSections(false, true).flatMap((section) => section.items).map((item) => [item.key, item.href]),
     );
     expect(hrefs).toEqual({
-      projects: "/projects",
+      apps: "/projects",
       monitoring: "/monitoring",
       providers: "/providers",
       servers: "/servers",
@@ -92,7 +92,7 @@ describe("getNavSections (the Dify Apps control plane rail)", () => {
 
   it("keeps dropped, personal, and account-menu entries off the primary rail", () => {
     const excluded = [
-      "apps",
+      "projects",
       "billing",
       "referrals",
       "emails",
@@ -116,15 +116,15 @@ describe("getNavSections (the Dify Apps control plane rail)", () => {
     }
   });
 
-  it("lights Projects on /, /projects/*, and /apps/* and Monitoring on /monitoring and /issues", () => {
+  it("lights Apps on /, /projects/*, and /apps/* and Monitoring on /monitoring and /issues", () => {
     const items = getNavSections(false, true).flatMap((section) => section.items);
-    const projects = items.find((item) => item.key === "projects")!;
+    const apps = items.find((item) => item.key === "apps")!;
     const monitoring = items.find((item) => item.key === "monitoring")!;
-    expect(isNavItemActive(projects, "/", null)).toBe(true);
-    expect(isNavItemActive(projects, "/projects", null)).toBe(true);
-    expect(isNavItemActive(projects, "/projects/proj-1", null)).toBe(true);
-    expect(isNavItemActive(projects, "/apps", null)).toBe(true);
-    expect(isNavItemActive(projects, "/apps/new", null)).toBe(true);
+    expect(isNavItemActive(apps, "/", null)).toBe(true);
+    expect(isNavItemActive(apps, "/projects", null)).toBe(true);
+    expect(isNavItemActive(apps, "/projects/proj-1", null)).toBe(true);
+    expect(isNavItemActive(apps, "/apps", null)).toBe(true);
+    expect(isNavItemActive(apps, "/apps/new", null)).toBe(true);
     expect(isNavItemActive(monitoring, "/monitoring", null)).toBe(true);
     expect(isNavItemActive(monitoring, "/issues", null)).toBe(true);
     expect(isNavItemActive(monitoring, "/monitoring-legacy", null)).toBe(false);

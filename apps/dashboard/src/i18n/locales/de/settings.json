@@ -358,6 +358,26 @@
     "forwardGitFailed": "Aktualisierung der Git-Weiterleitung fehlgeschlagen"
   },
   "tokens": {
+    "presets": {
+      "title": "Projektberechtigungen",
+      "read": {
+        "label": "Lesen",
+        "description": "Ausgewählte Projekte und ihre Protokolle lesen. Alle Schreibvorgänge sind gesperrt."
+      },
+      "preview": {
+        "label": "Vorschau",
+        "description": "Ausgewählte Vorschauprojekte lesen und Deployments auslösen."
+      },
+      "promote": {
+        "label": "Produktivsetzung",
+        "description": "Wähle Vorschau- und Produktionsprojekte aus. Du vergibst Schreibrechte für diese Projekte, einschließlich Konfigurationsänderungen."
+      },
+      "destructive": {
+        "label": "Destruktive Aktionen",
+        "description": "Volle Kontrolle über die ausgewählten Projekte gewähren, einschließlich Löschen."
+      },
+      "previewOnly": "Wähle nur Projekte mit bestätigter Vorschauumgebung aus."
+    },
     "title": "Persönliche Zugriffstokens",
     "description": "Bearer-Tokens für die API, CLI und MCP-Clients. Jedes Token handelt in deinem Namen.",
     "explainer1": "Standardmäßig",

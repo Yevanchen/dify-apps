@@ -46,7 +46,7 @@ Enterprise Application Control Plane based on [OpenShip](https://github.com/obli
 | `apps/dashboard/src/styles/dify-theme-bridge.css` | Added | `--th-*`, `--st-*`, shadcn vars and `--radius` mapped onto Dify `--color-*`, `--radius-*`, `--shadow-*`; accent-tinted active rail item. |
 | `apps/dashboard/src/lib/dify-theme.ts` | Added | `DIFY_PAGE_BACKGROUND` (`var(--color-background-body)`) for the inline `<html>` background. |
 | `apps/dashboard/src/components/overview/ControlPlaneCards.tsx` | Modified | Keeps real OpenShip-backed `CliMcpQuickConnect` and `OnboardingEmptyState`; removes fabricated `GovernanceSummary` and `GuardrailsCard` (Shape Up MVP cut). |
-| `apps/dashboard/src/components/overview/ManagedAppRow.tsx` | Added | Managed app row with domain, topology size, `openship.json` config link, deployments link and status. |
+| `apps/dashboard/src/components/overview/ManagedAppRow.tsx` | Added | Managed app row with domain, topology size, `openship.json` release comparison link (`/projects/:id/deployments?tab=config`), deployments link and status. |
 | `apps/dashboard/src/app/globals.css` | Modified | Imports `dify-tokens/tokens.css` before `theme.css`; drops the `fonts.css` (Gellix CDN) import and the `--font-sans` / `--font-mono` overrides. |
 | `apps/dashboard/src/styles/theme.css` | Modified | Imports `dify-theme-bridge.css` right after `theme-tokens.css`. |
 | `apps/dashboard/src/app/layout.tsx` | Modified | `<html>` paints `DIFY_PAGE_BACKGROUND` instead of OpenShip's `#f9f9f9` / `#000000`. |
@@ -55,28 +55,43 @@ Enterprise Application Control Plane based on [OpenShip](https://github.com/obli
 | `apps/dashboard/src/lib/product-view.ts` | Modified | `DIFY_APPS_BRAND`; `brandNameFor` returns "Dify Apps" for the platform shell (mail shell keeps `<brand> Mail`). |
 | `apps/dashboard/src/components/i18n-provider.tsx` | Modified | Updated doc comment for `useBrandName`. |
 | `apps/dashboard/src/components/logo.tsx` | Modified | Dify Apps geometric mark (SVG, Dify tokens); `Logo` props unchanged. |
-| `apps/dashboard/src/lib/sidebar-nav.ts` | Modified | Slimmed 2-group, 5-item Shape Up + Option B rail (`Main`: `Projects` `/projects` `alsoAt: ["/", "/apps"]`, `Monitoring` `/monitoring` `alsoAt: ["/issues"]`; `Infrastructure`: `Cloud providers` `/providers`, `Servers` `/servers`, `Backups` `/backups`). Drops `/apps` as a separate parallel tab (aligned with Zeabur's single `Projects` mental model), plus `/resources`, `/domains`, `/jobs`, `/actions`, `/assistant`, `/emails`, `/billing`, `/referrals`, `/support`, and top-level `CLI & MCP`. |
-| `apps/dashboard/src/components/sidebar.tsx` | Modified | Unified `projects` count (`projects + apps`), keeps `Projects` lit on `/apps` and `/projects/[id]` (no `/apps` rewrite), and adds `CLI & MCP` (`/settings?tab=mcp`), `Settings` (`/settings`), and `Audit log` (`/audit`) inside the bottom-left account menu popover (available with or without orgs); billing badge and pending-checkout read removed. |
-| `apps/dashboard/src/app/(dashboard)/projects/page.tsx` & `page.test.tsx` | Modified | Removed `.filter(project => !project.isApp)` so code repos and template-installed services render in one unified Zeabur-style `Projects` list; updated unit test to assert unified grid and list views. |
+| `apps/dashboard/src/lib/sidebar-nav.ts` | Modified | Slimmed 2-group, 5-item Shape Up + Option B rail (`Main`: `Apps` `/projects` `alsoAt: ["/", "/apps"]`, `Monitoring` `/monitoring` `alsoAt: ["/issues"]`; `Infrastructure`: `Cloud providers` `/providers`, `Servers` `/servers`, `Backups` `/backups`). Drops `/apps` as a separate tab, plus `/resources`, `/domains`, `/jobs`, `/actions`, `/assistant`, `/emails`, `/billing`, `/referrals`, `/support`, and top-level `CLI & MCP`. |
+| `apps/dashboard/src/components/sidebar.tsx` | Modified | Unified `Apps` count (`projects + apps`), keeps `Apps` lit on `/apps` and `/projects/[id]` (no `/apps` rewrite), and adds `CLI & MCP` (`/settings?tab=mcp`), `Settings` (`/settings`), and `Audit log` (`/audit`) inside the bottom-left account menu popover (available with or without orgs); billing badge and pending-checkout read removed. |
+| `apps/dashboard/src/app/(dashboard)/projects/page.tsx` & `page.test.tsx` | Modified | Removed `.filter(project => !project.isApp)` so code repos and template-installed services render in one unified list under `Apps`; updated unit test to assert unified grid and list views. |
 | `apps/dashboard/src/components/dashboard-shell.tsx` | Modified | Mobile backdrop uses `--th-overlay`. |
 | `apps/dashboard/src/app/(dashboard)/DashboardHomeClient.tsx` | Modified | Streamlined control-plane home showing unified `projects` list alongside CLI & MCP quick connect, updates, and catalog (removed fabricated `GovernanceSummary` KPI strip & `GuardrailsCard`). |
 | `apps/dashboard/src/i18n/locales/{ar,de,en,es,fr,ja,pt,ru,tr,zh}/dashboard.json` | Modified | New `nav.*`, `nav.sections.*` and `controlPlane.*` strings across all 10 locales. |
 | `apps/dashboard/src/app/layout-icons.test.tsx` | Modified | Asserts SSR `<html>` background uses `DIFY_PAGE_BACKGROUND` and never legacy OpenShip hex values. |
 | `apps/dashboard/src/lib/sidebar-nav.test.ts` | Modified | Unit tests updated for the 5-item Shape Up + Option B rail (`main` + `infrastructure`), `alsoAt` matching (`/`, `/apps`, `/issues`), and exclusion of dropped/demoted entries. |
-| `apps/dashboard/src/components/sidebar.test.tsx` | Modified | Component tests updated for Dify Apps branding, 5-item rail active states, unified `Projects` count, `Monitoring` issue badge, and bottom-left account menu popover (`CLI & MCP`, `Settings`, `Audit log`). |
+| `apps/dashboard/src/components/sidebar.test.tsx` | Modified | Component tests updated for Dify Apps branding, 5-item rail active states, unified `Apps` count, `Monitoring` issue badge, and bottom-left account menu popover (`CLI & MCP`, `Settings`, `Audit log`). |
 
 ## Shape Up 1-Month MVP Sidebar Boundary (3-Person Team, Option B)
 
 Applied **First Principles**, **Musk's Five-Step Process**, and **Basecamp Shape Up** boundaries against OpenShip's real 16-item upstream rail and route handlers, then applied **Option B** to eliminate the confusing `Projects (!isApp)` vs `Apps (isApp)` split:
 
 - **Primary Rail (5 items, 100% backed by real OpenShip APIs, Zeabur-aligned)**:
-  - **Main**: `Projects` (`/projects`, `alsoAt: ["/", "/apps"]` — unified list for both code repos and template-installed services), `Monitoring` (`/monitoring`, real `IssuesView`).
+  - **Main**: `Apps` (`/projects`, `alsoAt: ["/", "/apps"]` — unified list for both code repos and template-installed services), `Monitoring` (`/monitoring`, real `IssuesView`).
   - **Infrastructure**: `Cloud providers` (`/providers`), `Servers` (`/servers`), `Backups` (`/backups`).
 - **Bottom-left Account Menu (demoted from main rail)**: `CLI & MCP` (`/settings?tab=mcp`), `Settings` (`/settings`), `Audit log` (`/audit`), plus workspace switcher and sign out.
 - **Explicitly Cut / Deferred ("We don't do that")**:
-  - Separate `Apps` (`/apps`) parallel rail tab (templates & DBs live in `+ New Project` → Templates and project topology `+ Add service`), `Emails`, `Assistant`, `Billing` & `Referrals`, `Support`, `Actions` CI runner, `Jobs` generic cron scheduler.
+  - Separate `/apps` rail tab (templates & DBs live in `+ New Project` → Templates and project topology `+ Add service`), `Emails`, `Assistant`, `Billing` & `Referrals`, `Support`, `Actions` CI runner, `Jobs` generic cron scheduler.
   - Fabricated `Governance Alerts`, `Ownership Handoff` (belongs to Dify Portal IAM), `Policy Guardrails / OPA` (v1.1 TODO), standalone `/resources` (actually redirects to `/billing`), and standalone `/domains` (actually an empty `<div />`).
 - **What we deliberately add (0 extra top-level tabs)**: ① Dify Portal SSO + per-project ForwardAuth gate, ② Coding Agent MCP UX + mandatory Vault/`redactSecrets`, ③ control-plane HA + build sandbox isolation + audit streaming to Portal, ④ unified Dify Design System.
+
+## Releases and scoped tokens
+
+The `openship.json` link opens **Deployments → Config & Release Diff**. It compares the latest two deployments by default. The dashboard renders the lines supplied by `GET /api/projects/:id/deployments/config-diff?from=…&to=…`. The API must redact secrets before returning snapshots and lines.
+
+Ready previews offer **Promote to Production**. After confirmation, the dashboard posts the selected `deploymentId` to `/api/projects/:id/promote` and lets the server resolve and authorize the production target. The returned deployment links to build progress. Both release actions require these routes on the connected API.
+
+**Settings → API tokens** offers project presets. Each applies only to selected project IDs. The existing permission editor remains available for custom grants.
+
+| Preset | OpenShip project permissions | Scope |
+|---|---|---|
+| Read | `read` | Also sets the token’s `readOnly` flag. |
+| Preview | `read`, `deployments:trigger` | The dashboard verifies that each selected project is a preview before minting. The grant itself applies to the project. |
+| Promote | `read`, `write` | Select the preview and production projects. Write access also permits configuration changes. |
+| Destructive | `read`, `write`, `admin` | Full control of the selected projects, including deletion. |
 
 ## Production-Ready Roadmap (Confirmed Boundary)
 

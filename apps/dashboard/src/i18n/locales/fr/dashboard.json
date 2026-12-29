@@ -299,7 +299,21 @@
     "appsTitle": "Applications gérées",
     "appsCountOne": "{count} app sous gouvernance",
     "appsCountOther": "{count} apps sous gouvernance",
-    "configLink": "Configuration déclarative et topologie",
+    "configLink": "Comparer les configurations et les versions",
+    "configDiff": {
+      "from": "Déploiement de référence",
+      "to": "Déploiement à comparer",
+      "needReleases": "Deux déploiements sont nécessaires pour comparer les configurations.",
+      "unchanged": "Ces déploiements utilisent la même configuration.",
+      "unavailable": "Aucun instantané de configuration n’est disponible pour cette comparaison.",
+      "failed": "Impossible de charger les différences de configuration."
+    },
+    "promote": {
+      "action": "Promouvoir en production",
+      "confirm": "Lancer un déploiement en production à partir de la préversion {id} ? Cela peut affecter les utilisateurs actuels.",
+      "started": "Déploiement en production lancé · Voir la progression",
+      "unconfirmed": "Impossible de confirmer le déploiement en production. Consultez l’historique des déploiements avant de réessayer."
+    },
     "deploymentsLink": "Déploiements",
     "servicesCount": "Services : {count}",
     "noDomain": "Pas encore de domaine",

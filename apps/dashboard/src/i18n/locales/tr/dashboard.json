@@ -299,7 +299,21 @@
     "appsTitle": "Yönetilen uygulamalar",
     "appsCountOne": "Yönetişim altında {count} uygulama",
     "appsCountOther": "Yönetişim altında {count} uygulama",
-    "configLink": "Bildirimsel yapılandırma ve topoloji",
+    "configLink": "Yapılandırma ve sürüm farkları",
+    "configDiff": {
+      "from": "Başlangıç dağıtımı",
+      "to": "Karşılaştırılacak dağıtım",
+      "needReleases": "Yapılandırmaları karşılaştırmak için iki dağıtım gerekir.",
+      "unchanged": "Bu dağıtımlar aynı yapılandırmayı kullanıyor.",
+      "unavailable": "Bu karşılaştırma için yapılandırma anlık görüntüsü bulunmuyor.",
+      "failed": "Yapılandırma farkları yüklenemedi."
+    },
+    "promote": {
+      "action": "Üretime al",
+      "confirm": "Önizleme sürümü {id} üretime dağıtılsın mı? Bu işlem mevcut kullanıcıları etkileyebilir.",
+      "started": "Üretim dağıtımı başlatıldı · İlerlemeyi görüntüle",
+      "unconfirmed": "Üretim dağıtımı doğrulanamadı. Tekrar denemeden önce dağıtım geçmişini kontrol edin."
+    },
     "deploymentsLink": "Dağıtımlar",
     "servicesCount": "{count} servis",
     "noDomain": "Henüz alan adı yok",

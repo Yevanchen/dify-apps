@@ -299,7 +299,21 @@
     "appsTitle": "托管应用",
     "appsCountOne": "{count} 个应用受治理",
     "appsCountOther": "{count} 个应用受治理",
-    "configLink": "声明式配置与拓扑",
+    "configLink": "配置与发布差异",
+    "configDiff": {
+      "from": "起始部署",
+      "to": "对比部署",
+      "needReleases": "完成两次部署后即可对比配置。",
+      "unchanged": "两个版本的配置相同。",
+      "unavailable": "本次对比没有可用的配置快照。",
+      "failed": "无法加载配置差异。"
+    },
+    "promote": {
+      "action": "晋级生产",
+      "confirm": "确定将预览版本 {id} 部署到生产环境？这可能会影响线上用户。",
+      "started": "已发起生产部署，查看进度",
+      "unconfirmed": "无法确认生产部署是否已启动。请先查看部署历史，再决定是否重试。"
+    },
     "deploymentsLink": "部署记录",
     "servicesCount": "{count} 个服务",
     "noDomain": "尚未绑定域名",

@@ -358,6 +358,26 @@
     "forwardGitFailed": "Échec de la mise à jour du transfert git"
   },
   "tokens": {
+    "presets": {
+      "title": "Préréglages des autorisations de projet",
+      "read": {
+        "label": "Lecture",
+        "description": "Permet de consulter les projets sélectionnés et leurs journaux. Toute écriture est bloquée."
+      },
+      "preview": {
+        "label": "Préversion",
+        "description": "Permet de consulter les projets de préversion sélectionnés et de lancer des déploiements."
+      },
+      "promote": {
+        "label": "Mise en production",
+        "description": "Sélectionnez les projets de préversion et de production. Ce choix autorise l’écriture, y compris les modifications de configuration."
+      },
+      "destructive": {
+        "label": "Actions destructrices",
+        "description": "Accorde le contrôle total des projets sélectionnés, y compris leur suppression."
+      },
+      "previewOnly": "Sélectionnez uniquement des projets dont l’environnement de préversion est confirmé."
+    },
     "title": "Jetons d'accès personnels",
     "description": "Jetons Bearer pour l'API, la CLI et les clients MCP. Chaque jeton agit en votre nom.",
     "explainer1": "Par défaut, un jeton",

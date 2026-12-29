@@ -299,7 +299,21 @@
     "appsTitle": "管理対象アプリケーション",
     "appsCountOne": "{count} 件のアプリを統制中",
     "appsCountOther": "{count} 件のアプリを統制中",
-    "configLink": "宣言的設定とトポロジー",
+    "configLink": "設定とリリースの差分",
+    "configDiff": {
+      "from": "比較元のデプロイ",
+      "to": "比較先のデプロイ",
+      "needReleases": "設定を比較するには、2 回以上デプロイしてください。",
+      "unchanged": "両方のデプロイで設定は同じです。",
+      "unavailable": "比較に使える設定のスナップショットがありません。",
+      "failed": "設定の差分を読み込めませんでした。"
+    },
+    "promote": {
+      "action": "本番環境に昇格",
+      "confirm": "プレビュー版 {id} を本番環境にデプロイしますか？利用中のユーザーに影響する場合があります。",
+      "started": "本番デプロイを開始しました。進捗を表示",
+      "unconfirmed": "本番デプロイの開始を確認できませんでした。再試行する前にデプロイ履歴を確認してください。"
+    },
     "deploymentsLink": "デプロイ履歴",
     "servicesCount": "{count} サービス",
     "noDomain": "ドメイン未設定",

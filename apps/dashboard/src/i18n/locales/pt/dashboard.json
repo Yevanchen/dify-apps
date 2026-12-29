@@ -299,7 +299,21 @@
     "appsTitle": "Aplicações gerenciadas",
     "appsCountOne": "{count} app sob governança",
     "appsCountOther": "{count} apps sob governança",
-    "configLink": "Configuração declarativa e topologia",
+    "configLink": "Comparar configurações e versões",
+    "configDiff": {
+      "from": "Implantação de origem",
+      "to": "Implantação de destino",
+      "needReleases": "São necessárias duas implantações para comparar as configurações.",
+      "unchanged": "As duas implantações usam a mesma configuração.",
+      "unavailable": "Não há registros de configuração disponíveis para esta comparação.",
+      "failed": "Não foi possível carregar as diferenças de configuração."
+    },
+    "promote": {
+      "action": "Promover para produção",
+      "confirm": "Iniciar uma implantação em produção a partir da prévia {id}? Isso pode afetar os usuários atuais.",
+      "started": "Implantação em produção iniciada · Ver progresso",
+      "unconfirmed": "Não foi possível confirmar a implantação em produção. Consulte o histórico de implantações antes de tentar novamente."
+    },
     "deploymentsLink": "Implantações",
     "servicesCount": "{count} serviços",
     "noDomain": "Ainda sem domínio",

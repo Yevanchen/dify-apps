@@ -39,6 +39,14 @@ import {
 /*  Projects API                                                      */
 /* ------------------------------------------------------------------ */
 
+export interface ReleaseConfigDiff {
+  fromDeploymentId: string | null;
+  toDeploymentId: string | null;
+  fromConfig: Record<string, unknown> | null;
+  toConfig: Record<string, unknown> | null;
+  lines: { type: "context" | "add" | "remove"; text: string }[];
+}
+
 /** Source drift computed by the engine's shared update service. */
 export type ProjectUpdateStatus = Awaited<ReturnType<ProjectControlOperations["getCommitStatus"]>>;
 
@@ -747,4 +755,15 @@ export const projectsApi = {
   /** List deployments for a project */
   getDeployments: (id: string | number, params?: DeploymentHistoryQuery, signal?: AbortSignal) =>
     api.get<DeploymentPage>(endpoints.projects.deployments(id), { params: { ...params }, signal }),
+
+  getConfigDiff: (id: string, from: string, to: string) =>
+    api.get<{ data: ReleaseConfigDiff }>(endpoints.projects.configDiff(id), { params: { from, to } }),
+
+  promote: (id: string, body: { deploymentId?: string; targetProjectId?: string }) =>
+    api.post<{ data: {
+      deployment_id: string;
+      project_id: string;
+      sourceDeploymentId: string;
+      environment: "production";
+    } }>(endpoints.projects.promote(id), body),
 };
