@@ -32,6 +32,18 @@ import {
   registerControllerRestart,
 } from "./modules/system/instance/controller-state";
 
+// index.ts starts Cloud telemetry first. Reuse its installed observer if both exporters are on.
+const otel = process.env.OTEL_EXPORTER_OTLP_ENDPOINT
+  ? (await import("./lib/otel-telemetry")).createOtelTelemetry(
+      process.env, await (await import("./lib/cloud-telemetry")).startCloudTelemetry(),
+    )
+  : undefined;
+if (otel) {
+  // Self-hosted diagnostics are otherwise disabled. Keep the existing local or Cloud sink.
+  errorReporter.setEnabled(true);
+  otel.install();
+}
+
 const port = env.PORT;
 // Bind host. Unset → @hono/node-server listens on 0.0.0.0 (unchanged default).
 // `openship up --public-url` sets 127.0.0.1 so ONLY the same-box dashboard proxy
@@ -241,6 +253,7 @@ async function shutdown(signal: NodeJS.Signals, exitCode = 0): Promise<void> {
     // The Cloud diagnostics destination uses this connection too. Flush while
     // it is open, then send any final shutdown failures to local stderr only.
     await drainErrorResponses();
+    await (await import("@repo/platform/engine/lib/audit-emitter")).flushAudit();
     await errorReporter.flush(fastReload ? 100 : 1500);
     const { writableErrorSink } = await import("@repo/core/diagnostics/node");
     errorReporter.setSink(writableErrorSink(process.stderr));
@@ -265,7 +278,10 @@ async function shutdown(signal: NodeJS.Signals, exitCode = 0): Promise<void> {
   console.log("Shutdown complete.");
   await drainErrorResponses();
   await errorReporter.flush(fastReload ? 100 : 1500);
-  await (await import("./lib/cloud-telemetry")).stopCloudTelemetry(fastReload ? 100 : 2000);
+  await Promise.all([
+    otel?.close(fastReload ? 100 : 2000),
+    (await import("./lib/cloud-telemetry")).stopCloudTelemetry(fastReload ? 100 : 2000),
+  ]);
   process.exit(exitCode);
 }
 
