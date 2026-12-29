@@ -1,11 +1,15 @@
 import { diagnostics as errorDiagnostics, emitDiagnosticEvent } from "@repo/core/diagnostics";
 import { repos } from "@repo/db";
 import type { ExecutionContext } from "@repo/platform";
+import { createAuditWormSink } from "./audit-worm-sink";
+
 type AuditSource = NonNullable<ExecutionContext["source"]>;
 const pending = new Set<Promise<void>>();
+const worm = createAuditWormSink();
 
 export async function flushAudit(): Promise<void> {
   while (pending.size) await Promise.all([...pending]);
+  await worm?.flush();
 }
 
 export interface AuditContext {
@@ -59,8 +63,10 @@ export const audit = {
         source: event.source ?? ctx.source ?? null,
         sourceClientId: event.sourceClientId ?? ctx.sourceClientId ?? null,
       });
-      // Observe the recorded fact once. Audit diffs, names, IPs and user agents stay in the audit store.
-      if (recorded) emitDiagnosticEvent(event.eventType, {
+      if (!recorded) return;
+      worm?.enqueue(recorded);
+      // Only the audit archive receives full records. Diagnostics get operational metadata.
+      emitDiagnosticEvent(event.eventType, {
         eventId: recorded.id, organizationId: ctx.organizationId, userId: ctx.actorUserId ?? undefined,
         resourceType: event.resourceType ?? undefined, resourceId: event.resourceId ?? undefined,
         operation: event.eventType,

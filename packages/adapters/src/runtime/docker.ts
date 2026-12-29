@@ -57,7 +57,11 @@ import { dockerServiceCutover, type DockerServiceCutover } from "./docker-servic
 import { generatedBuildIgnore } from "./docker-recipes/cache";
 import { createGzip } from "node:zlib";
 import { recordComponentImage } from "../system/component-image-retention";
-import { prepareProtectedBuildKitImage, requireProtectedBuildHost, PROTECTED_BUILDKIT_DRIVER_OPTIONS } from "./docker-buildkit-image";
+import { prepareProtectedBuildKitImage } from "./docker-buildkit-image";
+import {
+  applyBuildPidsLimit, buildSandboxDriverOptions, buildSandboxExecutor, buildSandboxFlags,
+  buildSandboxLimits, ensureDedicatedBuildCache, requireSandboxHost, resolveBuildSandboxConfig,
+} from "./docker-build-sandbox";
 import { protectedBuildCacheHostExecutor } from "./docker-build-cache-executor";
 import { StringDecoder } from "node:string_decoder";
 
@@ -1795,7 +1799,7 @@ export class DockerRuntime implements RuntimeAdapter {
       // project admission; stop its worker only after durable commands drain,
       // under the same host lock used to bootstrap it.
       await this.assertBuildCacheCommandsStopped(projectId);
-      await removeProjectBuildKitWorker(executor, projectId);
+      await removeProjectBuildKitWorker(buildSandboxExecutor(executor, resolveBuildSandboxConfig()), projectId);
       await this.pruneManagedBuildState(executor, { projectId });
     });
   }
@@ -1890,8 +1894,9 @@ export class DockerRuntime implements RuntimeAdapter {
     return this.connectionOptions?.nativeBuilds === true && this.transport.kind === "ssh";
   }
 
-  private usesNativeBuild(config: BuildConfig): boolean {
-    return this.nativeBuildPolicy() &&
+  private usesNativeBuild(config: BuildConfig, sandbox = resolveBuildSandboxConfig()): boolean {
+    return this.nativeBuildPolicy() && !sandbox.rootless && !sandbox.dockerHost &&
+      !sandbox.memory && !sandbox.cpu && !sandbox.pids &&
       Object.keys(dockerBuildResourceLimits(config.resources)).length === 0;
   }
 
@@ -1943,37 +1948,44 @@ export class DockerRuntime implements RuntimeAdapter {
   }
 
   private async startProtectedBuildWorker(config: BuildConfig, log: BuildLogger, signal?: AbortSignal): Promise<void> {
+    const sandbox = resolveBuildSandboxConfig();
     const executor = this.connectionOptions!.executor!;
+    const worker = buildSandboxExecutor(executor, sandbox);
+    await requireSandboxHost(worker, sandbox);
     const cacheHost = await this.buildCacheHostExecutor(executor);
     const buildWorker = projectBuildKitWorker(config.projectId);
     const builderName = buildWorker.builderName;
-    const limits = dockerBuildResourceLimits(config.resources);
-    const driverOptions = [
-      ...PROTECTED_BUILDKIT_DRIVER_OPTIONS,
-      ...(limits.memory ? [`memory=${limits.memory}`, `memory-swap=${limits.memory}`] : []),
-      ...(limits.cpuquota ? [`cpu-quota=${limits.cpuquota}`, `cpu-period=${limits.cpuperiod}`] : []),
-    ].map(option => `--driver-opt ${sq(option)}`).join(" ");
+    const driverOptions = buildSandboxDriverOptions(dockerBuildResourceLimits(config.resources), sandbox)
+      .map(option => `--driver-opt ${sq(option)}`).join(" ");
     await this.withBuildCacheLock(async () => {
       signal?.throwIfAborted();
-      await removeProjectBuildKitWorker(executor, config.projectId);
+      await removeProjectBuildKitWorker(worker, config.projectId);
       await this.assertBuildCacheCommandsStopped(config.projectId);
       const storage = await this.checkManagedBuildStorage(executor, log);
-      const reused = await ensureProjectBuildCache(this.docker, config.projectId);
+      const reused = sandbox.dockerHost
+        ? await ensureDedicatedBuildCache(worker, config.projectId)
+        : await ensureProjectBuildCache(this.docker, config.projectId);
       const configPath = `/tmp/openship-buildkit-${randomUUID()}.toml`;
       try {
-        const workerImage = await prepareProtectedBuildKitImage(executor,
-          image => this.prepareDeploymentImage(image, { logger: log }), log.callback);
-        await executor.writeFile(configPath, await this.buildWorkerCacheConfig(storage));
+        const workerImage = await prepareProtectedBuildKitImage(worker, image => sandbox.dockerHost
+          ? worker.exec(`docker image inspect ${sq(image)} >/dev/null 2>&1 || docker pull ${sq(image)}`, { timeout: 120_000 })
+          : this.prepareDeploymentImage(image, { logger: log }), log.callback);
+        await executor.writeFile(configPath, sandbox.dockerHost
+          ? "insecure-entitlements = []\n[worker.oci]\ngc = true\n" : await this.buildWorkerCacheConfig(storage));
         try {
-          await executor.exec(`docker buildx create --name ${sq(builderName)} --node ${sq(buildWorker.nodeName)} --driver docker-container ${driverOptions} --driver-opt ${sq(`image=${workerImage}`)} --buildkitd-flags ${sq("--oci-worker-net=bridge")} --buildkitd-config ${sq(configPath)} --bootstrap`, { timeout: 120_000 });
+          await worker.exec(`docker buildx create --name ${sq(builderName)} --node ${sq(buildWorker.nodeName)} --driver docker-container ${driverOptions} --driver-opt ${sq(`image=${workerImage}`)} --buildkitd-flags ${sq(buildSandboxFlags(sandbox))} --buildkitd-config ${sq(configPath)} --bootstrap`, { timeout: 120_000 });
         } catch (cause) {
-          throw Object.assign(new AppError("The protected build worker could not start. Check rootful Linux Docker and IPv4/IPv6 packet-filter support; no repository build commands ran.",
+          throw Object.assign(new AppError(sandbox.rootless
+            ? "OPENSHIP_BUILD_ROOTLESS requires a guarded BuildKit worker running as mapped root in a user namespace. No repository build commands ran."
+            : "The protected build worker could not start. Check rootful Linux Docker and IPv4/IPv6 packet-filter support; no repository build commands ran.",
             503, "BUILD_METADATA_PROTECTION_UNAVAILABLE"), { cause });
         }
-        if (this.transport.kind !== "cloud") await recordComponentImage(executor, "buildkit", buildWorker.containerName);
-        await touchProjectBuildCache(cacheHost, config.projectId);
+        if (sandbox.pids) await applyBuildPidsLimit(worker, buildWorker.containerName, sandbox.pids);
+        if (this.transport.kind !== "cloud") await recordComponentImage(worker, "buildkit", buildWorker.containerName);
+        if (!sandbox.dockerHost) await touchProjectBuildCache(cacheHost, config.projectId);
         log.log("Build metadata protection is active inside the project worker.\n");
-        log.log(reused ? "Persistent build cache restored.\n" : "Starting a new persistent build cache.\n");
+        if (sandbox.dockerHost) log.log("Using the dedicated build daemon's project cache.\n");
+        else log.log(reused ? "Persistent build cache restored.\n" : "Starting a new persistent build cache.\n");
       } finally {
         await executor.exec(`rm -f -- ${sq(configPath)}`);
       }
@@ -1984,7 +1996,7 @@ export class DockerRuntime implements RuntimeAdapter {
     const executor = this.connectionOptions!.executor!;
     // Cancellation may terminate the shell before its EXIT trap. Reconcile the
     // same project worker without the aborted signal, then retain its cache.
-    await removeProjectBuildKitWorker(executor, projectId);
+    await removeProjectBuildKitWorker(buildSandboxExecutor(executor, resolveBuildSandboxConfig()), projectId);
     await this.assertBuildCacheCommandsStopped(projectId);
     await this.withBuildCacheLock(async () => {
       await this.checkManagedBuildStorage(executor);
@@ -2122,13 +2134,13 @@ OPENSHIP_BASES_PY`, { timeout: 5_000 });
         503,
         "BUILD_METADATA_PROTECTION_UNAVAILABLE",
       );
-    const native = this.usesNativeBuild(config);
+    const sandbox = resolveBuildSandboxConfig();
+    const native = this.usesNativeBuild(config, sandbox);
     if (native) await this.assertNativeBuildHost();
-    else {
-      await requireProtectedBuildHost(executor);
-      await this.buildCacheHostExecutor(executor);
-    }
-    const limits = dockerBuildResourceLimits(config.resources);
+    else await this.buildCacheHostExecutor(executor);
+    const limits = buildSandboxLimits(dockerBuildResourceLimits(config.resources), sandbox);
+    const memoryMb = limits.memory && limits.memory / 1024 ** 2;
+    const cpuCores = limits.cpuquota && limits.cpuquota / limits.cpuperiod!;
     const worker = projectBuildKitWorker(config.projectId);
     const removeBuilder = native || opts?.sharedWorker
       ? ":" : `docker buildx rm --force --keep-state ${sq(worker.builderName)}`;
@@ -2152,7 +2164,7 @@ OPENSHIP_BASES_PY`, { timeout: 5_000 });
       ? "Builder: native Docker BuildKit (trusted host; image stays in the deployment engine)."
       : "Builder: protected BuildKit (Docker Buildx)");
     log.log(Object.keys(limits).length > 0
-      ? `Build worker limited to ${describeResourceLimits(config.resources)}.\n`
+      ? `Build worker limited to ${describeResourceLimits({ memoryMb, cpuCores })}.\n`
       : "Build worker uses the server's resources without additional CPU or memory limits.\n");
 
     log.log(
@@ -2167,7 +2179,7 @@ OPENSHIP_BASES_PY`, { timeout: 5_000 });
     );
 
     const diagnosticContext: DockerBuildDiagnosticContext = {
-      configuredMemoryMb: config.resources.memoryMb,
+      configuredMemoryMb: memoryMb,
       memoryLimitApplied: Boolean(limits.memory),
     };
     const commandAbort = new AbortController();
