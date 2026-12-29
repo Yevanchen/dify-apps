@@ -55,7 +55,8 @@ const mocks = vi.hoisted(() => ({
   reconcileRetention: vi.fn(),
 }));
 
-vi.mock("@repo/db", () => ({
+vi.mock("@repo/db", async () => ({
+  ...await import("../../../../../packages/db/src/vault-ref"),
   // The real provision-lock still supplies in-process keyed serialization.
   withAdvisoryLock: <T>(_key: string, work: () => Promise<T>) => work(),
   runOutsideAdvisoryLock: <T>(work: () => T) => work(),
@@ -188,7 +189,8 @@ vi.mock("@repo/platform/engine/lib/org-actor", () => ({ resolveOrgOwner: vi.fn(a
 vi.mock("@repo/platform/engine/modules/settings/settings.service", () => ({
   resolveStrategy: vi.fn(async () => "server"),
 }));
-vi.mock("@repo/platform/engine/lib/encryption", () => ({
+vi.mock("@repo/platform/engine/lib/encryption", async (original) => ({
+  ...await original<typeof import("@repo/platform/engine/lib/encryption")>(),
   decryptEnvMap: (env: Record<string, string>) => env,
 }));
 vi.mock("@repo/platform/engine/lib/resources", async (importOriginal) => ({
@@ -812,6 +814,29 @@ describe("single-app prebuilt release-image pipeline", () => {
     } finally {
       finishSave?.();
       log.mockRestore();
+    }
+  });
+
+  it("resolves the deployment only for execution and protects its logs", async () => {
+    vi.stubEnv("VAULT_ADDR", "https://vault.example.test");
+    vi.stubEnv("VAULT_TOKEN", "fixture");
+    const request = vi.fn(async () => Response.json({ data: { data: { password: "vault-material" } } }));
+    vi.stubGlobal("fetch", request);
+    try {
+      const ref = "vault://db#password";
+      const dep = await run(deployment({ envVars: { KEY: ref } }));
+      await drainDeploymentExecutions();
+      expect(mocks.prepareImage.mock.calls[0]![0].envVars.KEY).toBe("vault-material");
+      expect(mocks.deploy.mock.calls[0]![0].envVars.KEY).toBe("vault-material");
+      const ctx = mocks.onSuccess.mock.calls[0]![0];
+      ctx.logger.log("output vault-material");
+      expect(ctx.persistLogs()).toContainEqual(expect.objectContaining({ message: "output ***" }));
+      expect(dep.envVars).toEqual({ KEY: ref });
+      expect(JSON.stringify(mocks.updateDeploymentStatus.mock.calls)).not.toContain("vault-material");
+      expect(request).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
     }
   });
 

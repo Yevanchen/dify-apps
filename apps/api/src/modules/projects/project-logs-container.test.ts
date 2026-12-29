@@ -21,6 +21,9 @@ const h = vi.hoisted(() => ({
   containerId: "cid-db" as string | null,
   activeDeploymentId: "dep_1" as string,
   deploymentMeta: {} as Record<string, unknown>,
+  envVars: {} as Record<string, string>,
+  envRows: [] as Array<{ serviceId: string | null; key: string; value: string }>,
+  runtimeLogs: [] as LogEntry[],
   deploymentOwner: { projectId: "proj_1", organizationId: "org_1" },
   services: [] as Array<{ id: string; name: string; enabled: boolean; exposed: boolean }>,
   serviceRows: [] as Array<{ id: string; serviceId: string; containerId: string | null }>,
@@ -39,6 +42,7 @@ vi.mock("@repo/db", async (original) => ({
   ...await original<Record<string, unknown>>(),
   repos: {
     project: {
+      listEnvVars: async () => h.envRows,
       findById: async () => ({
         id: "proj_1",
         slug: "stack",
@@ -50,6 +54,8 @@ vi.mock("@repo/db", async (original) => ({
       findById: async () => ({
         id: "dep_1",
         ...h.deploymentOwner,
+        envVars: h.envVars,
+        environment: "production",
         containerId: h.containerId,
         status: "ready",
         roleContainers: h.roleContainers,
@@ -85,7 +91,7 @@ vi.mock("@repo/platform/engine/lib/deployment-runtime", () => ({
       getRuntimeLogs: async (id: string, tail?: number) => {
         h.logTail = tail;
         h.logTargets.push(id);
-        return [];
+        return h.runtimeLogs;
       },
     }),
   resolveDeploymentRuntimeForRead: async () => {
@@ -110,6 +116,7 @@ vi.mock("@repo/adapters", async (original) => ({
 }));
 
 const { getRuntimeLogs, streamRuntimeLogs } = await import("@repo/platform/engine/modules/projects/project-runtime.service");
+const { encrypt } = await import("@repo/platform/engine/lib/encryption");
 const { getDeploymentLogs } = await import("@repo/platform/engine/modules/deployments/deployment.service");
 
 /** `openship.service` carries the service NAME, not its id — see live-state's
@@ -168,6 +175,9 @@ beforeEach(() => {
   h.containerId = "cid-db";
   h.activeDeploymentId = "dep_1";
   h.deploymentMeta = {};
+  h.envVars = {};
+  h.envRows = [];
+  h.runtimeLogs = [];
   h.deploymentOwner = { projectId: "proj_1", organizationId: "org_1" };
   h.services = [];
   h.serviceRows = [];
@@ -379,5 +389,90 @@ describe("project logs target the primary service, not the recorded database", (
       /No running container for project/,
     );
     expect(h.logTargets).toEqual([]);
+  });
+});
+
+describe("container log secret protection", () => {
+  const entry = (message: string): LogEntry => ({
+    timestamp: "2026-01-01T00:00:00Z", message, level: "error", serviceName: "app",
+  });
+
+  it("protects the deployment, current project, service overrides and inline configuration", async () => {
+    h.envVars = { KEY: encrypt("snapshot-value"), BAD: "damaged" };
+    h.envRows = [
+      { serviceId: null, key: "KEY", value: encrypt("project-value") },
+      { serviceId: "svc-1", key: "KEY", value: encrypt("service-value") },
+    ];
+    h.deploymentMeta = { composeServices: [{ environment: { PASS: "inline-value" } }] };
+    const message = "snapshot-value project-value service-value inline-value Bearer opaque";
+    h.runtimeLogs = [{ ...entry(message), rawData: Buffer.from(message).toString("base64") }];
+    const safe = "*** *** *** *** Bearer ***";
+    const expected = [{ ...entry(safe), rawData: Buffer.from(safe).toString("base64") }];
+    expect(await getRuntimeLogs("proj_1", "org_1")).toEqual(expected);
+    expect(await getDeploymentLogs("dep_1", "org_1")).toEqual(expected);
+    h.buildSession = { logs: h.runtimeLogs };
+    expect(await getDeploymentLogs("dep_1", "org_1")).toEqual(expected);
+    expect(h.buildSession.logs[0]?.message).toBe(message);
+  });
+
+  it("still filters patterns when decryption fails and protects multiline keys before tailing", async () => {
+    h.envVars = { KEY: "invalid" };
+    h.runtimeLogs = [entry("github_pat_example"), entry("enc1:abc+/=")];
+    expect(await getRuntimeLogs("proj_1", "org_1")).toEqual([entry("***"), entry("***")]);
+    h.buildSession = { logs: [
+      entry("-----BEGIN PRIVATE KEY-----"), entry("private-material"), entry("-----END PRIVATE KEY-----"), entry("ok"),
+    ] };
+    const logs = await getDeploymentLogs("dep_1", "org_1", 3);
+    expect(logs).toHaveLength(3);
+    expect(JSON.stringify(logs)).not.toContain("private-material");
+    expect(logs[2]).toEqual(entry("ok"));
+  });
+
+  it("protects resolved Vault values even if another reference is unavailable", async () => {
+    vi.stubEnv("VAULT_ADDR", "https://vault.example.test");
+    vi.stubEnv("VAULT_TOKEN", "fixture");
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("/db")
+      ? Response.json({ data: { data: { key: "vault-material" } } })
+      : new Response(null, { status: 403 })));
+    try {
+      h.envVars = { A: encrypt("vault://db#key"), B: encrypt("vault://private#missing") };
+      h.runtimeLogs = [entry("vault-material dsa_live_example")];
+      expect(await getRuntimeLogs("proj_1", "org_1")).toEqual([entry("*** ***")]);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("redacts split literal and pattern values, flushes once and ignores late chunks", async () => {
+    h.envVars = { KEY: encrypt("opaque-value") };
+    const seen: LogEntry[] = [];
+    const result = await streamRuntimeLogs("proj_1", "org_1", event => seen.push(event));
+    const write = h.stream.mock.calls[0]![1] as (event: LogEntry) => void;
+    for (const message of ["first opaque-", "value ", "gh", "p_super", "secret ", "Bear", "er abc"]) {
+      write({ ...entry(message), rawData: Buffer.from(message).toString("base64") });
+    }
+    result.cleanup();
+    result.cleanup();
+    write(entry("ignored"));
+    expect(seen.map(e => e.message).join("")).toBe("first *** *** Bearer ***");
+    for (const event of seen) {
+      expect(event).toMatchObject(entry(event.message));
+      expect(Buffer.from(event.rawData!, "base64").toString()).toBe(event.message);
+    }
+    expect(h.dispose).toHaveBeenCalledOnce();
+    expect(h.stop).toHaveBeenCalledOnce();
+  });
+
+  it("keeps streaming protection when no values can be recovered", async () => {
+    h.envVars = { BAD: "broken" };
+    const seen: string[] = [];
+    const result = await streamRuntimeLogs("proj_1", "org_1", e => seen.push(e.message));
+    const write = h.stream.mock.calls[0]![1] as (event: LogEntry) => void;
+    write(entry("https://user:pa"));
+    write(entry("ss@host/ sk-"));
+    write(entry("test"));
+    result.cleanup();
+    expect(seen.join("")).toBe("https://***@host/ ***");
   });
 });

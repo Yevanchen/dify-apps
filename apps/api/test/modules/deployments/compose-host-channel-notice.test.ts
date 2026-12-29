@@ -50,7 +50,8 @@ const h = vi.hoisted(() => ({
   >,
 }));
 
-vi.mock("@repo/db", () => ({
+vi.mock("@repo/db", async () => ({
+  ...await import("../../../../../packages/db/src/vault-ref"),
   repos: {
     routeProtection: { readPrivate: async () => null },
     pullRequestPreview: { findByProject: async () => null },
@@ -686,6 +687,37 @@ function addDisabledPreviousService() {
 }
 
 describe("compose deploy — host channel unavailable", () => {
+  it("resolves Vault references in the ephemeral container environment and protects deployment output", async () => {
+    const { BuildLogger } = await import("@repo/adapters");
+    const { encrypt } = await import("@repo/platform/engine/lib/encryption");
+    const f = imageRefreshFixture();
+    const logger = new BuildLogger();
+    const ref = "vault://db#key";
+    const envVars = { FROZEN: encrypt(ref) };
+    h.services[1]!.environment = { INLINE: ref };
+    vi.stubEnv("VAULT_ADDR", "https://vault.example.test");
+    vi.stubEnv("VAULT_TOKEN", "fixture");
+    const request = vi.fn(async () => Response.json({ data: { data: { key: "vault://opaque#literal" } } }));
+    vi.stubGlobal("fetch", request);
+    try {
+      f.pull.mockImplementation(async name => {
+        f.images.set(name, f.metadata(name, f.nextId));
+      });
+      await deployComposeServices({ ...project, activeDeploymentId: "d-old", routeStrategy: "container-ip" },
+        { ...dep, envVars, trigger: "manual" }, f.runtime, logger, { targetServiceIds: new Set(["svc-api"]), strictScope: true });
+      expect(f.activate).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+        environment: expect.objectContaining({ FROZEN: "vault://opaque#literal", INLINE: "vault://opaque#literal" }),
+      }), expect.anything());
+      expect(h.services[1]!.environment).toEqual({ INLINE: ref });
+      expect(logger.redact("value vault://opaque#literal")).toBe("value ***");
+      expect(JSON.stringify(h.upsertServiceDeployment.mock.calls)).not.toContain("vault://opaque#literal");
+      expect(request).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("refreshes registry tags without restarting unchanged databases or apps", async () => {
     const f = imageRefreshFixture();
     const result = await f.run();

@@ -40,7 +40,7 @@ import {
   reusedReleaseRouting,
 } from "../build-execution-plan";
 import { deploymentExternalSecrets } from "../../external-secrets/runtime";
-import { decryptEnvMap } from "../../../lib/encryption";
+import { decryptEnvMap, resolveVaultEnvMap } from "../../../lib/encryption";
 import { resolveRuntimeResources, resolveBuildResources } from "../../../lib/resources";
 import { cloneOnServerAvailable, resolveBuildGitCredentials } from "../../git/clone-credentials";
 import {
@@ -442,13 +442,14 @@ export async function executeRuntimeRelease({
     // drops keys that fail decryption rather than leaking ciphertext into
     // the build environment.
     const failedEnvKeys: string[] = [];
-    const envMap = decryptEnvMap(
+    const storedEnv = decryptEnvMap(
       (dep.envVars ?? {}) as Record<string, string>,
       (key: string, err: unknown) => {
         failedEnvKeys.push(key);
         errorDiagnostics.warn("platform/engine/modules/deployments/build-pipeline", `[build] failed to decrypt env var ${key}: ${safeErrorMessage(err)}`);
       },
     );
+    const envMap = await resolveVaultEnvMap(storedEnv, logger);
     logger.protectSecrets([
       ...Object.values(envMap),
       ...serviceMode.servicePreflightServices.flatMap(service => [
@@ -781,7 +782,8 @@ export async function executeRuntimeRelease({
           snapshot,
           buildSessionId,
           runtimeSecrets,
-          composeInterpolationEnv: buildVariables,
+          // Image references are persisted. Do not interpolate Vault plaintext into them.
+          composeInterpolationEnv: envForPhase(storedEnv, snapshot.envPhases, "build"),
           buildEnvVars: buildEnv.envVars,
           buildResources,
           runtimeResources: prodResources,

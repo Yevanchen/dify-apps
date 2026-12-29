@@ -42,7 +42,7 @@ import { CloudflareApiError } from "../../lib/cloudflare-api";
 import { managedReleaseUrls } from "../../lib/managed-release-urls";
 import { findActiveDeployment } from "../../lib/active-deployment";
 import { resolveOrgOwner } from "../../lib/org-actor";
-import { decryptEnvMap } from "../../lib/encryption";
+import { decryptEnvMap, resolveVaultEnvMap } from "../../lib/encryption";
 import type { DeploymentConfigSnapshot } from "./build.service";
 import type { ReleaseExecution } from "./release-executor";
 import { appendLog } from "./session-manager";
@@ -342,9 +342,10 @@ export async function executeManagedRelease({
     )
       throw unsupported("Choose a supported repository and a full commit SHA for this build.");
     const { run } = await requireManagedReleaseAccount(dep.organizationId, dest);
-    const vars = decryptEnvMap((dep.envVars ?? {}) as Record<string, string>, () => {
+    const storedEnv = decryptEnvMap((dep.envVars ?? {}) as Record<string, string>, () => {
       throw unsupported("A deployment variable could not be decrypted.");
     });
+    const vars = await resolveVaultEnvMap(storedEnv, logger);
     const runtimeSecrets =
       dest.kind === "node" ? await deploymentExternalSecrets(dep, false) : undefined;
     const runtimeEnv =
@@ -392,8 +393,11 @@ export async function executeManagedRelease({
     };
     const compose =
       dest.kind === "compose"
-        ? await awsComposeRequest(project, dep, snapshot, vars, logger)
+        ? await awsComposeRequest(project, dep, snapshot, storedEnv, logger)
         : undefined;
+    for (const service of compose?.compose.services ?? []) {
+      if (service.buildArgs) service.buildArgs = await resolveVaultEnvMap(service.buildArgs, logger);
+    }
     await run({
       ...compose,
       releaseComposeDns: compose ? async (target, aliases) => {

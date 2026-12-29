@@ -16,7 +16,8 @@ import { describe, expect, it, vi } from "vitest";
 const { listByProjectMock, getEnvMapMock } = vi.hoisted(() => ({
   listByProjectMock: vi.fn(), getEnvMapMock: vi.fn(async () => ({})),
 }));
-vi.mock("@repo/db", () => ({
+vi.mock("@repo/db", async () => ({
+  ...await import("../../../../../../packages/db/src/vault-ref"),
   repos: { project: { getEnvMap: getEnvMapMock }, service: { listByProject: listByProjectMock, startServiceDeploymentTiming: vi.fn(async () => {}) } },
 }));
 vi.mock("@repo/platform/engine/modules/deployments/session-manager", () => ({
@@ -626,6 +627,26 @@ describe("buildComposeImages — inline catalog build materialization", () => {
  * These pin the producer side: which rows get a narrowed context, and which must not.
  */
 describe("buildComposeImages — declared build context", () => {
+  it("resolves scoped environment and literal build arguments without modifying the service", async () => {
+    vi.stubEnv("VAULT_ADDR", "https://vault.example.test");
+    vi.stubEnv("VAULT_TOKEN", "fixture");
+    const request = vi.fn(async () => Response.json({ data: { data: { password: "vault-material" } } }));
+    vi.stubGlobal("fetch", request);
+    try {
+      const ref = "vault://db#password";
+      const service = repoService({ name: "api", build: ".", buildArgs: { KEY: ref } });
+      getEnvMapMock.mockResolvedValueOnce({ API_SECRET: encrypt(ref) });
+      const { captured } = await run([service]);
+      expect(captured[0]!.config.envVars.API_SECRET).toBe("vault-material");
+      expect(captured[0]!.config.buildArgs).toEqual({ KEY: "vault-material" });
+      expect(service.buildArgs).toEqual({ KEY: ref });
+      expect(request).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("uses each service's encrypted saved environment for its own build", async () => {
     getEnvMapMock.mockResolvedValueOnce({ API_SECRET: encrypt("api-only"), PORT: encrypt("3000") });
     getEnvMapMock.mockResolvedValueOnce({ WORKER_SECRET: encrypt("worker-only"), PORT: encrypt("8000") });

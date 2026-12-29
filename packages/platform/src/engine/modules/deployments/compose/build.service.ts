@@ -47,7 +47,7 @@ import {
 import { resolveServicePort } from "./domain-helpers";
 import { ServiceBuildDnsDiagnostics } from "./build-service-dns";
 import { loadServiceDeployEnvironment } from "./required-env-preflight";
-import { decryptEnvMap } from "../../../lib/encryption";
+import { decryptEnvMap, resolveVaultEnvMap } from "../../../lib/encryption";
 import { listActiveServiceDeployments } from "../../../lib/active-deployment";
 import { ComposeImagePreparation } from "./image-preparation";
 
@@ -975,6 +975,10 @@ export async function buildComposeImages(opts: {
       }
       return [buildSpecFor(service)];
     });
+    for (const { buildConfig, serviceLogger } of specs) {
+      if (buildConfig.buildArgs) buildConfig.buildArgs = await resolveVaultEnvMap(buildConfig.buildArgs, opts.logger);
+      serviceLogger.protectBuild(buildConfig);
+    }
     let remainingBuilds = specs.length;
     const onResult = (service: Service, result: BuildResult) => {
       applyBuildResult(service, result);
