@@ -7,7 +7,7 @@
  */
 
 import { PRICING } from "@repo/core";
-import type { BaseImageReceipt, BuildStrategy, ProxySettings, BuildStep, LogEntry } from "@repo/core";
+import type { BaseImageReceipt, BuildStrategy, ProxySettings, BuildStep, LogEntry, SshTransport } from "@repo/core";
 import type { Readable, Writable, Duplex } from "node:stream";
 import type { TarTransferOptions } from "./archive";
 import type { RouteProtection } from "./infra/route-protection";
@@ -815,7 +815,7 @@ export interface SshConfig {
   /** Optional jump/bastion host (`ssh -J`). Honored by the system-ssh path. */
   sshJumpHost?: string;
   /** Fixed SSH transport; executable paths and arbitrary proxy commands are never request inputs. */
-  sshTransport?: "direct" | "cloudflare";
+  sshTransport?: SshTransport;
   /** Allowlisted `ssh` connection tuning arguments. Honored by the system-ssh path. */
   sshArgs?: string;
   /**

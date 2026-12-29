@@ -1,3 +1,4 @@
+import { isProxiedSshTransport } from "@repo/core";
 import { env } from "../config/index";
 
 /** Loopback / non-routable "this machine" addresses — never a real remote SSH target. */
@@ -48,7 +49,7 @@ export function resolvesToLocalHost(server: {
 
   // A jump/bastion host means the row deliberately tunnels to a DIFFERENT machine
   // — never "this host", even if the entry point is loopback.
-  if (server.sshJumpHost?.trim() || server.sshTransport === "cloudflare") return false;
+  if (server.sshJumpHost?.trim() || isProxiedSshTransport(server.sshTransport)) return false;
 
   const h = (server.sshHost ?? "").trim().toLowerCase();
   const port = server.sshPort ?? 22;

@@ -67,7 +67,7 @@ export const servers = pgTable("servers", {
   sshKeyPassphrase: text("ssh_key_passphrase"),
   sshJumpHost: text("ssh_jump_host"),
   /** Transport is structured; arbitrary local ProxyCommand values are not stored. */
-  sshTransport: text("ssh_transport", { enum: ["direct", "cloudflare"] }).notNull().default("direct"),
+  sshTransport: text("ssh_transport", { enum: ["direct", "cloudflare", "tunnel"] }).notNull().default("direct"),
   sshArgs: text("ssh_args"),
   /** Public SSH host key pinned when a migration source is first connected. */
   sshHostKey: text("ssh_host_key"),
@@ -106,7 +106,7 @@ export const servers = pgTable("servers", {
         OR (${table.sshAuthMethod} = 'key' AND ${table.sshPrivateKey} IS NOT NULL))
     )
   `),
-  check("servers_ssh_transport_check", sql`${table.sshTransport} IN ('direct', 'cloudflare')`),
+  check("servers_ssh_transport_check", sql`${table.sshTransport} IN ('direct', 'cloudflare', 'tunnel')`),
   uniqueIndex("servers_id_org_unique").on(table.id, table.organizationId),
   uniqueIndex("servers_workspace_unique").on(table.workspaceId),
   uniqueIndex("servers_workspace_owner_unique").on(table.id, table.workspaceId, table.organizationId),

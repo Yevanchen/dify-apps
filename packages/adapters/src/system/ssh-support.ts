@@ -1,8 +1,9 @@
 import { reportCaughtError as observeCaughtError } from "@repo/core/diagnostics";
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { access } from "node:fs/promises";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
+import { Duplex, PassThrough } from "node:stream";
 
 import {
   HOST_CHANNEL_AUTH_REJECTED,
@@ -14,8 +15,45 @@ import {
 import type { SshConfig } from "../types";
 import { systemDebug } from "./debug";
 
+/** Run an operator-configured byte proxy for ssh2 without a shell. */
+export function openSshProxyStream(executable: string, args: string[], label: string): Duplex {
+  const child = spawn(executable, args, {
+    shell: false,
+    windowsHide: true,
+    stdio: ["pipe", "pipe", "pipe"],
+  });
+  // Keep either stdio pipe closing from ending the SSH transport before the
+  // process result and stderr arrive. Duplex.from would otherwise turn stdin's
+  // early close into "Premature close", hiding the proxy failure.
+  const input = new PassThrough();
+  const output = new PassThrough();
+  // EPIPE can precede process close too; report the drained subprocess result.
+  child.stdin.on("error", (eventDiagnosticError) => { observeCaughtError(eventDiagnosticError, "adapters/system/ssh-support"); });
+  input.pipe(child.stdin);
+  child.stdout.pipe(output, { end: false });
+  const stream = Duplex.from({ writable: input, readable: output });
+  // ssh2 attaches its listener immediately after this function returns. Keep an
+  // error floor for teardown and for a subprocess that fails before that handoff.
+  stream.on("error", (eventDiagnosticError) => { observeCaughtError(eventDiagnosticError, "adapters/system/ssh-support"); });
+  let stderr = "";
+  child.stderr.on("data", (chunk: Buffer) => { stderr = (stderr + chunk.toString()).slice(-4096); });
+  child.once("error", (err) => { observeCaughtError(err, "adapters/system/ssh-support"); return stream.destroy(new Error(`${label} could not start: ${err.message}`)); });
+  child.once("close", (code) => {
+    if (stream.destroyed) return;
+    if (code === 0) output.end();
+    else stream.destroy(new Error(`${label} connection failed: ${stderr.trim() || `${basename(executable)} exited with code ${code}`}`));
+  });
+  stream.once("close", () => {
+    input.unpipe(child.stdin);
+    child.stdout.unpipe(output);
+    if (child.exitCode === null) child.kill();
+  });
+  return stream;
+}
+
 function formatSshTarget(config: SshConfig): string {
   const target = `${config.username ?? "root"}@${config.host}`;
+  if (config.sshTransport === "tunnel") return `${target} (SSH tunnel)`;
   return config.sshTransport === "cloudflare" ? `${target} (Cloudflare Access)` : `${target}:${config.port ?? 22}`;
 }
 
@@ -109,6 +147,9 @@ export function describeSshConnectFailure(config: SshConfig, originalMessage: st
       `Cannot reach ${target} over SSH. Check the network connection and cloudflared sign-in on the machine running Openship, ` +
       `the Access policy, and the tunnel's SSH origin. (${originalMessage})`
     );
+  }
+  if (config.sshTransport === "tunnel") {
+    return `Cannot reach ${target}. Check OPENSHIP_TUNNEL_PROXY_COMMAND and the tunnel's SSH endpoint. (${originalMessage})`;
   }
 
   return (

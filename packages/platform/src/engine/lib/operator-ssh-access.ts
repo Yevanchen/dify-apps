@@ -1,4 +1,4 @@
-import { AppError } from "@repo/core";
+import { AppError, isProxiedSshTransport } from "@repo/core";
 import { env } from "../config/env";
 import { boxOwningOrgId } from "./box-org";
 import { nativeHostExecutionEnabled } from "../native/execution-policy";
@@ -22,7 +22,7 @@ export async function assertOperatorSshAccess(
   const operatorIdentity =
     settings.sshAuthMethod === "agent" ||
     (settings.sshAuthMethod === "key" && !settings.sshPrivateKey && !!settings.sshKeyPath) ||
-    settings.sshTransport === "cloudflare" ||
+    isProxiedSshTransport(settings.sshTransport) ||
     !!settings.sshJumpHost?.trim();
   if (!operatorIdentity) return;
   // Match local execution policy for an embedding application's explicit opt-in.

@@ -2,6 +2,7 @@
 import { createDatabase, PG_POOL_MAX, type DatabaseOptions } from "./connection";
 import { resolve } from "node:path";
 import { createEncryption } from "./encryption";
+import { assertDatabaseDriverPolicy } from "./ha-guard";
 export { PG_POOL_MAX, type Database, type DatabaseTransaction, type Driver } from "./connection";
 export { awaitPgReady } from "./pg-ready";
 
@@ -70,6 +71,7 @@ function resolveDatabaseUrl(): string {
 
 
 const url = resolveDatabaseUrl();
+assertDatabaseDriverPolicy(process.env, url);
 const options: DatabaseOptions = {
   driver: url.startsWith("postgres") ? "pg" : "pglite",
   url,
