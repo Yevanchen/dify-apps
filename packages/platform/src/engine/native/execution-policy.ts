@@ -1,4 +1,5 @@
 import { AppError } from "@repo/contracts";
+import { isProxiedSshTransport } from "@repo/core";
 
 /** Scheduled and detached backup work belongs to the explicitly started worker. */
 export function nativeJobsEnabled(): boolean {
@@ -32,7 +33,7 @@ export function assertNativeSshSettings(settings: {
   sshKeyPath?: string | null;
   sshTransport?: string | null;
 }): void {
-  if (settings.sshTransport === "cloudflare" || settings.sshAuthMethod === "agent" ||
+  if (isProxiedSshTransport(settings.sshTransport) || settings.sshAuthMethod === "agent" ||
       (settings.sshAuthMethod === "key" && !settings.sshPrivateKey && settings.sshKeyPath))
     assertNativeHostExecution();
 }

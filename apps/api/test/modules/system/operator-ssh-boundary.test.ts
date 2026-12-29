@@ -80,6 +80,7 @@ describe("control-plane SSH credentials", () => {
   it.each([
     { sshAuthMethod: "agent" },
     { sshAuthMethod: "password", sshTransport: "cloudflare" },
+    { sshAuthMethod: "password", sshTransport: "tunnel" },
     { sshAuthMethod: "password", sshJumpHost: "bastion.example.test" },
   ])(
     "rejects another workspace's operator-dependent connection at creation: %j",

@@ -29,6 +29,12 @@ const connection = {
 };
 
 describe("host-port target identity", () => {
+  it("keeps tunnel, Access and direct locators distinct for the same address", () => {
+    const locator = (sshTransport?: string) => normalizeHostPortConnectionLocator({ sshHost: "node", sshTransport });
+    expect(locator("direct")).toBe(locator());
+    expect(new Set(["direct", "cloudflare", "tunnel"].map(locator)).size).toBe(3);
+  });
+
   it("validates OS and OpenShip target ids before trusting them", () => {
     expect(normalizeTargetMachineId("0123456789ABCDEF0123456789ABCDEF\n")).toBe(
       "0123456789abcdef0123456789abcdef",

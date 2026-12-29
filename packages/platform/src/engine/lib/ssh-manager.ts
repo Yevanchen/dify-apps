@@ -50,7 +50,7 @@ import { decryptSecretField } from "./credential-encryption";
 import { operatorSshKeyRoots, resolveSafeSshKeyPath } from "./ssh-key-path";
 import { isLocalHostRow } from "./box-org";
 import { assertOperatorSshAccess } from "./operator-ssh-access";
-import { assertSshDestination, normalizeSshTransport, parseSshTuningArgs, safeErrorMessage } from "@repo/core";
+import { assertSshDestination, isProxiedSshTransport, normalizeSshTransport, parseSshTuningArgs, safeErrorMessage } from "@repo/core";
 import { assertNativeSshSettings } from "../native/execution-policy";
 import { resolvePinnedHost } from "./ssrf-guard";
 import { AppError } from "@repo/core";
@@ -1010,8 +1010,7 @@ export class SshConnectionManager {
     const endpoint = { target: `${server.sshUser ?? "root"}@${host}:${port}`, host, port };
     if (inCooldown) return { reachable: false, code: "cooldown", ...endpoint };
 
-    if (server.sshTransport === "cloudflare" || server.sshJumpHost?.trim() || server.sshAuthMethod === "agent") {
-      // An Access application answers HTTPS and a bastion has its own endpoint.
+    if (isProxiedSshTransport(server.sshTransport) || server.sshJumpHost?.trim() || server.sshAuthMethod === "agent") {
       // Prove the saved SSH route instead of declaring a blocked public :22 offline.
       try {
         await this.withExecutor(serverId, executor => executor.exec("true", { timeout: timeoutMs }));

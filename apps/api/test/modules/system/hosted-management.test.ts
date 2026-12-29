@@ -207,6 +207,7 @@ it.each([
   { sshJumpHost: "root@127.0.0.1" },
   { sshArgs: "-oProxyCommand=sh" },
   { sshTransport: "cloudflare" },
+  { sshTransport: "tunnel" },
   { sshUser: "root;id" },
 ])("refuses operator SSH configuration from a Cloud tenant: %j", async (options) => {
   const { create } = await owner();

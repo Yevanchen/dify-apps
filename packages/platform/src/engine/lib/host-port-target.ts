@@ -1,5 +1,6 @@
 import { reportCaughtError as observeCaughtError } from "@repo/core/diagnostics";
 import { createHash, randomUUID } from "node:crypto";
+import { isProxiedSshTransport } from "@repo/core";
 
 import type { CommandExecutor } from "@repo/adapters";
 import type { HostPortTargetKey } from "@repo/db";
@@ -71,7 +72,7 @@ export function normalizeHostPortConnectionLocator(locator: HostPortConnectionLo
   // Extra connection options can carry a ProxyJump that is not represented by
   // sshJumpHost. Collapse whitespace for stability, but do not lowercase paths.
   const sshArgs = locator.sshArgs?.trim().replace(/\s+/g, " ") ?? "";
-  const transport = locator.sshTransport === "cloudflare" ? "&transport=cloudflare" : "";
+  const transport = isProxiedSshTransport(locator.sshTransport) ? `&transport=${locator.sshTransport}` : "";
   return `ssh://${host}:${port}?jump=${encodeURIComponent(jumpHost)}&args=${encodeURIComponent(sshArgs)}${transport}`;
 }
 

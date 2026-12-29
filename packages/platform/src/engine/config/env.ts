@@ -2,6 +2,7 @@ import { reportCaughtError as observeCaughtError, diagnostics as errorDiagnostic
 import { z } from "zod";
 import { createPrivateKey } from "crypto";
 import { assertCloudBillingEnvironment } from "./cloud-billing-env";
+import { assertHaConfiguration, isRedisRequired } from "./ha-guard";
 import { oidcEndpointAllowed } from "../lib/oidc-endpoint";
 import {
   requireEncryptionSecret,
@@ -566,6 +567,7 @@ type Env = z.infer<typeof envSchema>;
 
 export const env: Env = envSchema.parse(process.env);
 assertCloudBillingEnvironment(env, runtimeTarget.api);
+assertHaConfiguration(env, /^postgres(?:ql)?:\/\//.test(process.env.DATABASE_URL?.trim() ?? ""));
 
 /** Instance-wide OIDC is for self-hosted local accounts, never the Cloud SaaS. */
 export const selfHostedOidcAllowed = runtimeTarget.selfHosted && !env.CLOUD_MODE;
@@ -651,13 +653,7 @@ console.log(
  * single-box installs keep the auto-probe + in-memory fallback. Explicit
  * override: OPENSHIP_REQUIRE_REDIS=true|false (read raw so "unset" ≠ "false").
  */
-const requireRedisRaw = (process.env.OPENSHIP_REQUIRE_REDIS ?? "").toLowerCase().trim();
-export const REDIS_REQUIRED =
-  requireRedisRaw === "true" || requireRedisRaw === "1"
-    ? true
-    : requireRedisRaw === "false" || requireRedisRaw === "0"
-      ? false
-      : env.CLOUD_MODE;
+export const REDIS_REQUIRED = isRedisRequired(env, process.env.OPENSHIP_REQUIRE_REDIS);
 
 // ─── INTERNAL_TOKEN required outside desktop (CRITICAL #5) ─────────────────
 //

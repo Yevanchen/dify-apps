@@ -159,6 +159,7 @@ export const ServerNetworkSettingsSchema = Type.Object({
   outboundMode: Type.Optional(nullableString),
   revision: Type.Optional(Type.String({ pattern: "^[a-f0-9]{64}$" })),
 }, { additionalProperties: false });
+const sshTransport = Type.Union([Type.Literal("direct"), Type.Literal("cloudflare"), Type.Literal("tunnel")]);
 const connectionFields = {
   name: Type.Optional(nullableString),
   sshHost: Type.Optional(nullableString),
@@ -179,7 +180,7 @@ const connectionFields = {
   sshPrivateKey: Type.Optional(nullableString),
   sshKeyPassphrase: Type.Optional(nullableString),
   sshJumpHost: Type.Optional(nullableString),
-  sshTransport: Type.Optional(Type.Union([Type.Literal("direct"), Type.Literal("cloudflare")])),
+  sshTransport: Type.Optional(sshTransport),
   sshArgs: Type.Optional(nullableString),
 };
 export const SshServerInputSchema = Type.Object(
@@ -274,7 +275,7 @@ const serverFields = {
   sshArgs: nullableString,
   createdAt: Type.String(),
   country: nullableString,
-  sshTransport: Type.Union([Type.Literal("direct"), Type.Literal("cloudflare")]),
+  sshTransport,
   connection: Type.Optional(Type.Union([Type.Literal("local"), Type.Literal("ssh"), Type.Literal("cloud"), Type.Literal("oblien")])),
   managed: Type.Optional(Type.Union([CloudWorkspaceSchema, Type.Null()])),
   terminalSessionLimit: Type.Optional(Type.Integer({ minimum: 0 })),

@@ -3,6 +3,7 @@ import { assertSshDestination, parseSshTuningArgs } from "@repo/core";
 
 import type { SshConfig } from "../types";
 import { buildCloudflareProxyCommand } from "./cloudflare-ssh";
+import { buildTunnelProxyCommand } from "./tunnel-ssh";
 
 export function supportsSshMultiplexing(platform: NodeJS.Platform = process.platform): boolean {
   return platform !== "win32";
@@ -14,6 +15,7 @@ export function buildSshTransportArgs(config: SshConfig, platform: NodeJS.Platfo
   const args: string[] = [];
   if (config.sshJumpHost?.trim()) args.push("-J", config.sshJumpHost.trim());
   if (config.sshTransport === "cloudflare") args.push("-o", `ProxyCommand=${buildCloudflareProxyCommand(config.host, { platform })}`);
+  if (config.sshTransport === "tunnel") args.push("-o", `ProxyCommand=${buildTunnelProxyCommand(config.host, config.port, platform)}`);
   args.push(...parseSshTuningArgs(config.sshArgs));
   return args;
 }

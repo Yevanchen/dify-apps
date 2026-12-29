@@ -53,10 +53,13 @@ describe("SSH reachability with per-operation connections", () => {
     expect(remote.exec).toHaveBeenCalledTimes(persistentConnection ? 1 : 2);
   });
 
-  it("reports a failed Windows SSH route even after a successful command", async () => {
+  it.each([
+    { sshTransport: "cloudflare", sshAuthMethod: "agent" },
+    { sshTransport: "tunnel", sshAuthMethod: "key" },
+  ])("probes the saved $sshTransport route and reports a subsequent failure", async settings => {
     const remote = Object.assign(executor(), { persistentConnection: false });
     h.create.mockReturnValue(remote);
-    h.get.mockResolvedValue({ ...row("remote"), sshAuthMethod: "agent", sshTransport: "cloudflare", sshHost: "ssh.example.test" });
+    h.get.mockResolvedValue({ ...row("remote"), ...settings, sshHost: "ssh.example.test" });
     expect(await manager.probeReachable("remote")).toBe(true);
     vi.mocked(remote.exec).mockRejectedValue(new Error("All configured authentication methods failed"));
     expect(await manager.diagnoseReachability("remote")).toMatchObject({ reachable: false, code: "unreachable" });

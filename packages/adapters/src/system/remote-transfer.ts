@@ -5,7 +5,7 @@ import { chmod, mkdtemp, rm as fsRm, writeFile as fsWriteFile } from "node:fs/pr
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { formatBytes } from "@repo/core";
+import { formatBytes, isProxiedSshTransport } from "@repo/core";
 import { getTarCreateEnv } from "../archive";
 import type { LogEntry, SshConfig } from "../types";
 import {
@@ -291,7 +291,8 @@ export async function uploadFileWithRsync(
   onLog?: LogCallback,
   opts?: { retries?: number },
 ): Promise<void> {
-  if (deps.config.sshTransport !== "cloudflare") await reconcileKnownHosts(deps.config);
+  // ssh-keyscan cannot follow the proxy and would probe the direct endpoint.
+  if (!isProxiedSshTransport(deps.config.sshTransport)) await reconcileKnownHosts(deps.config);
   const retries = Math.max(1, opts?.retries ?? 3);
   const host = deps.config.host.includes(":") ? `[${deps.config.host}]` : deps.config.host;
   const user = deps.config.username ?? "root";

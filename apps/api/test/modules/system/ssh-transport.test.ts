@@ -27,7 +27,7 @@ async function clients(separateWorkspace = false) {
 }
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
 
-describe("saved Cloudflare SSH through HTTP and native SDK", () => {
+describe("saved SSH proxies through HTTP and native SDK", () => {
   it("checks a provider-pinned public SSH host key on a worker reconnect", async () => {
     const key = Buffer.from("provider key");
     const fingerprint = "SHA256:" + createHash("sha256").update(key).digest("base64").replace(/=+$/, "");
@@ -37,18 +37,18 @@ describe("saved Cloudflare SSH through HTTP and native SDK", () => {
     expect(config?.hostVerifier?.(Buffer.from("different key"))).toBe(false);
   });
 
-  it("persists, reads, edits and resets the transport while preserving encrypted credentials", async () => {
+  it.each(["cloudflare", "tunnel"] as const)("persists, reads, edits and resets %s while preserving encrypted credentials", async sshTransport => {
     const { native, remote } = await clients();
     for (const [writer, reader] of [[native, remote], [remote, native]]) {
-      const server = await writer!.create({ name: "Cloudflare server", sshHost: `${crypto.randomUUID()}.example.test`, sshTransport: "cloudflare", sshAuthMethod: "password", sshPassword: "server-password" });
-      expect(server.sshTransport).toBe("cloudflare");
+      const server = await writer!.create({ name: "Proxied server", sshHost: `${crypto.randomUUID()}.example.test`, sshTransport, sshAuthMethod: "password", sshPassword: "server-password" });
+      expect(server.sshTransport).toBe(sshTransport);
       expect(server).not.toHaveProperty("sshPassword");
-      expect(await reader!.get(server.id)).toMatchObject({ sshTransport: "cloudflare" });
+      expect(await reader!.get(server.id)).toMatchObject({ sshTransport });
       const row = (await repos.server.get(server.id))!;
       expect(row.sshPassword).toMatch(/^enc1:/);
-      expect(await buildSshConfig(row)).toMatchObject({ sshTransport: "cloudflare", password: "server-password" });
+      expect(await buildSshConfig(row)).toMatchObject({ sshTransport, password: "server-password" });
       await writer!.update(server.id, { name: "Renamed" });
-      expect(await reader!.get(server.id)).toMatchObject({ name: "Renamed", sshTransport: "cloudflare" });
+      expect(await reader!.get(server.id)).toMatchObject({ name: "Renamed", sshTransport });
       await writer!.update(server.id, { sshTransport: "direct" });
       expect(await reader!.get(server.id)).toMatchObject({ sshTransport: "direct" });
       expect((await repos.server.get(server.id))!.sshPassword).toBe(row.sshPassword);
@@ -94,9 +94,10 @@ describe("saved Cloudflare SSH through HTTP and native SDK", () => {
     await expect(native.create({ sshHost: "ssh.example.test", sshTransport: "cloudflare", sshAuthMethod: "password", sshPassword: "password" })).rejects.toMatchObject({ code: "HOST_EXECUTION_DISABLED" });
   });
 
-  it("checks saved Cloudflare reachability through SSH instead of the public SSH port", async () => {
+  it.each(["cloudflare", "tunnel"] as const)("checks saved %s reachability through SSH instead of the public SSH port", async sshTransport => {
     const { native } = await clients();
-    const server = await native.create({ sshHost: "ssh.example.test", sshTransport: "cloudflare", sshAuthMethod: "password", sshPassword: "password" });
+    const server = await native.create({ sshHost: sshTransport === "tunnel" ? "127.0.0.1" : "ssh.example.test", sshTransport, sshAuthMethod: "password", sshPassword: "password" });
+    expect(server.isLocal).toBe(false);
     const exec = vi.fn().mockResolvedValue("");
     const use = vi.spyOn(sshManager, "withExecutor").mockImplementation(async (_id, fn) => fn({ exec } as never));
     expect(await sshManager.diagnoseReachability(server.id)).toEqual({ reachable: true, code: "ok" });

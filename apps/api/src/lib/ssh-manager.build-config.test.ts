@@ -41,6 +41,7 @@ vi.mock("node:fs", async (importOriginal) => ({
 }));
 
 import { buildSshConfig } from "@repo/platform/engine/lib/ssh-manager";
+import { resolvesToLocalHost } from "@repo/platform/engine/lib/self-host";
 // REAL encryption — the whole point is that a stored enc1: value round-trips.
 import { encryptSecretField } from "@repo/platform/engine/lib/credential-encryption";
 
@@ -58,6 +59,7 @@ describe("native SSH host policy", () => {
     for (const settings of [
       { ...base, sshKeyPath: "/root/.ssh/id_ed25519" },
       { ...base, sshAuthMethod: "agent" },
+      { ...base, sshTransport: "tunnel", sshPrivateKey: "EXPLICIT-KEY" },
     ]) await expect(buildSshConfig(settings)).rejects.toMatchObject({ code: "HOST_EXECUTION_DISABLED" });
     expect(readFileSync).not.toHaveBeenCalled();
   });
@@ -79,15 +81,24 @@ describe("native SSH host policy", () => {
 });
 
 describe("buildSshConfig — pasted/uploaded key material", () => {
-  it("carries Cloudflare through password, encrypted-key and agent authentication", async () => {
-    const settings = { organizationId: "operator-org", sshHost: "ssh.example.test", sshTransport: "cloudflare" };
+  it("keeps a tunnel to loopback remote and restricted to the operator", async () => {
+    const settings = { ...base, sshHost: "127.0.0.1", sshTransport: "tunnel", sshPrivateKey: "key" };
+    expect(resolvesToLocalHost(settings)).toBe(false);
+    await expect(buildSshConfig({ ...settings, organizationId: "other" }))
+      .rejects.toMatchObject({ code: "OPERATOR_SSH_ACCESS_REQUIRED" });
+    await expect(buildSshConfig({ ...settings, purpose: "migration_source" }))
+      .rejects.toMatchObject({ code: "INVALID_MIGRATION_CONNECTION" });
+  });
+
+  it.each(["cloudflare", "tunnel"])("carries %s through password, encrypted-key and agent authentication", async sshTransport => {
+    const settings = { organizationId: "operator-org", sshHost: "ssh.example.test", sshTransport };
     expect(await buildSshConfig({ ...settings, sshAuthMethod: "password", sshPassword: encryptSecretField("password") }))
-      .toMatchObject({ sshTransport: "cloudflare", password: "password" });
+      .toMatchObject({ sshTransport, password: "password" });
     expect(await buildSshConfig({ ...settings, sshAuthMethod: "key", sshPrivateKey: encryptSecretField("key"), sshKeyPassphrase: encryptSecretField("passphrase") }))
-      .toMatchObject({ sshTransport: "cloudflare", privateKey: "key", privateKeyPassphrase: "passphrase" });
+      .toMatchObject({ sshTransport, privateKey: "key", privateKeyPassphrase: "passphrase" });
     vi.stubEnv("SSH_AUTH_SOCK", "/tmp/test-agent.sock");
     expect(await buildSshConfig({ ...settings, sshAuthMethod: "agent" }))
-      .toMatchObject({ sshTransport: "cloudflare", useSystemSsh: true, sshAgent: "/tmp/test-agent.sock" });
+      .toMatchObject({ sshTransport, useSystemSsh: true, sshAgent: "/tmp/test-agent.sock" });
   });
 
   it("decrypts stored material into privateKey and never reads a file", async () => {

@@ -1,12 +1,17 @@
 import { shellSplitWords } from "./shell-split";
 
-export type SshTransport = "direct" | "cloudflare";
+export type SshTransport = "direct" | "cloudflare" | "tunnel";
+
+/** Both proxies run on the control-plane host using the operator's identity. */
+export function isProxiedSshTransport(value: unknown) {
+  return value === "cloudflare" || value === "tunnel";
+}
 
 /** A transport is a capability, never a caller-supplied command to run locally. */
 export function normalizeSshTransport(value: unknown): SshTransport {
   if (value == null || value === "direct") return "direct";
-  if (value === "cloudflare") return "cloudflare";
-  throw new Error("Unsupported SSH transport. Choose direct SSH or Cloudflare Access.");
+  if (isProxiedSshTransport(value)) return value;
+  throw new Error("Unsupported SSH transport. Choose direct SSH, Cloudflare Access or a tunnel.");
 }
 
 export function cloudflareSshUrl(host: string): string {
@@ -60,17 +65,16 @@ export function assertSshDestination(config: {
   sshTransport?: string | null;
 }): void {
   const transport = normalizeSshTransport(config.sshTransport);
-  if (transport === "cloudflare") {
-    cloudflareSshUrl(config.host);
-    if (config.sshJumpHost?.trim()) {
-      throw new Error("Choose either Cloudflare Access or a jump host for this SSH connection.");
-    }
+  if (transport === "cloudflare") cloudflareSshUrl(config.host);
+  if (isProxiedSshTransport(transport) && config.sshJumpHost?.trim()) {
+    throw new Error("Choose either an SSH proxy or a jump host for this SSH connection.");
   }
   // Besides argv safety, reject characters expanded by ProxyJump/config
   // substitutions in system OpenSSH. Configuration on disk is operator-owned.
   const host = /^(?!-)[a-z0-9_[\].:%-]+$/i;
   const user = /^[a-z0-9_][a-z0-9_.-]*$/i;
-  if (!host.test(config.host) || (config.username !== undefined && !user.test(config.username)) ||
+  if (typeof config.host !== "string" || !host.test(config.host) || (transport === "tunnel" && config.host.includes("%")) ||
+      (config.username !== undefined && !user.test(config.username)) ||
       (config.port !== undefined && (!Number.isInteger(config.port) || config.port < 1 || config.port > 65535))) {
     throw new Error("Invalid SSH host, username or port.");
   }
@@ -94,7 +98,7 @@ export function assertSshSettings(settings: {
   sshTransport?: string | null;
 }): void {
   assertSshDestination({
-    host: settings.sshHost?.trim() ?? "",
+    host: (settings.sshTransport === "tunnel" ? settings.sshHost : settings.sshHost?.trim()) ?? "",
     username: settings.sshUser?.trim() || "root",
     port: settings.sshPort ?? 22,
     sshJumpHost: settings.sshJumpHost?.trim() || undefined,
