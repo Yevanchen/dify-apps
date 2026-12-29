@@ -110,7 +110,7 @@ function ConnectedServerForm({
 
   const [serverName, setServerName] = useState(server?.name ?? defaults?.name ?? "");
   const [sshHost, setSshHost] = useState(server?.sshHost ?? defaults?.sshHost ?? "");
-  const [sshTransport, setSshTransport] = useState<"direct" | "cloudflare">(server?.sshTransport ?? "direct");
+  const [sshTransport, setSshTransport] = useState<"direct" | "cloudflare" | "tunnel">(server?.sshTransport ?? "direct");
   const [sshPort, setSshPort] = useState(String(server?.sshPort ?? 22));
   const [sshUser, setSshUser] = useState(server?.sshUser ?? defaults?.sshUser ?? (defaults ? "" : "root"));
   const [sshAuthMethod, setSshAuthMethod] = useState<"password" | "key" | "agent">(

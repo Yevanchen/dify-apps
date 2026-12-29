@@ -1,3 +1,4 @@
+import { reportCaughtError as observeCaughtError } from "@repo/core/diagnostics";
 import { Command } from "commander";
 import { fail, reportResult } from "../lib/cmd-helpers";
 import { exitCommand } from "../lib/command-exit";
@@ -28,6 +29,7 @@ export const promoteCommand = new Command("promote")
       const outcome = await streamDeploymentLogs(result.deployment_id);
       if (outcome.success === false || outcome.status === "cancelled") exitCommand(1);
     } catch (error) {
+      observeCaughtError(error, "cli/commands/promote");
       fail(error);
     }
   });

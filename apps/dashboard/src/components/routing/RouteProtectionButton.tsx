@@ -103,7 +103,9 @@ function ProtectionEditor({
       .then((result) => {
         if (active) {
           setStatus(result.data.find((row) => row.hostname === hostname));
-          const next = result.data.find((row) => row.hostname === hostname)?.options ?? defaults;
+          const loaded = result.data.find((row) => row.hostname === hostname)?.options;
+          // shortcut: password editor only; ForwardAuth policies are managed via API/env until Portal SSO UI lands
+          const next = loaded && loaded.mode !== "forward_auth" ? loaded : defaults;
           setOptions(next);
           setCustomPage(!!next.loginHtml);
           setKnown(true);

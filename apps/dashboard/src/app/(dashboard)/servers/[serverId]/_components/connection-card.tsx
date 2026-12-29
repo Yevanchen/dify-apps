@@ -16,7 +16,7 @@ interface ConnectionServer {
   sshPort?: number | null;
   sshUser?: string | null;
   sshAuthMethod?: string | null;
-  sshTransport?: "direct" | "cloudflare";
+  sshTransport?: "direct" | "cloudflare" | "tunnel";
   /** ISO country for the host IP; null for hostnames/private IPs. */
   country?: string | null;
 }

@@ -53,7 +53,7 @@ export interface SshProbeInput {
   sshPrivateKey?: string;
   sshKeyPassphrase?: string;
   sshJumpHost?: string;
-  sshTransport?: "direct" | "cloudflare";
+  sshTransport?: "direct" | "cloudflare" | "tunnel";
   sshArgs?: string;
 }
 

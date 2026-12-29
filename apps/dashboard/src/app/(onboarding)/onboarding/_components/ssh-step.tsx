@@ -17,7 +17,7 @@ export function SshStep({ state, onUpdate, onNext, onBack }: StepProps) {
   const { t } = useI18n();
   const [serverName, setServerName] = useState(state.ssh?.serverName ?? "");
   const [host, setHost] = useState(state.ssh?.host ?? "");
-  const [sshTransport, setSshTransport] = useState<"direct" | "cloudflare">(state.ssh?.sshTransport ?? "direct");
+  const [sshTransport, setSshTransport] = useState<"direct" | "cloudflare" | "tunnel">(state.ssh?.sshTransport ?? "direct");
   const [user, setUser] = useState(state.ssh?.user ?? "root");
   const [method, setMethod] = useState<"password" | "key" | "agent">(
     (state.ssh?.method as "password" | "key" | "agent") ?? "password",
