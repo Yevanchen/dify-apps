@@ -1,4 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Value } from "@sinclair/typebox/value";
+import { RouteProtectionInputSchema, RouteProtectionStatusSchema } from "@repo/contracts";
 import type { ExecutionContext } from "@repo/platform";
 const state = vi.hoisted(() => ({
   project: {
@@ -96,6 +98,13 @@ import {
 } from "@repo/platform/engine/lib/project-route-registration";
 const ctx = { organizationId: "org" } as ExecutionContext;
 const route = { domain: "private.test", targetUrl: "http://127.0.0.1:3000", tls: true };
+const forwardAuth = {
+  mode: "forward_auth",
+  authUrl: "http://auth.internal:4180/oauth2/auth",
+  signInUrl: "https://login.test/start",
+  responseHeaders: ["X-Auth-Request-User"],
+  version: "a".repeat(32),
+};
 const policy = {
   version: "a".repeat(32),
   salt: "b".repeat(64),
@@ -148,7 +157,58 @@ it("publishes current maintenance intent on redeploy and clears pages for an unc
   expect(state.register).toHaveBeenLastCalledWith(expect.objectContaining({ edgePages: null }));
 });
 
-describe("native preview password inheritance", () => {
+describe("ForwardAuth publication", () => {
+  const input = { hostname: route.domain, action: "protect_forward_auth" } as const;
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("uses operator defaults and keeps private endpoints out of read responses", async () => {
+    vi.stubEnv("OPENSHIP_FORWARD_AUTH_URL", forwardAuth.authUrl);
+    vi.stubEnv("OPENSHIP_FORWARD_AUTH_SIGNIN_URL", forwardAuth.signInUrl);
+    const request = { ...input, responseHeaders: forwardAuth.responseHeaders };
+    expect(Value.Check(RouteProtectionInputSchema, request)).toBe(true);
+    expect(Value.Check(RouteProtectionInputSchema, { ...request, password: "123456789012" })).toBe(false);
+    const result = await changeRouteProtection(ctx, "proj", request);
+    const saved = JSON.parse(state.save.mock.calls[0]![3]);
+    expect(saved).toEqual({ ...forwardAuth, version: expect.stringMatching(/^[a-f0-9]{32}$/) });
+    expect(state.setProtection).toHaveBeenCalledWith(route.domain, saved);
+    expect(result.options).toEqual({ mode: "forward_auth", responseHeaders: forwardAuth.responseHeaders });
+    expect(Value.Check(RouteProtectionStatusSchema, result)).toBe(true);
+    state.row = { ...state.row, secret: JSON.stringify(saved), hasSecret: true, appliedRevision: "v1" };
+    expect(await listRouteProtection(ctx, "proj")).toEqual([result]);
+  });
+
+  it("prefers explicit URLs, rotates without a local key and rejects password configuration", async () => {
+    vi.stubEnv("OPENSHIP_FORWARD_AUTH_URL", "http://default.test/check");
+    vi.stubEnv("OPENSHIP_FORWARD_AUTH_SIGNIN_URL", "https://default.test/login");
+    const { authUrl, signInUrl } = forwardAuth;
+    await changeRouteProtection(ctx, "proj", { ...input, authUrl, signInUrl });
+    const saved = JSON.parse(state.save.mock.calls[0]![3]);
+    expect(saved).toMatchObject({ authUrl, signInUrl });
+    state.row!.secret = JSON.stringify(saved);
+    await changeRouteProtection(ctx, "proj", { hostname: route.domain, action: "revoke" });
+    const rotated = JSON.parse(state.save.mock.calls[1]![3]);
+    expect(rotated).toEqual({ ...saved, version: expect.not.stringMatching(saved.version) });
+    await expect(changeRouteProtection(ctx, "proj", {
+      hostname: route.domain, action: "configure", options: { mode: "page", sessionSeconds: 3600 },
+    })).rejects.toMatchObject({ statusCode: 400, code: "INVALID_ROUTE_PROTECTION_OPTIONS" });
+    expect(state.save).toHaveBeenCalledTimes(2);
+  });
+
+  it("rejects missing or unsafe endpoints before saving a policy", async () => {
+    vi.stubEnv("OPENSHIP_FORWARD_AUTH_URL", undefined);
+    await expect(changeRouteProtection(ctx, "proj", input)).rejects.toMatchObject({
+      statusCode: 400, code: "FORWARD_AUTH_URL_REQUIRED",
+    });
+    vi.stubEnv("OPENSHIP_FORWARD_AUTH_URL", "http://auth.test/;return 200");
+    await expect(changeRouteProtection(ctx, "proj", input)).rejects.toMatchObject({
+      statusCode: 400, code: "INVALID_FORWARD_AUTH_URL",
+    });
+    expect(state.save).not.toHaveBeenCalled();
+    expect(state.setProtection).not.toHaveBeenCalled();
+  });
+});
+
+describe("native preview protection inheritance", () => {
   function preview() {
     state.project.environmentType = "preview";
     state.preview = { sourceProjectId: "source", projectId: "proj", organizationId: "org" };
@@ -170,6 +230,18 @@ describe("native preview password inheritance", () => {
         state.row = { hostname, revision, secret, enabled: secret !== null, appliedRevision: null };
     });
   }
+
+  it("inherits ForwardAuth deterministically without a signing key", async () => {
+    preview();
+    state.sourceRow!.secret = JSON.stringify(forwardAuth);
+    await registerProjectRoute({ id: "proj" }, { registerRoute: state.register }, route);
+    const child = JSON.parse(state.row!.secret as string);
+    expect(child).toEqual({ ...forwardAuth, version: expect.stringMatching(/^[a-f0-9]{32}$/) });
+    expect(child.version).not.toBe(forwardAuth.version);
+    await registerProjectRoute({ id: "proj" }, { registerRoute: state.register }, route);
+    expect(state.save).toHaveBeenCalledTimes(1);
+    expect(state.register.mock.calls[1]![0].protection).toEqual(child);
+  });
 
   it("persists a separate child session key before first publication and reuses it on retries", async () => {
     preview();

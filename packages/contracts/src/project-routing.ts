@@ -89,13 +89,26 @@ export const ConnectProjectDomainInputSchema = Type.Object({
   externalIngress: Type.Optional(Type.Boolean()), operatorManagedOrigin: Type.Optional(Type.Boolean()),
   sslChallenge: Type.Optional(Type.Union([Type.Literal("http-01"), Type.Literal("dns-01")])),
 }, { additionalProperties: false });
+const forwardAuthHeaders = Type.Optional(Type.Array(
+  Type.String({ pattern: "^[A-Za-z0-9-]+$" }), { maxItems: 16, uniqueItems: true },
+));
 export const RouteProtectionStatusSchema = Type.Object({
   hostname: Type.String(), enabled: Type.Boolean(),
   status: Type.Union([Type.Literal("pending"), Type.Literal("applied")]),
-  options: Type.Optional(RouteProtectionOptionsSchema),
+  options: Type.Optional(Type.Union([
+    RouteProtectionOptionsSchema,
+    Type.Object({ mode: Type.Literal("forward_auth"), responseHeaders: forwardAuthHeaders }, { additionalProperties: false }),
+  ])),
 }, { additionalProperties: false });
 export type RouteProtectionStatus = Static<typeof RouteProtectionStatusSchema>;
 export const RouteProtectionInputSchema = Type.Union([
+  Type.Object({
+    hostname: Type.String({ minLength: 1, maxLength: 253 }),
+    action: Type.Literal("protect_forward_auth"),
+    authUrl: Type.Optional(Type.String({ minLength: 1 })),
+    signInUrl: Type.Optional(Type.String({ minLength: 1 })),
+    responseHeaders: forwardAuthHeaders,
+  }, { additionalProperties: false }),
   Type.Object({ hostname: Type.String({ minLength: 1, maxLength: 253 }), action: Type.Literal("protect"),
     password: Type.String({ minLength: 12, maxLength: 256, writeOnly: true }),
     options: Type.Optional(RouteProtectionOptionsSchema) }, { additionalProperties: false }),

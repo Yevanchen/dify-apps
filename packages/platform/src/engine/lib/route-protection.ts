@@ -1,5 +1,6 @@
 import { AppError, NotFoundError, normalizeCustomHostname, isWildcardHostname, projectDomainCapabilities, isHostedTarget } from "@repo/core";
 import {
+  createForwardAuthProtection,
   createRouteProtection,
   revokeRouteSessions,
   assertRouteProtection,
@@ -23,7 +24,10 @@ import { env } from "../config";
 import type { ExecutionContext } from "../../context";
 import type { RouteProtectionInput, RouteProtectionStatus } from "@repo/contracts";
 
-function publicOptions(policy: RouteProtection) {
+function publicOptions(policy: RouteProtection): RouteProtectionStatus["options"] {
+  // Operator-supplied endpoints can contain private hostnames and query parameters.
+  if (policy.mode === "forward_auth")
+    return { mode: policy.mode, responseHeaders: policy.responseHeaders };
   return { mode: policy.mode ?? "page" as const, username: policy.username ?? "visitor",
     sessionSeconds: policy.sessionSeconds, ...(policy.loginHtml ? { loginHtml: policy.loginHtml } : {}) };
 }
@@ -58,7 +62,7 @@ async function selfHostedProject(
       !(await repos.server.getInOrganization(project.serverId, ctx.organizationId)))
   ) {
     throw new AppError(
-      "Password protection requires a self-hosted HTTPS edge. Cloud and cluster edges are not supported yet.",
+      "Route protection requires a self-hosted HTTPS edge. Cloud and cluster edges are not supported yet.",
       400,
       "ROUTE_PROTECTION_UNSUPPORTED",
     );
@@ -99,7 +103,7 @@ function privatePolicy(row: { enabled: boolean; secret: string | null }): RouteP
   if (!row.enabled) return null;
   if (!row.secret)
     throw new AppError(
-      "This private route has no restored password. Save a new password before publishing it.",
+      "This private route has no restored policy. Save a new protection policy before publishing it.",
       409,
       "ROUTE_PROTECTION_SECRET_MISSING",
     );
@@ -110,7 +114,7 @@ function privatePolicy(row: { enabled: boolean; secret: string | null }): RouteP
   } catch {
     // Never include the serialized verifier or signing key in an error.
     throw new AppError(
-      "The saved route protection is invalid. Save a new password before publishing it.",
+      "The saved route protection is invalid. Save a new protection policy before publishing it.",
       409,
       "ROUTE_PROTECTION_SECRET_INVALID",
     );
@@ -146,7 +150,7 @@ export async function readPreviewRouteProtection(
   const policy = row && privatePolicy(row);
   if (!row || !policy)
     throw new AppError(
-      "Save a password for the selected source hostname before enabling protected previews.",
+      "Protect the selected source hostname before enabling protected previews.",
       409,
       "PREVIEW_ROUTE_PROTECTION_REQUIRED",
     );
@@ -181,7 +185,7 @@ export async function inheritPreviewRouteProtection(projectId: string, hostname:
   );
   if (!inherited)
     throw new AppError(
-      "Preview password protection is unavailable.",
+      "Preview route protection is unavailable.",
       409,
       "PREVIEW_ROUTE_PROTECTION_REQUIRED",
     );
@@ -193,15 +197,21 @@ export async function inheritPreviewRouteProtection(projectId: string, hostname:
     privatePolicy(prior);
     return prior;
   }
-  const derive = (purpose: string) =>
-    createHmac("sha256", Buffer.from(inherited.policy.signingKey, "hex"))
-      .update(`${purpose}:${scope}`)
-      .digest("hex");
-  const policy = {
-    ...inherited.policy,
-    version: derive("preview-version").slice(0, 32),
-    signingKey: derive("preview-signing-key"),
-  };
+  const parent = inherited.policy;
+  let policy: RouteProtection;
+  if (parent.mode === "forward_auth") {
+    policy = { ...parent, version: revision.slice(0, 32) };
+  } else {
+    const derive = (purpose: string) =>
+      createHmac("sha256", Buffer.from(parent.signingKey, "hex"))
+        .update(`${purpose}:${scope}`)
+        .digest("hex");
+    policy = {
+      ...parent,
+      version: derive("preview-version").slice(0, 32),
+      signingKey: derive("preview-signing-key"),
+    };
+  }
   const secret = JSON.stringify(policy);
   await repos.routeProtection.save(child.id, domain, revision, secret);
   return { hostname: domain, revision, appliedRevision: null, enabled: true, secret };
@@ -218,7 +228,7 @@ export async function syncPreviewRouteProtection(ctx: ExecutionContext, projectI
       });
       if (status.status !== "applied")
         throw new AppError(
-          "Preview password protection is pending on the edge.",
+          "Preview route protection is pending on the edge.",
           409,
           "PREVIEW_ROUTE_PROTECTION_REQUIRED",
         );
@@ -273,8 +283,18 @@ export async function changeRouteProtection(
   const hostname = hostnameOf(input.hostname);
   // Expensive derivation happens after authorization, before acquiring the route lock.
   await selfHostedProject(ctx, projectId);
-  const prepared =
-    input.action === "protect" ? await createRouteProtection(input.password) : undefined;
+  let prepared: RouteProtection | undefined;
+  if (input.action === "protect") prepared = await createRouteProtection(input.password);
+  if (input.action === "protect_forward_auth") {
+    const authUrl = input.authUrl ?? process.env.OPENSHIP_FORWARD_AUTH_URL;
+    if (!authUrl)
+      throw new AppError("Provide a ForwardAuth URL or set OPENSHIP_FORWARD_AUTH_URL.", 400, "FORWARD_AUTH_URL_REQUIRED");
+    prepared = createForwardAuthProtection({
+      authUrl,
+      signInUrl: input.signInUrl ?? process.env.OPENSHIP_FORWARD_AUTH_SIGNIN_URL,
+      responseHeaders: input.responseHeaders,
+    });
+  }
   return withProjectRuntimeLock(projectId, () =>
     withRouteProtectionLock(projectId, async () => {
       const project = await selfHostedProject(ctx, projectId);
@@ -286,7 +306,7 @@ export async function changeRouteProtection(
         );
         if (source?.previewSettings?.protectionHostname && input.action !== "retry")
           throw new AppError(
-            "Manage inherited preview passwords and sessions on the source hostname.",
+            "Manage inherited preview protection on the source hostname.",
             409,
             "PREVIEW_ROUTE_PROTECTION_MANAGED",
           );
@@ -302,7 +322,7 @@ export async function changeRouteProtection(
         throw new NotFoundError("Project domain", hostname);
       if (domain && (domain.externalIngress || domain.domainType === "free"))
         throw new AppError(
-          "This hostname must terminate HTTPS on your own edge to use a password.",
+          "This hostname must terminate HTTPS on your own edge to enable route protection.",
           400,
           "ROUTE_PROTECTION_HTTPS_REQUIRED",
         );
@@ -310,7 +330,7 @@ export async function changeRouteProtection(
       const prior = await repos.routeProtection.readPrivate(projectId, hostname);
       if ((input.action === "revoke" || input.action === "configure") && !prior?.secret)
         throw new AppError(
-          "This route has no saved password.",
+          "This route has no saved protection policy.",
           400,
           "ROUTE_PROTECTION_NOT_ENABLED",
         );
@@ -323,6 +343,8 @@ export async function changeRouteProtection(
             ? revokeRouteSessions(privatePolicy(prior!)!)
             : privatePolicy(prior!));
       if ((input.action === "protect" || input.action === "configure") && input.options && policy) {
+        if (policy.mode === "forward_auth")
+          throw new AppError("Password options cannot configure ForwardAuth.", 400, "INVALID_ROUTE_PROTECTION_OPTIONS");
         // Changing the presentation or lifetime revokes old sessions too.
         policy = revokeRouteSessions({ ...policy, ...input.options, loginHtml: input.options.loginHtml });
         assertRouteProtection(policy);
@@ -353,7 +375,7 @@ export async function changeRouteProtection(
         const routing = resolved.platform.routing;
         if (!routing?.setRouteProtection)
           throw new AppError(
-            "This edge does not support password protection.",
+            "This edge does not support route protection.",
             400,
             "ROUTE_PROTECTION_UNSUPPORTED",
           );
@@ -380,7 +402,7 @@ export async function assertRouteProtectionTarget(
     (await repos.routeProtection.list(project.id)).some((row) => row.enabled)
   ) {
     throw new AppError(
-      "This project has password-protected routes. Keep it on a self-hosted HTTPS edge, or remove protection before changing targets.",
+      "This project has protected routes. Keep it on a self-hosted HTTPS edge, or remove protection before changing targets.",
       409,
       "ROUTE_PROTECTION_UNSUPPORTED",
     );

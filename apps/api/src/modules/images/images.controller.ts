@@ -1,7 +1,3 @@
-/**
- * Image catalog controller - proxies the Oblien image catalog to the dashboard.
- */
-
 import { reportCaughtError as observeCaughtError } from "@repo/core/diagnostics";
 import type { Context } from "hono";
 import { getRequestContext } from "../../lib/request-context";
@@ -13,17 +9,10 @@ export async function list(c: Context) {
   const category = c.req.query("category")?.trim() || undefined;
 
   try {
-    const images = await imagesService.listImages(organizationId, { search, category });
-    return c.json({ success: true, images });
+    const result = await imagesService.listImagesWithSource(organizationId, { search, category });
+    return c.json({ success: true, ...result });
   } catch (err) {
     observeCaughtError(err, "api/modules/images/images.controller");
-    const message = err instanceof Error ? err.message : "Failed to list images";
-    if (message === "cloud-not-connected") {
-      // Not an error from the user's perspective - they just don't have
-      // a cloud account linked. Return an empty catalog so the modal can
-      // fall back to the Custom Image tile cleanly.
-      return c.json({ success: true, images: [], cloudConnected: false });
-    }
-    return c.json({ success: false, error: message }, 500);
+    return c.json({ success: false, error: "Failed to list images" }, 500);
   }
 }
