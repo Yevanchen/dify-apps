@@ -1,6 +1,9 @@
 import { readOptionalJsonBody } from "../../lib/request-body";
 import { reportCaughtError as observeCaughtError, diagnostics as errorDiagnostics } from "@repo/core/diagnostics";
 import { getPlatformKernel } from "@repo/platform/engine/lib/platform";
+import { authorization } from "@repo/platform/engine/lib/authorization";
+import { promoteDeployment } from "@repo/platform/engine/modules/deployments/promote.service";
+import { diffDeploymentConfigs } from "@repo/platform/engine/modules/deployments/config-diff.service";
 import { operationContext, applyOperationContext } from "../../lib/operation-context";
 /**
  * Project controller - Hono request handlers.
@@ -16,7 +19,7 @@ import { streamSSE } from "../../lib/sse";
 import { param } from "../../lib/controller-helpers";
 import { getRequestContext } from "../../lib/request-context";
 import { AppError, safeErrorMessage } from "@repo/core";
-import type { TEnsureProjectBody } from "@repo/contracts";
+import { DeploymentReleaseSchemas, parseInput, type TEnsureProjectBody } from "@repo/contracts";
 import { parseProjectDeleteOptions } from "./project-delete-options";
 
 function logEnsureProjectError(userId: string, body: TEnsureProjectBody, err: unknown) {
@@ -818,6 +821,28 @@ export async function retryRoutingStream(c: Context) {
 }
 
 // ─── Project deployments ─────────────────────────────────────────────────────
+
+// Both URLs name a project, so authorize the deployment capability on that project.
+async function releaseContext(c: Context, operation: keyof typeof DeploymentReleaseSchemas) {
+  const { action, capability } = DeploymentReleaseSchemas[operation];
+  const ctx = await authorization.authorize(operationContext(c), {
+    resourceType: "project", resourceId: param(c, "id"), action, capability,
+  });
+  applyOperationContext(c, ctx);
+  return ctx;
+}
+
+export async function promote(c: Context) {
+  const input = parseInput(DeploymentReleaseSchemas.promote.input, await readOptionalJsonBody(c));
+  const ctx = await releaseContext(c, "promote");
+  return c.json({ data: await promoteDeployment(ctx, param(c, "id"), input) }, 202);
+}
+
+export async function configDiff(c: Context) {
+  const input = parseInput(DeploymentReleaseSchemas.configDiff.input, c.req.query());
+  const ctx = await releaseContext(c, "configDiff");
+  return c.json({ data: await diffDeploymentConfigs(ctx, param(c, "id"), input) });
+}
 
 export async function listDeployments(c: Context) {
   const result = await getPlatformKernel().projects.listDeployments(

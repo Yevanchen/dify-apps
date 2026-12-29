@@ -127,6 +127,12 @@ export const AUDIT_EVENTS: Record<string, AuditEventDef> = {
     description:
       "A redeploy found every service already up to date, so the current release stayed live.",
   },
+  "deployment:promote": {
+    category: "deployments",
+    action: "started a production deployment for",
+    label: "Preview promotion started",
+    description: "A ready preview was selected for a new production deployment.",
+  },
   "deployment:write": {
     category: "deployments",
     action: "started a deploy for",

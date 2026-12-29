@@ -3,13 +3,13 @@ import {
   RespondSchema, PinSchema, SkipPortCheckSchema, isRecord, isDeployment,
   isCreateDeploymentResult, isDeploymentPage, isDeploymentLogs, isDeploymentBuildStatus,
   isDeploymentRestorePlan, isCancellationResult, type DeploymentResourceOperations,
-  DeploymentControlSchemas, DeploymentSslSchemas,
+  DeploymentControlSchemas, DeploymentSslSchemas, DeploymentReleaseSchemas, type DeploymentReleaseOperations,
 } from "@repo/contracts";
 import type { HttpClient } from "./http";
 import { ApiError } from "./errors";
 import { createRemoteResourceOperations, createRemoteScopedOperations } from "./resource-client";
 
-export function createRemoteDeploymentResources(http: HttpClient): DeploymentResourceOperations {
+export function createRemoteDeploymentResources(http: HttpClient): DeploymentResourceOperations & DeploymentReleaseOperations {
   const path = (id: string, suffix = "") => "/deployments/" + encodeURIComponent(parseInput(ResourceIdSchema, id)) + suffix;
   function checked<T>(value: unknown, guard: (value: unknown) => value is T): T {
     if (!guard(value)) throw new ApiError("Invalid deployment response", 502, value);
@@ -24,6 +24,10 @@ export function createRemoteDeploymentResources(http: HttpClient): DeploymentRes
     return http.request<unknown>(url, { method: "POST", body: JSON.stringify(body) });
   }
   return Object.freeze({
+    ...createRemoteResourceOperations(http, DeploymentReleaseSchemas, {
+      promote: { method: "POST", path: id => `/projects/${encodeURIComponent(id)}/promote`, envelope: "data" },
+      configDiff: { method: "GET", path: id => `/projects/${encodeURIComponent(id)}/deployments/config-diff`, envelope: "data" },
+    }),
     ...createRemoteScopedOperations(http, DeploymentSslSchemas, {
       sslStatus: { method: "POST", path: () => "/deployments/ssl/status" },
       renewSsl: { method: "POST", path: () => "/deployments/ssl/renew" },
@@ -78,5 +82,5 @@ export function createRemoteDeploymentResources(http: HttpClient): DeploymentRes
       if (since !== undefined) url.searchParams.set("since", String(since));
       yield* http.events(url.href, { signal });
     },
-  } satisfies DeploymentResourceOperations);
+  } satisfies DeploymentResourceOperations & DeploymentReleaseOperations);
 }

@@ -67,6 +67,7 @@ import { decodeResources } from "../../lib/resources";
 import { resolveEnvDirtyServiceIds } from "./env-drift";
 import { staticUploadProjectError, withProjectStateLock } from "../../lib/project-runtime-lock";
 import { resolveDeploymentEnvironment } from "./deployment-environment";
+import { captureOpenshipConfig, sanitizedConfig } from "./config-diff.service";
 import type { DeploymentHostingDomain, HostingDomainSetupPhase, HostingValidationRecord, TBuildAccessBody } from "@repo/contracts";
 import type { DeploymentDnsPlan } from "./deployment-dns";
 import { platform } from "../../lib/platform-config";
@@ -264,6 +265,8 @@ export interface HostingDomainSetup {
 
 /** Config snapshot stored in deployment.meta - self-contained build+deploy config. */
 export interface DeploymentConfigSnapshot {
+  openshipConfig?: Record<string, unknown>;
+  promotedFromDeploymentId?: string;
   /** Issued only by Scale, consumed by one deployment and stripped on replay. */
   dockerMigration?: DockerMigration;
   /** Frozen source identity for history and provider-specific links. */
@@ -1640,6 +1643,8 @@ async function createQueuedDeploymentUnlocked(opts: {
     ...requestedMeta
   } = opts.meta;
   let meta: DeploymentConfigSnapshot = { ...requestedMeta, buildPhaseStartedAt: null };
+  if (meta.openshipConfig) meta.openshipConfig = sanitizedConfig(meta.openshipConfig);
+  if (opts.trigger !== "promote") delete meta.promotedFromDeploymentId;
   // A retry, rollback or redeploy must never reuse an earlier DNS approval.
   delete meta.routingDnsPlan;
   delete meta.routingDnsWarning;
@@ -2166,7 +2171,7 @@ export async function requestBuildAccess(
         );
       }
     } else {
-      sourceInfo = await resolveLifecycleSourceEnv(ctx, project, resolvedBranch);
+      sourceInfo = await resolveLifecycleSourceEnv(ctx, project, commitSha ?? resolvedBranch);
     }
   }
 
@@ -2327,6 +2332,8 @@ export async function requestBuildAccess(
   const projectDomains = await listProjectRouteRows(project.id);
   let routeState = await resolveProjectRouteState(project, { projectDomains });
   const snapshot = buildConfigSnapshot(project, resolvedBranch);
+  snapshot.openshipConfig = await captureOpenshipConfig(ctx, project, commitSha ?? resolvedBranch,
+    uploadSession?.stagingDir ?? (env.CLOUD_MODE ? undefined : project.localPath?.trim()));
   snapshot.envPhases = envPhases;
 
   // Release/dist source: resolve version → prebuilt dist dir → snapshot.localPath
@@ -2952,6 +2959,8 @@ export async function redeployBuildSession(
   const forwardedMeta = withoutPinnedArtifacts(meta);
   const refreshedMeta: DeploymentConfigSnapshot = {
     ...forwardedMeta,
+    openshipConfig: forwardedMeta.uploadedArtifact ? forwardedMeta.openshipConfig
+      : await captureOpenshipConfig(ctx, project, sourceRef, env.CLOUD_MODE ? undefined : project.localPath?.trim()),
     envPhases: savedEnv.phases,
     composeServices: currentComposeServices.length > 0 ? currentComposeServices : undefined,
   };
@@ -3058,6 +3067,8 @@ export async function startBuild(ctx: RequestContext, deploymentId: string) {
 
 export interface DeploymentTriggerInput {
     projectId: string;
+    /** Internal provenance only. Public deployment input cannot supply this. */
+    promotedFromDeploymentId?: string;
     /**
      * Explicit registered-server target for CLI/API deploys. It is resolved by
      * the same snapshot-target and org-scoped preflight path as the dashboard;
@@ -3558,6 +3569,14 @@ async function triggerDeploymentNow(
       return null;
     });
     if (commit && compareCommitSha(commit.sha, commitSha) === "same") commitMessage = commit.message;
+  }
+
+  if (data.trigger === "promote") snapshot.promotedFromDeploymentId = data.promotedFromDeploymentId;
+  if (!reuse) {
+    const retained = refreshActive?.meta as DeploymentConfigSnapshot | undefined;
+    snapshot.openshipConfig = refreshActive || published
+      ? (retained ?? published)?.openshipConfig
+      : await captureOpenshipConfig(ctx, project, commitSha ?? branch, env.CLOUD_MODE ? undefined : project.localPath?.trim());
   }
 
   // ── Resolve rollback context (shared helper — single default) ─────────

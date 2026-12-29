@@ -21,6 +21,7 @@ import { readSecret } from "../lib/command-input";
 import { discoverPublicInstanceApi } from "../lib/public-instance-api";
 
 export interface LoginOptions {
+  sso?: boolean;
   token?: string;
   tokenFile?: string;
   cloud?: boolean;
@@ -45,6 +46,40 @@ export async function promptSelfHostedUrl(): Promise<string> {
   });
   if (isCancel(answer)) exitCommand(0);
   return answer.trim();
+}
+
+async function openLoginUrl(url: string) {
+  try {
+    const { default: open } = await import("open");
+    await open(url);
+  } catch (error) {
+    // Best effort. Both login paths also print the URL.
+    observeCaughtError(error, "cli/commands/login");
+  }
+}
+
+async function startSso(apiUrl: string, dashboardUrl: string) {
+  const infoAt = (baseUrl: string) => new OpenshipClient({ baseUrl, timeoutMs: 8000 }).system.info();
+  const { authProviders } = await infoAt(apiUrl).catch(async error => {
+    if (error instanceof ApiError && (error.status === 404 || error.message === "Invalid JSON response")) {
+      const discovered = await discoverPublicInstanceApi(apiUrl);
+      if (discovered) return infoAt(discovered);
+    }
+    throw error;
+  });
+  const oidc = authProviders?.find(provider => provider.id === "oidc");
+  if (!oidc) {
+    const message = "OIDC / Dify Portal SSO is not configured on this instance yet.";
+    if (isJsonMode()) printJson({ configured: false, message });
+    else info(message);
+    return;
+  }
+  // shortcut: Better Auth needs a browser POST, use a direct link when a GET entrypoint is available.
+  const dashboard = new HttpClient({ baseUrl: dashboardUrl }).apiUrl.slice(0, -4);
+  const url = `${dashboard}/login?provider=oidc&returnTo=%2Fsettings`;
+  if (isJsonMode()) return printJson({ configured: true, provider: oidc.id, url });
+  info(`Choose ${oidc.name || "OIDC"} at ${url}\nThen use a Personal Access Token from Settings for CLI access.`);
+  if (input.isTTY) await openLoginUrl(url);
 }
 
 /** Shared by the login command and the first-run connection chooser. */
@@ -92,6 +127,7 @@ export async function runLogin(options: LoginOptions = {}): Promise<void> {
       local?.dashboardUrl ||
       normalizedApi.slice(0, -4).replace(/\/api\/proxy$/, "");
 
+  if (opts.sso) return startSso(apiUrl, dashboardUrl);
   let token: string | undefined = opts.tokenFile ? readSecret(opts.tokenFile) : opts.token;
 
   // Interactive: open the PAT settings page and read a pasted token.
@@ -106,13 +142,7 @@ export async function runLogin(options: LoginOptions = {}): Promise<void> {
         chalk.dim("  Create a Personal Access Token in Settings → Personal Access Tokens,\n") +
         chalk.dim("  then paste it here.\n"),
     );
-    try {
-      const { default: open } = await import("open");
-      await open(settingsUrl);
-    } catch (diagnosticFailure) {
-      observeCaughtError(diagnosticFailure, "cli/commands/login");
-      // Browser open is best-effort; the URL is printed below regardless.
-    }
+    await openLoginUrl(settingsUrl);
     info(chalk.dim("  If the browser didn't open, visit:\n") + chalk.cyan(`  ${settingsUrl}\n`));
 
     const answer = await password({ message: "Paste your Personal Access Token" });
@@ -190,7 +220,8 @@ export async function runLogin(options: LoginOptions = {}): Promise<void> {
 }
 
 export const loginCommand = new Command("login")
-  .description("Connect to Cloud or self-hosted Openship with a Personal Access Token")
+  .description("Connect with a Personal Access Token or open the instance's SSO sign-in page")
+  .addOption(new Option("--sso", "Open or print the OIDC / Dify Portal sign-in URL").conflicts(["token", "tokenFile"]))
   .addOption(
     new Option("--token <token>", "Personal Access Token (opsh_pat_...)").conflicts("tokenFile"),
   )

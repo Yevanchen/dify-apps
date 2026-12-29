@@ -13,10 +13,10 @@
  * the `$schema` line (editor autocomplete) plus whatever we can cheaply detect
  * locally (package manager from the lockfile, a build script from package.json).
  */
-import { Command } from "commander";
+import { Command, Option } from "commander";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { parseOpenshipConfigJson, type OpenshipConfig } from "@repo/core";
+import { looksLikeSecretKey, parseOpenshipConfigJson, type OpenshipConfig } from "@repo/core";
 import { err, info, isJsonMode, ok, printJson } from "../lib/output";
 
 const SCHEMA_URL = "https://openship.io/openship.schema.json";
@@ -80,22 +80,42 @@ const initCmd = new Command("init")
     info("  Edit it to declare framework, env, domains, resources, services… then `openship config validate`.\n");
   });
 
+function targetWarnings(config: OpenshipConfig, target: "preview" | "production"): string[] {
+  const warnings: string[] = [];
+  for (const scope of [config, ...(config.services ?? [])]) {
+    for (const [key, entry] of Object.entries(scope.env ?? {})) {
+      const value = typeof entry === "string" ? entry : entry.value;
+      const name = "name" in scope ? `${scope.name}.env.${key}` : `env.${key}`;
+      if (!value.trim()) warnings.push(`[${target}] ${name} is empty. Check the project's ${target} variables.`);
+      else if (looksLikeSecretKey(key) || (typeof entry !== "string" && entry.secret))
+        warnings.push(`[${target}] Set ${name} in the project's ${target} variables to avoid committing a secret.`);
+    }
+  }
+  if (target === "preview" && (config.domains?.length || config.services?.some(s => s.domain)))
+    warnings.push("[preview] Check that declared domains point to the preview project and are separate from production.");
+  if (target === "production" && config.releaseCommands?.length)
+    warnings.push("[production] Review releaseCommands before deployment. A rollback may leave database changes in place.");
+  return warnings;
+}
+
 const validateCmd = new Command("validate")
   .description("Validate an openship.json against the deploy schema")
   .argument("[file]", "Path to the config file", CONFIG_FILE)
-  .action((file: string) => {
+  .addOption(new Option("--target <environment>", "Check environment defaults and deployment settings").choices(["preview", "production"]))
+  .action((file: string, { target }) => {
     const path = file === CONFIG_FILE ? join(process.cwd(), CONFIG_FILE) : file;
     if (!existsSync(path)) {
-      if (isJsonMode()) printJson({ valid: false, errors: [`${path} not found`], warnings: [] });
+      if (isJsonMode()) printJson({ target, valid: false, errors: [`${path} not found`], warnings: [] });
       else err(`Not found: ${path}`);
       process.exit(1);
     }
 
     const { config, errors, warnings } = parseOpenshipConfigJson(readFileSync(path, "utf8"));
+    if (target && config) warnings.push(...targetWarnings(config, target));
     const valid = errors.length === 0 && config !== null;
 
     if (isJsonMode()) {
-      printJson({ valid, errors, warnings });
+      printJson({ target, valid, errors, warnings });
       process.exit(valid ? 0 : 1);
     }
 
@@ -105,7 +125,7 @@ const validateCmd = new Command("validate")
       for (const e of errors) err(`    • ${e}`);
       process.exit(1);
     }
-    ok(`\n  ${CONFIG_FILE} is valid${warnings.length ? ` (${warnings.length} warning${warnings.length === 1 ? "" : "s"})` : ""}.\n`);
+    ok(`\n  ${CONFIG_FILE} is valid${target ? ` for ${target}` : ""}${warnings.length ? ` (${warnings.length} warning${warnings.length === 1 ? "" : "s"})` : ""}.\n`);
   });
 
 export const configCommand = new Command("config")

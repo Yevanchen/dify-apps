@@ -13,7 +13,7 @@ import { exitCommand, rethrowCommandExit } from "../lib/command-exit";
  * responds 202 with { data: { deployment_id, project_id } }; --watch attaches
  * to the GET /:id/stream SSE path.
  */
-import { Command } from "commander";
+import { Command, Option } from "commander";
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import ora from "ora";
@@ -69,6 +69,7 @@ export const deployCommand = new Command("deploy")
   .option("--branch <name>", "Git branch to deploy (defaults to the current branch)")
   .option("--commit <sha>", "Specific commit SHA (defaults to the latest commit on the branch)")
   .option("--env <environment>", "Variable set: production | preview (defaults to the link, then production; project ID selects the runtime)")
+  .addOption(new Option("--target <environment>", "Alias for --env").choices(["preview", "production"]))
   .option("--force-all", "Rebuild every enabled service (skip smart per-service routing)")
   .option("--service-ids <ids>", "Comma-separated service IDs to deploy (smart routing)")
   .option("--smart-route", "Rebuild only services changed since the active deploy")
@@ -85,12 +86,16 @@ export const deployCommand = new Command("deploy")
   .option("--watch", "Stream the deployment logs until it finishes")
   .option("--timeout <ms>", "Maximum watch duration; timing out leaves the deployment running", timeoutMilliseconds, 600_000)
   .action(async (path: string | undefined, opts) => {
+    if (opts.env !== undefined && opts.target !== undefined && opts.env !== opts.target) {
+      err("--env and --target must specify the same environment.");
+      exitCommand(1);
+    }
     const sourceDirectory = resolve(path ?? process.cwd());
     // An explicit project selects its own target, without inheriting a different
     // project's branch, environment or connection from the working directory.
     const link = opts.project ? null : readProjectLink(sourceDirectory);
     assertLinkedProjectConnection(link);
-    const env = parseDeploymentEnvironment(opts.env ?? link?.defaults?.environment ?? "production");
+    const env = parseDeploymentEnvironment(opts.target ?? opts.env ?? link?.defaults?.environment ?? "production");
 
     // Never turn a redeploy from the wrong directory into an implicit upload.
     // --name remains an opt-in for existing folder-deploy scripts outside Git.
