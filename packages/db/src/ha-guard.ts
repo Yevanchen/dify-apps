@@ -6,6 +6,7 @@ export function assertDatabaseDriverPolicy(env: NodeJS.ProcessEnv, resolvedUrl: 
   if (env.OPENSHIP_HA_MODE === "true" || env.OPENSHIP_HA_MODE === "1") {
     throw new Error("OPENSHIP_HA_MODE requires shared PostgreSQL. Set DATABASE_URL or POSTGRES_HOST. PGlite cannot be shared across replicas.");
   }
+  if (env.OPENSHIP_NATIVE === "true") return;
   if (env.OPENSHIP_ALLOW_PGLITE_IN_PRODUCTION !== "true") {
     throw new Error(
       "Refusing to fall back to PGlite in production. Set DATABASE_URL or POSTGRES_HOST for PostgreSQL, " +

@@ -19,6 +19,7 @@ vi.mock("@repo/db", () => ({
 }));
 vi.mock("../../../lib/encryption", () => ({
   decryptEnvMap: (values: Record<string, string>) => values,
+  resolveVaultEnvMap: async (values: Record<string, string>) => values,
 }));
 vi.mock("../session-manager", () => ({
   broadcastServiceStatus,

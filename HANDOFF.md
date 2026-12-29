@@ -5,7 +5,7 @@
 
 | 维度 | 地址 / 基线 | 说明 |
 | --- | --- | --- |
-| 产品仓 | `https://github.com/Yevanchen/dify-apps` | `main@8050f9e`，Fork 自 `oblien/openship@6106bac0816b04be9f8a70d91b100175b1f42106`（Apache-2.0） |
+| 产品仓 | `https://github.com/Yevanchen/dify-apps` | `main`（基于 `8050f9e` 完成 6 路并发改造、回归修复与 Mac mini 验收，2026-12-29），Fork 自 `oblien/openship@6106bac0816b04be9f8a70d91b100175b1f42106`（Apache-2.0） |
 | 总仓（原型 / Token / 决策） | `https://github.com/Mairuis/dify-entrepreneur-meta` | `main@8d2f137`，决策与验收归档见 `iteration/2026-12-28-dify-apps-openship/` |
 | 离线原型 | `demo/Dify-Apps.html` | 由总仓构建后单向同步，**勿手改** |
 
@@ -118,27 +118,40 @@ enabled + revision (期望态) --[OpenResty 下发]--> appliedRevision === revis
 
 ## 4. 在 OpenShip 之上：我们要改哪些东西
 
-### 已完成（仅前端，已推 `8050f9e`）
+### 已完成（前端 + Dashboard）
 
 - 接入 Dify 统一 Design System Token（`apps/dashboard/src/styles/dify-tokens/` + `dify-theme-bridge.css`），移除 Gellix CDN 外链字体，0 硬编码色，10 个语言包对齐。
-- 原版 16 项侧栏收敛为 **2 组 5 项**（`apps/dashboard/src/lib/sidebar-nav.ts`、`components/sidebar.tsx`）：
-  - **主要**：`项目` (`/projects`，`alsoAt: ["/", "/apps"]`)、`监控` (`/monitoring`)
+- 原版 16 项侧栏收敛为 **2 组 5 项**（`apps/dashboard/src/lib/sidebar-nav.ts`、`apps/dashboard/src/components/sidebar.tsx`），主 Tab 已统一改名为 **`Apps`**（`key: "apps"`，`href: "/projects"`，`alsoAt: ["/", "/apps"]`，含统一数量角标）：
+  - **主要**：`Apps` (`/projects`，`alsoAt: ["/", "/apps"]`)、`监控` (`/monitoring`)
   - **基础设施**：`云服务商` (`/providers`)、`服务器` (`/servers`)、`备份` (`/backups`)
   - **左下角头像菜单**：`CLI & MCP` (`/settings?tab=mcp`)、`设置` (`/settings`)、`审计日志` (`/audit`)
 - `apps/dashboard/src/app/(dashboard)/projects/page.tsx` 移除 `!project.isApp` 过滤，统一展示代码仓项目与模板部署服务。
+- `apps/dashboard/src/components/overview/ManagedAppRow.tsx` 的 `openship.json` 标签改为跳转 `/projects/:id/deployments?tab=config`。
+- 新增真实配置差异对比组件（`apps/dashboard/src/app/(dashboard)/projects/[id]/components/ConfigDiff.tsx`）、ready 预览部署一键晋级生产确认弹窗、PAT 四档权限预设（`read` / `preview` / `promote` / `destructive`，编译为 OpenShip `resource:action` 细粒度授权，`apps/dashboard/src/app/(dashboard)/settings/_components/PersonalAccessTokens.tsx`）以及 `sshTransport: "tunnel"` 表单/类型兼容。
 
-### 接下来要改（后端 P0 / P1，目前 `apps/api` 与 `packages/*` 0 改动）
+### 已完成（后端 P0 / P1 非阻塞项，0 新增依赖）
 
-1. **[P0] Portal SSO / SCIM + 项目级 ForwardAuth 门禁**  
-   `better-auth` 接 Dify Portal OIDC；扩展 `route-protection.ts` 在 OpenResty 注入 `auth_request` / `oauth2-proxy`，内网应用默认受 SSO 保护，离职禁号后全站立即失活。
-2. **[P0] Vault / KMS 外置密钥 + 全链路硬脱敏 (`redactSecrets`)**  
-   在 `packages/db/src/encryption.ts` 之上支持 `vault://` 引用，对构建日志、容器 stdout/stderr 与 MCP 返回体强制脱敏（当前 `mcp-prompts.ts` 仅靠 prompt 提醒）。
-3. **[P1] 脱钩 Oblien Cloud 镜像目录**  
-   `apps/api/src/modules/images/images.service.ts` 未连 Cloud 时会抛 `cloud-not-connected`（仅剩 Custom Image）。需内置本地/私库预置模板清单，保证内网离线部署完全自洽。
-4. **[P1] 控制面 HA + BYOC 数据面隔离**  
-   生产禁 PGlite，切外置 HA Postgres + Redis(BullMQ) + S3/R2；BYOC 服务器从公网 SSH 22 演进为出站隧道（复用 `servers.sshTransport = "cloudflare"` 模式或 WireGuard / mTLS Agent）。
-5. **[P1/P2] 构建沙箱加固 + OTel + WORM 审计外送**  
-   用 rootless BuildKit / 独立构建机隔离不可信 Vibe 构建（防 OOM 拖垮控制面）；接入 OpenTelemetry 并把 `audit_event` 外送至 Dify Portal / S3 Object Lock。
+1. **[P0] OpenResty `forward_auth` 门禁引擎（OIDC 接口就绪）**：
+   复用 OpenShip 原生 Better Auth `OIDC_*` 配置；扩展 `RouteProtection` 支持 `forward_auth`（`auth_request`）模式与防伪造身份头（`packages/contracts/src/project-routing.ts`、`packages/adapters/src/infra/route-protection.ts`、`packages/adapters/src/infra/nginx.ts`、`packages/platform/src/engine/lib/route-protection.ts`）。环境变量：`OPENSHIP_FORWARD_AUTH_URL`、`OPENSHIP_FORWARD_AUTH_SIGNIN_URL`。已通过本地 OpenResty 1.31.9.1 实测与 Docker `openresty/openresty:alpine` `nginx -t` 校验。
+2. **[P0] `vault://` KV v2 外置密钥 + 全链路硬脱敏 + MCP 拒权**：
+   在 AES-GCM（`enc1:`）之上支持 `vault://` 引用解析（`packages/db/src/vault-ref.ts`、`packages/platform/src/engine/lib/encryption.ts`），并在 5 处执行/Compose 路径接入解析钩子（`runtime-release/execute.ts`、`managed-release.ts`、`compose/{build.service,deploy.service,required-env-preflight}.ts`，保留原有 `openbao` / `infisical` 提供方）。复用 `SecretValues` 实现统一脱敏（`packages/core/src/secret-redaction.ts`），覆盖部署日志（`deployment.service.ts`）、容器实时/批量日志（`project-runtime.service.ts`）与 MCP 响应体；MCP 请求携带 `reveal=true` / `includeSecrets` / `unmasked` 时硬拒绝 `403 MCP_SECRET_REVEAL_FORBIDDEN`（`apps/api/src/modules/mcp/mcp-dispatch.ts`）。环境变量：`VAULT_ADDR`、`VAULT_TOKEN`、`VAULT_KV_MOUNT`、`VAULT_NAMESPACE`。
+3. **[P1] 脱钩 Oblien Cloud 的 12 项离线镜像目录**：
+   新增内置本地镜像清单（`apps/api/src/modules/images/builtin-catalog.ts`、`images.service.ts`、`images.controller.ts`），断网/未连 Cloud 时返回 `source: "local"`、`cloudConnected: false` 与 12 项内置镜像，不再抛出 `cloud-not-connected`。环境变量：`OPENSHIP_OFFLINE_CATALOG`、`OPENSHIP_IMAGE_CATALOG_PATH`、`OPENSHIP_IMAGE_REGISTRY_MIRROR`。
+4. **[P1] 控制面 HA 护栏 + BYOC 出站 `tunnel` SSH**：
+   生产环境默认拒绝隐式 PGlite（`packages/db/src/ha-guard.ts`；嵌入式 `OPENSHIP_NATIVE=true` 仅在非 HA 模式下放行），`OPENSHIP_HA_MODE=true` 强制共享 PostgreSQL、Redis（BullMQ）与远端备份（`packages/platform/src/engine/config/ha-guard.ts`）。新增 `"tunnel"` SSH 传输与 stdio 流复用（`packages/adapters/src/system/tunnel-ssh.ts`、迁移 `packages/db/drizzle/0274_server_ssh_tunnel.sql`），覆盖 ssh2、OpenSSH、rsync、健康探测与操作员权限检查。环境变量：`OPENSHIP_HA_MODE`、`OPENSHIP_ALLOW_PGLITE_IN_PRODUCTION`、`OPENSHIP_REQUIRE_REDIS`、`OPENSHIP_TUNNEL_PROXY_COMMAND`。
+5. **[P1/P2] 构建沙箱加固 + OTLP/HTTP 导出 + WORM 审计外送**：
+   BuildKit 构建沙箱支持内存/CPU/PID 上限与 Rootless 开关（`packages/adapters/src/runtime/docker-build-sandbox.ts`）；零依赖 OTLP/HTTP JSON 遥测导出与 BytesMap 共存（`apps/api/src/lib/otel-telemetry.ts`）；复用 `@aws-sdk/client-s3` 实现 S3 Object Lock WORM 与 HMAC 签名 Webhook 审计外送（`packages/platform/src/engine/lib/audit-worm-sink.ts`）。环境变量：`OPENSHIP_BUILD_MEMORY_LIMIT`、`OPENSHIP_BUILD_CPU_LIMIT`、`OPENSHIP_BUILD_PIDS_LIMIT`、`OPENSHIP_BUILD_ROOTLESS`、`OPENSHIP_BUILD_DOCKER_HOST`、`OTEL_EXPORTER_OTLP_ENDPOINT`、`OTEL_EXPORTER_OTLP_HEADERS`、`OTEL_SERVICE_NAME`、`OPENSHIP_AUDIT_WORM_S3_*`、`OPENSHIP_AUDIT_WEBHOOK_URL`、`OPENSHIP_AUDIT_WEBHOOK_SECRET`。
+6. **[P1] Preview → Production 晋级 + 脱敏配置 Diff + CLI 对齐**：
+   新增 `POST /api/projects/:id/promote` 与 `deployment:promote` 审计动作（`packages/platform/src/engine/modules/deployments/promote.service.ts`、`apps/cli/src/commands/promote.ts`）；新增脱敏 `openship.json` 快照与纯 TS LCS 行级对比接口 `GET /api/projects/:id/deployments/config-diff`（`packages/platform/src/engine/modules/deployments/config-diff.service.ts`）；CLI 补齐 `deploy --target`、`config validate --target` 与 `login --sso`（查询公开 `/api/health/env`）。
+
+### 阻塞于 Dify Portal（同事开发中，[飞书文档](https://langgenius.feishu.cn/wiki/CWfxwjTAciM6pzkJnu2ccgwNnbb)）
+
+以下能力依赖上游 **Dify Portal** 契约与服务，本仓已完成接口预留与通用模式，未伪造上游实现：
+
+- **Portal OIDC / SCIM 用户与组同步及离职实时会话吊销**（待 Portal 提供 Issuer/Client/SCIM 契约）。
+- **Portal ForwardAuth / oauth2-proxy 身份上游实联**（本仓已具备通用 OpenResty `auth_request` 渲染能力）。
+- **企业应用目录上架（`listed` / `audience`）**（按第 7 节边界归属 Dify Portal，不在本仓重复建设）。
+- **Dify Portal 审计接收端实联**（本仓已提供通用 HMAC Webhook + S3 Object Lock WORM 出口）。
 
 ---
 
@@ -153,7 +166,7 @@ enabled + revision (期望态) --[OpenResty 下发]--> appliedRevision === revis
 
 | 类别 | 被砍 / 降级项 | 理由 |
 | --- | --- | --- |
-| 原版 OpenShip 导航 | `Apps` (`/apps`) 平行 Tab | 与 `Projects` 同表拆两菜单，易混淆；模板服务收进 `+ 新建项目` 与拓扑 `+ 添加服务` |
+| 原版 OpenShip 导航 | `Apps` (`/apps`) 与 `Projects` (`/projects`) 平行双 Tab | 同表拆两菜单易混淆；现已合并为单一主 Tab **`Apps`**（路由 `/projects`，别名 `/` 与 `/apps`），模板服务收进 `+ 新建项目` 与拓扑 `+ 添加服务` |
 | 原版 OpenShip 导航 | `Emails` / `Assistant` | 企业已有飞书 / M365；对话 Agent 归 Dify Teams / Agent |
 | 原版 OpenShip 导航 | `Billing` / `Referrals` / `Support` | 面向内部团队的非零售 SaaS；账单归 Dify Portal，支持走内部 IT |
 | 原版 OpenShip 导航 | `Actions` (CI) / `Jobs` (Cron) / `Home` | CI 用 GitHub / GitLab；定时编排归 Dify Workflow；`/` 直接落 `Projects` |
@@ -174,25 +187,62 @@ enabled + revision (期望态) --[OpenResty 下发]--> appliedRevision === revis
 
 ## 8. 哪些东西没验收，接手要补什么（Gotchas）
 
-### 已验 vs 未验
+### 已验（Monorepo 静态检查与单测，2026-12-29）
 
-- **已验**：`apps/dashboard` `tsc --noEmit` 与 Vitest（全量 451/451，方案 B 更新后核心 3 文件 67/67）、10 语言包 273 键对齐、Design System 0 硬编码色、离线 `demo/Dify-Apps.html` 4 组视口/语言/主题与严格沙箱 CSP Playwright 回归。
-- **未验（接手必补）**：
-  1. `apps/api` + `apps/dashboard` + 真实 Postgres / Docker 宿主机全栈启动与端到端部署联调。
-  2. `apps/api` 与 `packages/*` 在本 Fork 下的全量单测与 `test:e2e`。
-  3. 真实 DNS / OpenResty ACME TLS 签发、BYOC 跨 VPC 隧道及日志脱敏同步边界。
-  4. 第 4 节全部 5 项后端 P0/P1 改造（当前 0 行代码）。
+| 检查 / 包 | 结果 | 备注 |
+| --- | --- | --- |
+| `bun run lint` | **24 / 24** 包通过 | 全仓 `tsc --noEmit` |
+| `bun run errors:check` | **5,151 / 5,151** 通过 | 0 未登记错误边界 |
+| `apps/dashboard` | **453 / 453** 文件，**5,452** 通过，0 失败 | 需 `NODE_OPTIONS="--no-webstorage"` |
+| `packages/db` | **123** 通过 / 2 跳过（125），**1,114** 通过 / 14 跳过，0 失败 | 含 275 迁移与 `OPENSHIP_NATIVE` HA 护栏 |
+| `packages/platform` | **103** 通过 / 2 跳过（105），**1,130** 通过 / 13 跳过，0 失败 | 已修 `build-service-dns.test.ts` 的 `resolveVaultEnvMap` mock；须清代理变量 |
+| `apps/cli` | **78** 通过 / 1 跳过（79），**952** 通过 / 2 跳过，0 失败 | 已修 `OPENSHIP_NATIVE` 与生产 PGlite 护栏冲突（`native.test.ts` 9/9） |
+| `packages/adapters` | **356** 通过 / 4 跳过（360），**6,824** 通过 / 15 跳过，0 失败 | 清代理变量后 `git-submodule-auth` 与 `backup-network-bun` 全过 |
+| `packages/core` | **131 / 131** 文件，**2,328** 通过 / 29 跳过，0 失败 | Mac mini 锁版本 Bun `1.4.4` 实测 |
+| `packages/sdk` | **28 / 28** 文件，**286** 通过，0 失败 | 本机通过 |
+| `apps/desktop` | **19 / 19** 文件，**78** 通过，0 失败 | 勿带 `--no-webstorage` |
+| `apps/api` | **894 / 896** 文件，**13,015 / 13,018** 通过 | `sieve.test.ts` 在 Mac mini Bun `1.4.4` 实测 **5/5 通过**；另 1 例 `network-runtime.ts` 为本机 Bun `1.4.0-canary.1` / 代理环境下失败 |
+| `test:scripts` | **192** 通过 / **1** 失败 | Mac mini Bun `1.4.4`：`scripts/release-resume.test.ts` 因远端全局 git SSH 签名密钥缺失失败，非代码回归 |
+
+### 已验（Mac mini 真机全栈部署验收，2026-12-29）
+
+部署目录：`evanmore@100.91.164.26:~/dify-apps-verify`（独立库 `dify_apps`，未动现有 `multica` DB、`voc-ci` Lima VM 及 `3000`/`6060`/`8080`/`18789`/`18791` 端口）。
+
+- **访问入口**（Tailscale 直连，本机代理需绕过）：
+  - Dashboard（单端口代理 `NEXT_PUBLIC_API_PROXY=true`）：`http://100.91.164.26:3001`
+  - API（`node --import tsx src/index.ts`）：`http://100.91.164.26:4000`
+  - 底座：PostgreSQL 17（`127.0.0.1:5432/dify_apps`，275 条迁移）、Colima `0.10.3` / Docker `29.5.2 aarch64`、Redis 7（`127.0.0.1:16379`，BullMQ）。
+- **端到端验收项（A–G）**：
+  - **A / A2（HA 护栏）**：生产未配 PG 隐式回退 PGlite 与 `OPENSHIP_HA_MODE=true` 均拒绝启动（exit 1）；实栈运行在 PG 17 + Redis 7（启动路由扫描 `965 permission-gated, 85 explicitly-public, 0 unregistered`、`35/35` 任务已注册）。
+  - **B（Dashboard UI，无头 Chromium 实测）**：同源 `/api/proxy/api/auth/sign-in/email` 登录 `200 OK`；`/projects` 侧栏渲染 **2 组 5 项**（`Apps 3`、`Monitoring`、`Cloud providers`、`Servers`、`Backups`，无平行 `Projects` Tab）；`e2e-docker-smoke` 状态 `Live`；`/settings?tab=tokens` 展示 `Read` / `Preview` / `Promote` / `Destructive` 四档预设；`/projects/proj_WIRaX97TlK_3hQZ6/deployments?tab=config` 渲染脱敏 Diff（`+ "NEW_KEY": "[redacted]"`）；0 console error / 0 page error。
+  - **C（离线镜像目录）**：`GET /api/images` 返回 `200`，`source: "local"`、`cloudConnected: false`、12 项内置镜像。
+  - **D（真实容器部署 + 日志硬脱敏）**：Compose 应用 `e2e-docker-smoke`（`proj_mGFwfFJwTcgjaW-N`，`dep_rOyL5zH7xTHrYTI5` `ready`，`127.0.0.1:18080->8080`）；`GET /api/projects/:id/logs` 与 MCP `get_projects_by_id_logs` 均脱敏 `SMOKE_SECRET=***`、`FAKE_GH=***`、`FAKE_DSA=***`（无明文泄露）。
+  - **E（MCP 拒权）**：`/api/mcp` 列出 `621` 工具（含 `promote` / `config_diff`）；`reveal=true`、`includeSecrets=1`、`unmasked=true` 均硬拒绝 `403 MCP_SECRET_REVEAL_FORBIDDEN`。
+  - **F（Diff / Promote / CLI）**：`config-diff` 返回 `200` 且脱敏；空预览 `promote` 返回干净 `404`；`openship config validate --target preview` 返回 `valid: true`；`openship login --sso` 返回未配置提示 JSON。
+  - **G（ForwardAuth 配置）**：`openresty/openresty:alpine` 执行 `nginx -t` 通过（`syntax is ok` / `test is successful`）。
+
+### 未验 / 阻塞项（接手必补）
+
+1. **Dify Portal 上游联调**（阻塞于同事开发中）：真实 OIDC/SCIM 同步、离职实时吊销、Portal ForwardAuth IdP 会话、企业应用目录上架及 Portal 审计接收端。
+2. **公网域名与边缘栈**：公网 DNS + Let's Encrypt ACME HTTP-01 签发、Linux host-net `openship-edge` 部署与跨 VPC 实连。
+3. **外部基础设施联调**：真实 Vault 服务器、真实 S3 Object Lock 存储桶、Rootless BuildKit 构建机、真实第三方出站 SSH 隧道服务与多副本 HA PG/Redis 集群压测。
+4. **已知 `shortcut`**：WORM 审计当前为单进程内存队列（多副本可靠投递需迁 BullMQ）；`config-diff` 行级 LCS 限每侧 2,000 行且历史无快照返回 `null`；历史日志仅能按 Vault 当前版本脱敏；HTTPS ForwardAuth 鉴权使用 Linux 系统 CA 文件。
 
 ### 高频踩坑与常用命令
 
-- **Node v25 跑 Vitest**：须加 `NODE_OPTIONS="--no-webstorage"`，否则 `happy-dom` 触发上游 `client.ts:342` 异常。
+- **Node v25 跑 Vitest**：`apps/dashboard`（`happy-dom`）须加 `NODE_OPTIONS="--no-webstorage"`；`apps/desktop`（Electron）**禁止**加 `--no-webstorage`。
+- **Bun 版本锁**：仓库锁 `Bun 1.4.4`（lockfile v3）；本机 `Bun 1.4.0-canary.1` 会导致 `packages/core` `package-manager-bundle` 与 `apps/api` `sieve.test.ts` 误报。
+- **本机代理干扰回环测试**：运行 `packages/platform`、`packages/adapters`、`apps/cli` 时须清代理变量（`env -u HTTP_PROXY -u HTTPS_PROXY -u ALL_PROXY -u http_proxy -u https_proxy -u all_proxy`）；访问 Mac mini Tailscale IP `100.91.164.26` 须用 `curl --noproxy '*'`（域名会被 Clash Fake-IP 劫持）。
+- **离线自托管部署**：不设 `HOST_DOMAIN` 时文件夹部署会默认申请 Oblien Cloud 免费 `*.opsh.io`；内网部署须设 `HOST_DOMAIN`（如 `mini.internal`）。
+- **单端口代理模式**：`NEXT_PUBLIC_API_PROXY=true` 须在 `next build` 与 `node server.js` 启动时同时传入，并配 `INTERNAL_API_URL=http://127.0.0.1:4000` 与 `OPENSHIP_PUBLIC_URL`；否则 `/api/proxy/*` 返回 `503` 且浏览器登录可能误指 `localhost:4000`。
+- **macOS 非 root 与 API 源码启动**：非 root 用户无法创建 `/opt/openship`（无 `compose.yaml` 的纯静态解压会 `EACCES`）；裸跑 `node apps/api/dist/index.js` 会触发 `@repo/core/diagnostics/node` `.ts` 解析报错，须用 `node --import tsx src/index.ts`。
 - **刷新 Token 快照**：更新 `dify-tokens/tokens.css` 后必须保留 `html[data-theme="dim"]` 暗色选择器别名补丁。
 - **原型同步**：改 `demo/Dify-Apps.html` 请去总仓 `prototype/products/apps/src/` 改完再同步（本机无 ImageMagick 时缩略图用 Homebrew `cwebp` 生成）。
 
 ```bash
-bun run --cwd apps/dashboard lint                                   # tsc --noEmit
-NODE_OPTIONS="--no-webstorage" bun run --cwd apps/dashboard test    # Dashboard 单测
-git fetch upstream && git log HEAD..upstream/main --oneline         # 检查上游更新
+bun run lint && bun run errors:check                                 # 全仓类型检查 + 错误边界
+NODE_OPTIONS="--no-webstorage" bun run --cwd apps/dashboard test     # Dashboard 单测
+git fetch upstream && git log HEAD..upstream/main --oneline          # 检查上游更新
 ```
 
 ---
@@ -201,30 +251,29 @@ git fetch upstream && git log HEAD..upstream/main --oneline         # 检查上�
 
 > 离线原型 `demo/Dify-Apps.html`（源码位于总仓 `prototype/products/apps/src/services.jsx`）**100% 为纯浏览器内存 / `localStorage` 模拟、零网络请求**。以下按真实 OpenShip 后端是否存在拆成三档，供后续排期与对齐使用。
 
-### 9.1 原型有展示/交互，但 OpenShip 后端目前不存在（7 项，落地需二开或裁剪）
+### 9.1 原型有展示/交互，但原版 OpenShip 后端缺失项（7 项现状更新）
 
-| # | 原型项 | 真实状况（对照 OpenShip 源码） |
-| --- | --- | --- |
-| 1 | 「晋级生产」弹窗与 `openship promote` | `apps/cli/src/commands/` 无 `promote` 命令；OpenShip 通过同 `project_app` 下独立 `project` 环境实例或 `--env preview\|production` 管理，无“一键将 preview rev 晋级为 prod rev”的单一 API。 |
-| 2 | CLI 参数 / MCP 工具名 / 4 档权限偏差 | `openship login --sso` 不存在（`apps/cli/src/commands/login.ts` 仅 `--api-url` / `--token` / `--cloud`）；`config validate --target` 与 `deploy --target` 不存在（`deploy.ts` 用 `--project` / `--env`）；`apps.deploy` / `apps.logs.read` / `apps.env.read` 为概念名（`mcp-tools.ts` 工具名由 Hono 路由自动派生）；`read/preview/promote/destructive` 4 档为原型简化（真实 PAT 为细粒度 `resource:action` tag）。 |
-| 3 | Portal ForwardAuth 企业 SSO 门禁开关 | `packages/platform/src/engine/lib/route-protection.ts` 目前仅为静态密码 / 密钥锁，尚未实现 OIDC ForwardAuth `auth_request` 注入。 |
-| 4 | `vault://` 外部密钥 + 强制 `redactSecrets` | 当前仅 DB 内 AES-GCM 加密（`enc1:`，`packages/db/src/encryption.ts`）；MCP 无强制响应脱敏或 `reveal=true` 拒权中间件（目前仅在 `apps/api/src/modules/mcp/mcp-prompts.ts` 中以提示词提醒）。 |
-| 5 | 「上架应用目录」（`listed` / `audience`） | OpenShip 无企业应用目录概念；该能力规划归属 **Dify Portal**，原型仅演示跨产品联动。 |
-| 6 | 工作区切换器（`APPS_WORKSPACES`） | 总仓 `prototype/src/ui/module-frame.jsx` 写死 3 个 SpaceX 名称，切换仅改按钮文字、不切换数据。 |
-| 7 | 发布间 `openship.json` 行级 Diff & 死字段 | OpenShip 无按 release 快照做行级 Diff 的专用接口（原型靠前端 LCS 现算）；另 `quote-studio` 种子数据残留未渲染的 `handoffs` 字段。 |
+| # | 原型项 | 当前状态（2026-12-29） | 真实状况（对照当前源码与验收） |
+| --- | --- | --- | --- |
+| 1 | 「晋级生产」弹窗与 `openship promote` | **已完成并验证** | 已新增 `POST /api/projects/:id/promote`（`promote.service.ts`）、`deployment:promote` 审计事件、`apps/cli/src/commands/promote.ts` 与 Dashboard 确认弹窗；Mac mini 已验证空预览干净 `404`（缺 SHA 返回 `409`）。 |
+| 2 | CLI 参数 / MCP 工具名 / 4 档权限偏差 | **已完成并验证** | CLI 已补 `login --sso`（查询 `/api/health/env`）、`config validate --target` 与 `deploy --target`；Dashboard PAT 创建页已提供 `Read` / `Preview` / `Promote` / `Destructive` 四档预设（底层仍编译为 OpenShip `resource:action`）；MCP 工具名维持由 Hono 路由派生（621 工具含 `promote` / `config_diff`）。 |
+| 3 | Portal ForwardAuth 企业 SSO 门禁开关 | **引擎已完成，Portal 阻塞** | OpenResty `forward_auth`（`auth_request`）已实现并通过真实 OpenResty 1.31.9.1 与 Docker `nginx -t`；真实 Portal OIDC/SCIM 上游与离职会话吊销阻塞于同事开发中的 Dify Portal。 |
+| 4 | `vault://` 外部密钥 + 强制 `redactSecrets` | **已完成并验证（Vault 实服待联调）** | 已实现 `vault://` KV v2 解析（`vault-ref.ts` + 5 处执行/Compose 路径）、统一 `redactSecrets` 日志脱敏（Mac mini 实测容器日志与 MCP 日志均脱敏）及 `403 MCP_SECRET_REVEAL_FORBIDDEN` 硬拒权；真实 Vault 集群尚未联调。 |
+| 5 | 「上架应用目录」（`listed` / `audience`） | **阻塞于 Dify Portal** | 按第 7 节边界归属 **Dify Portal**，不在本仓实现。 |
+| 6 | 工作区切换器（`APPS_WORKSPACES`） | **仅离线原型遗留** | 仅存在于总仓 `prototype/src/ui/module-frame.jsx` 的 3 个 SpaceX 占位名；产品仓使用 OpenShip 真实组织切换。 |
+| 7 | 发布间 `openship.json` 行级 Diff & 死字段 | **产品仓已完成并验证（原型死字段未改）** | 已实现 `GET /api/projects/:id/deployments/config-diff`（脱敏快照 + LCS 对比）与 `ConfigDiff.tsx`，Mac mini 实测渲染 `+ "NEW_KEY": "[redacted]"`；总仓离线原型 `quote-studio` 残留的 `handoffs` 字段不在产品仓范围。 |
 
 ### 9.2 OpenShip 有真实后端，但离线原型为硬编码种子 / 本地模拟
 
 - **项目与发布历史**：5 个虚构项目（硬编码 `spacex.internal`、`https://apps.spacex.internal/mcp`、`Alex`/`周明` 等示例身份）及静态 release 记录。
-- **Git 导入与模板**：4 个假 Git 仓 + `Math.random()` 生成假 commit/digest；9 个静态模板（注：真后端 `apps/api/src/modules/images/images.service.ts` 断网会抛 `cloud-not-connected`）。
+- **Git 导入与模板**：4 个假 Git 仓 + `Math.random()` 生成假 commit/digest；9 个静态模板（注：**真后端现已内置 12 项离线镜像目录**，`GET /api/images` 断网返回 `source: "local"`，不再抛 `cloud-not-connected`）。
 - **拓扑 / 日志 / 监控 / 运维动作**：纯前端 SVG 拓扑与内存挂载资源；假日志数组 + `Math.sin`/`Math.cos` 生成的假 P95 曲线 + 写死 `incident: [17, 18]`；本地假重启、假回滚、假监控扫描。
 - **基础设施 / 备份 / Token / 审计**：8 家云服务商静态状态（仅品牌 Logo 为原仓真资产）；固定 CPU/内存百分比的 3 个假集群与无连通校验 / 无私钥输入的 SSH 绑定；2 个写死 S3/R2 桶与假快照恢复；`Math.random()` 假 `dsa_live_*` Token 与静态 MCP 调用流；内存审计样例。
 
-### 9.3 产品仓 `Yevanchen/dify-apps`（Next.js Dashboard）实查现状
+### 9.3 产品仓 `Yevanchen/dify-apps`（Next.js Dashboard + API）实查现状
 
-- 已改动的 **34 个前端文件**均直连 OpenShip 真实 hooks/API，未塞 mock 数据表。
-- 需标红的 3 处现状：
-  1. `apps/api` 与 `packages/*` 企业增量代码目前为 **0 行**（第 4 节 5 项后端 P0/P1 均未开始编码）。
-  2. `apps/dashboard/src/components/overview/ManagedAppRow.tsx` 的 `openship.json` 标签点击后跳转 `/projects/:id/topology`，并非独立配置或 Diff 编辑器。
-  3. `ControlPlaneCards.tsx` 中的 3 条 CLI 命令（`openship config init` / `openship config validate` / `openship deploy --env preview`）及动态 `getMcpEndpointUrl()` 与真实 `apps/cli` 一致，但全栈 API + Dashboard 尚未真机端到端部署验收。
+- 全部前端页面均直连 OpenShip 真实 hooks/API，无 mock 数据表；侧栏主 Tab 已统一改名为 **`Apps`**（`/projects`），页面内部分文案仍保留 OpenShip 原生 `Projects` / `Create Project`。
+- 第 4 节全部非阻塞后端 P0/P1 能力已落地（0 新增 npm 依赖），`apps/dashboard` + `apps/api` + PG 17 + Redis 7 + Colima Docker 已在 Mac mini 完成真机全栈端到端验收（见第 8 节 A–G）。
+- `apps/dashboard/src/components/overview/ManagedAppRow.tsx` 的 `openship.json` 标签已改为跳转 `/projects/:id/deployments?tab=config`（直达真实 `ConfigDiff`）。
+- `ControlPlaneCards.tsx` 中的 3 条 CLI 命令与动态 `getMcpEndpointUrl()` 与真实 `apps/cli` 一致；唯一未实测闭环的是依赖同事 Dify Portal 上游与公网域名/外部云设施的联调项。
 

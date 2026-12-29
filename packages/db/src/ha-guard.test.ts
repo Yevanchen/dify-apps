@@ -26,4 +26,10 @@ describe("production database driver policy", () => {
       expect(() => assertDatabaseDriverPolicy({ ...production, ...overrides }, "")).not.toThrow();
     },
   );
+
+  it("allows embedded PGlite in native mode unless HA mode is enabled", () => {
+    expect(() => assertDatabaseDriverPolicy({ ...production, OPENSHIP_NATIVE: "true" }, "")).not.toThrow();
+    expect(() => assertDatabaseDriverPolicy({ ...production, OPENSHIP_NATIVE: "true", OPENSHIP_HA_MODE: "true" }, ""))
+      .toThrow(/OPENSHIP_HA_MODE/);
+  });
 });
