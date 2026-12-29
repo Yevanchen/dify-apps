@@ -194,3 +194,37 @@ bun run --cwd apps/dashboard lint                                   # tsc --noEm
 NODE_OPTIONS="--no-webstorage" bun run --cwd apps/dashboard test    # Dashboard 单测
 git fetch upstream && git log HEAD..upstream/main --oneline         # 检查上游更新
 ```
+
+---
+
+## 9. 原型 Mock / 硬编码与真实后端差距审计（2026-12-29）
+
+> 离线原型 `demo/Dify-Apps.html`（源码位于总仓 `prototype/products/apps/src/services.jsx`）**100% 为纯浏览器内存 / `localStorage` 模拟、零网络请求**。以下按真实 OpenShip 后端是否存在拆成三档，供后续排期与对齐使用。
+
+### 9.1 原型有展示/交互，但 OpenShip 后端目前不存在（7 项，落地需二开或裁剪）
+
+| # | 原型项 | 真实状况（对照 OpenShip 源码） |
+| --- | --- | --- |
+| 1 | 「晋级生产」弹窗与 `openship promote` | `apps/cli/src/commands/` 无 `promote` 命令；OpenShip 通过同 `project_app` 下独立 `project` 环境实例或 `--env preview\|production` 管理，无“一键将 preview rev 晋级为 prod rev”的单一 API。 |
+| 2 | CLI 参数 / MCP 工具名 / 4 档权限偏差 | `openship login --sso` 不存在（`apps/cli/src/commands/login.ts` 仅 `--api-url` / `--token` / `--cloud`）；`config validate --target` 与 `deploy --target` 不存在（`deploy.ts` 用 `--project` / `--env`）；`apps.deploy` / `apps.logs.read` / `apps.env.read` 为概念名（`mcp-tools.ts` 工具名由 Hono 路由自动派生）；`read/preview/promote/destructive` 4 档为原型简化（真实 PAT 为细粒度 `resource:action` tag）。 |
+| 3 | Portal ForwardAuth 企业 SSO 门禁开关 | `packages/platform/src/engine/lib/route-protection.ts` 目前仅为静态密码 / 密钥锁，尚未实现 OIDC ForwardAuth `auth_request` 注入。 |
+| 4 | `vault://` 外部密钥 + 强制 `redactSecrets` | 当前仅 DB 内 AES-GCM 加密（`enc1:`，`packages/db/src/encryption.ts`）；MCP 无强制响应脱敏或 `reveal=true` 拒权中间件（目前仅在 `apps/api/src/modules/mcp/mcp-prompts.ts` 中以提示词提醒）。 |
+| 5 | 「上架应用目录」（`listed` / `audience`） | OpenShip 无企业应用目录概念；该能力规划归属 **Dify Portal**，原型仅演示跨产品联动。 |
+| 6 | 工作区切换器（`APPS_WORKSPACES`） | 总仓 `prototype/src/ui/module-frame.jsx` 写死 3 个 SpaceX 名称，切换仅改按钮文字、不切换数据。 |
+| 7 | 发布间 `openship.json` 行级 Diff & 死字段 | OpenShip 无按 release 快照做行级 Diff 的专用接口（原型靠前端 LCS 现算）；另 `quote-studio` 种子数据残留未渲染的 `handoffs` 字段。 |
+
+### 9.2 OpenShip 有真实后端，但离线原型为硬编码种子 / 本地模拟
+
+- **项目与发布历史**：5 个虚构项目（硬编码 `spacex.internal`、`https://apps.spacex.internal/mcp`、`Alex`/`周明` 等示例身份）及静态 release 记录。
+- **Git 导入与模板**：4 个假 Git 仓 + `Math.random()` 生成假 commit/digest；9 个静态模板（注：真后端 `apps/api/src/modules/images/images.service.ts` 断网会抛 `cloud-not-connected`）。
+- **拓扑 / 日志 / 监控 / 运维动作**：纯前端 SVG 拓扑与内存挂载资源；假日志数组 + `Math.sin`/`Math.cos` 生成的假 P95 曲线 + 写死 `incident: [17, 18]`；本地假重启、假回滚、假监控扫描。
+- **基础设施 / 备份 / Token / 审计**：8 家云服务商静态状态（仅品牌 Logo 为原仓真资产）；固定 CPU/内存百分比的 3 个假集群与无连通校验 / 无私钥输入的 SSH 绑定；2 个写死 S3/R2 桶与假快照恢复；`Math.random()` 假 `dsa_live_*` Token 与静态 MCP 调用流；内存审计样例。
+
+### 9.3 产品仓 `Yevanchen/dify-apps`（Next.js Dashboard）实查现状
+
+- 已改动的 **34 个前端文件**均直连 OpenShip 真实 hooks/API，未塞 mock 数据表。
+- 需标红的 3 处现状：
+  1. `apps/api` 与 `packages/*` 企业增量代码目前为 **0 行**（第 4 节 5 项后端 P0/P1 均未开始编码）。
+  2. `apps/dashboard/src/components/overview/ManagedAppRow.tsx` 的 `openship.json` 标签点击后跳转 `/projects/:id/topology`，并非独立配置或 Diff 编辑器。
+  3. `ControlPlaneCards.tsx` 中的 3 条 CLI 命令（`openship config init` / `openship config validate` / `openship deploy --env preview`）及动态 `getMcpEndpointUrl()` 与真实 `apps/cli` 一致，但全栈 API + Dashboard 尚未真机端到端部署验收。
+
