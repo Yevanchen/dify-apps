@@ -23,6 +23,7 @@ import {
   ScanLocalProjectBody,
   ImportLocalProjectBody,
   ProjectControlSchemas,
+  DeploymentReleaseSchemas,
   RouteRuleInputSchema,
   RouteProtectionInputSchema,
   ConnectProjectDomainInputSchema,
@@ -1171,6 +1172,30 @@ r.post(
 );
 
 /* ─── Deployments ──────────────────────────────────────────────────────── */
+r.post(
+  "/:id/promote",
+  {
+    tag: "deployment:write",
+    cloudResource: "project",
+    authorizationHandledByOperation: true,
+    auditHandledByOperation: true,
+    body: DeploymentReleaseSchemas.promote.input,
+    bodyValidatedByOperation: true,
+    mcp: { description: "Promote a ready preview deployment to production" },
+  },
+  ctrl.promote,
+);
+r.get(
+  "/:id/deployments/config-diff",
+  {
+    tag: "deployment:read",
+    cloudResource: "project",
+    authorizationHandledByOperation: true,
+    query: DeploymentReleaseSchemas.configDiff.input,
+    mcp: { description: "Diff openship.json configuration between two deployments" },
+  },
+  ctrl.configDiff,
+);
 r.get(
   "/:id/deployments",
   {

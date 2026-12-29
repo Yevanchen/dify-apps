@@ -3,6 +3,7 @@ import { Type, type Static } from "@sinclair/typebox";
 import { Value } from "@sinclair/typebox/value";
 import { ValidationError } from "@repo/core";
 import type { DeploymentResourceOperations } from "./deployment-resources";
+import type { ResourceOperations } from "./resource-operations";
 
 export const UpdateRevisionSchema = Type.String({
   pattern: "^[a-f0-9]{64}$",
@@ -41,6 +42,43 @@ export const CreateDeploymentSchema = Type.Object({
 });
 
 export type CreateDeploymentInput = Static<typeof CreateDeploymentSchema>;
+
+const releaseId = Type.String({ minLength: 1, maxLength: 512 });
+const configSnapshot = Type.Union([Type.Record(Type.String(), Type.Unknown()), Type.Null()]);
+export const DeploymentReleaseSchemas = {
+  promote: {
+    action: "write", capability: "deployments:trigger", optionalInput: true,
+    input: Type.Object({
+      deploymentId: Type.Optional(releaseId),
+      targetProjectId: Type.Optional(releaseId),
+    }, { additionalProperties: false }),
+    output: Type.Object({
+      deployment_id: releaseId, project_id: releaseId,
+      sourceDeploymentId: releaseId, environment: Type.Literal("production"),
+    }),
+  },
+  configDiff: {
+    action: "read", capability: "deployments:read", optionalInput: true,
+    input: Type.Object({
+      from: Type.Optional(releaseId), to: Type.Optional(releaseId),
+    }, { additionalProperties: false }),
+    output: Type.Object({
+      fromDeploymentId: Type.Union([releaseId, Type.Null()]),
+      toDeploymentId: Type.Union([releaseId, Type.Null()]),
+      fromConfig: configSnapshot, toConfig: configSnapshot,
+      lines: Type.Array(Type.Object({
+        type: Type.Union([Type.Literal("context"), Type.Literal("add"), Type.Literal("remove")]),
+        text: Type.String(),
+      })),
+    }),
+  },
+} as const;
+
+export type DeploymentReleaseOperations = ResourceOperations<typeof DeploymentReleaseSchemas>;
+export type PromoteDeploymentInput = Static<typeof DeploymentReleaseSchemas.promote.input>;
+export type PromoteDeploymentResult = Static<typeof DeploymentReleaseSchemas.promote.output>;
+export type ConfigDiffInput = Static<typeof DeploymentReleaseSchemas.configDiff.input>;
+export type ConfigDiffResult = Static<typeof DeploymentReleaseSchemas.configDiff.output>;
 
 /**
  * Keep the HTTP compatibility behavior of ignoring unknown fields. Construct a

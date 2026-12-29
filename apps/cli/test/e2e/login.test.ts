@@ -49,6 +49,7 @@ vi.mock("../../src/lib/local-connection", () => ({
 import { loginCommand } from "../../src/commands/login";
 import { CLOUD_API_URL, CLOUD_DASHBOARD_URL, LOCAL_DASHBOARD_URL } from "@repo/core";
 import { SDK_CAPABILITIES } from "@repo/contracts";
+import { systemInfoFixture } from "../../../../packages/contracts/test/fixtures";
 import { runCommand, stubFetch, type FetchStub } from "../helpers/harness";
 import { setJsonMode } from "../../src/lib/output";
 
@@ -65,6 +66,52 @@ beforeEach(() => {
 afterEach(() => {
   fetchStub.restore();
   setJsonMode(false);
+});
+
+describe("openship login --sso", () => {
+  it("discovers OIDC without credentials and opens a browser-bound login on the dashboard", async () => {
+    h.interactive = true;
+    fetchStub.restore();
+    fetchStub = stubFetch(() => ({ json: {
+      ...systemInfoFixture(), authProviders: [{ id: "oidc", kind: "oidc", name: "Dify Portal" }],
+    } }));
+    const result = await runCommand(loginCommand, [
+      "--sso", "--api-url", "https://ship.example.com/api/proxy", "--dashboard-url", "https://dash.example.com/app",
+    ]);
+    expect(result.code).toBe(0);
+    expect(fetchStub.calls.map(r => r.url)).toEqual(["https://ship.example.com/api/proxy/api/health/env"]);
+    expect(fetchStub.calls[0]?.headers.authorization).toBeUndefined();
+    expect(result.err).toContain("Dify Portal");
+    expect(h.open).toHaveBeenCalledWith("https://dash.example.com/app/login?provider=oidc&returnTo=%2Fsettings");
+    expect(h.added).toEqual([]);
+  });
+
+  it("reports unconfigured SSO without attempting token login or changing contexts", async () => {
+    fetchStub.restore();
+    fetchStub = stubFetch(() => ({ json: {
+      ...systemInfoFixture(), authProviders: [{ id: "github", kind: "social" }],
+    } }));
+    const result = await runCommand(loginCommand, ["--sso"]);
+    expect(result.code).toBe(0);
+    expect(result.err).toContain("OIDC / Dify Portal SSO is not configured");
+    expect(h.open).not.toHaveBeenCalled();
+    expect(h.added).toEqual([]);
+  });
+
+  it("prints a machine-readable link without launching a browser in JSON mode", async () => {
+    h.interactive = true;
+    setJsonMode(true);
+    fetchStub.restore();
+    fetchStub = stubFetch(() => ({ json: {
+      ...systemInfoFixture(), authProviders: [{ id: "oidc", kind: "oidc" }],
+    } }));
+    const result = await runCommand(loginCommand, ["--api-url", "https://ship.test/api/proxy", "--sso"]);
+    expect(JSON.parse(result.out)).toEqual({
+      configured: true, provider: "oidc", url: "https://ship.test/login?provider=oidc&returnTo=%2Fsettings",
+    });
+    expect(h.open).not.toHaveBeenCalled();
+    expect(h.added).toEqual([]);
+  });
 });
 
 describe("openship login endpoint preservation", () => {

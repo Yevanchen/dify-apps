@@ -15,6 +15,22 @@ import { runCommand, stubFetch, type FetchStub } from "../helpers/harness";
 let fetchStub: FetchStub;
 afterEach(() => fetchStub?.restore());
 
+it.each([true, false])("accepts --target with matching --env present: %s", async withEnv => {
+  fetchStub = stubFetch(() => ({ json: { data: { deployment_id: "new", project_id: "p" } } }));
+  const extra = withEnv ? ["--env", "preview"] : [];
+  const result = await runCommand(deployCommand, ["--project", "p", "--target", "preview", ...extra]);
+  expect(result.code).toBe(0);
+  expect(fetchStub.calls[0]?.body).toMatchObject({ environment: "preview" });
+});
+
+it("rejects a conflicting deployment target before sending a request", async () => {
+  fetchStub = stubFetch(() => ({ json: {} }));
+  const result = await runCommand(deployCommand, ["--project", "p", "--target", "preview", "--env", "production"]);
+  expect(result.code).toBe(1);
+  expect(result.err).toContain("--env and --target");
+  expect(fetchStub.calls).toHaveLength(0);
+});
+
 describe("openship deploy — registered server target (#763)", () => {
   it("sends --server through the normal deployment trigger", async () => {
     fetchStub = stubFetch((req) => {

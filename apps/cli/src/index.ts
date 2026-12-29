@@ -24,6 +24,7 @@ import { doctorCommand } from "./commands/doctor";
 
 // Deploy loop
 import { deployCommand } from "./commands/deploy";
+import { promoteCommand } from "./commands/promote";
 import { launchCommand } from "./commands/launch";
 import { deploymentCommand } from "./commands/deployment";
 import { logsCommand } from "./commands/logs";
@@ -80,7 +81,7 @@ declare const __CLI_VERSION__: string;
 const program = new Command();
 installNodeErrorReporting("cli");
 const sdkCommands = new Set([
-  projectCommand, appCommand, serviceCommand, domainCommand, deployCommand,
+  projectCommand, appCommand, serviceCommand, domainCommand, deployCommand, promoteCommand,
   deploymentCommand, logsCommand, initCommand, serverCommand, systemCommand,
   backupCommand, jobCommand, statusCommand, doctorCommand, monitoringCommand,
   credentialCommand, dnsCommand, notificationCommand, webhookCommand, auditCommand, accessCommand, tokenCommand,
@@ -165,6 +166,7 @@ program.addCommand(doctorCommand);
 
 // Deploy loop
 program.addCommand(deployCommand);
+program.addCommand(promoteCommand);
 program.addCommand(launchCommand);
 program.addCommand(deploymentCommand);
 program.addCommand(logsCommand);

@@ -2,7 +2,7 @@ import { createRemoteGitOperations } from "./git-client";
 import type { GitOperations } from "@repo/contracts";
 import { createRemoteActionOperations } from "./action-client";
 import type { ActionOperations } from "@repo/contracts";
-import { isCreateDeploymentResult, isAcceptedDeploymentResult, parseCreateDeploymentInput, parseInput, isRecord, PrepareDeployBody, BuildAccessBody, ResourceIdSchema, type PreparedProject, type DeploymentOperations } from "@repo/contracts";
+import { isCreateDeploymentResult, isAcceptedDeploymentResult, parseCreateDeploymentInput, parseInput, isRecord, PrepareDeployBody, BuildAccessBody, ResourceIdSchema, type PreparedProject, type DeploymentOperations, type DeploymentReleaseOperations } from "@repo/contracts";
 import { ApiError } from "./errors";
 import { HttpClient, type HttpClientOptions } from "./http";
 import { snapshotSourceInput, type DeploySourceInput, type SourceDeploymentResult } from "./source-input";
@@ -81,7 +81,7 @@ export class OpenshipClient {
   readonly mail: RemoteMailOperations;
   readonly migrations: MigrationOperations;
   readonly instance: InstanceOperations;
-  readonly deployments: DeploymentOperations;
+  readonly deployments: DeploymentOperations & DeploymentReleaseOperations;
   readonly projects: ProjectOperations;
   readonly sources: SourceOperations;
   readonly services: ServiceOperations;
