@@ -299,7 +299,21 @@
     "appsTitle": "Managed applications",
     "appsCountOne": "{count} app under governance",
     "appsCountOther": "{count} apps under governance",
-    "configLink": "Declarative config and topology",
+    "configLink": "Config & Release Diff",
+    "configDiff": {
+      "from": "From deployment",
+      "to": "To deployment",
+      "needReleases": "Deploy twice to compare configurations.",
+      "unchanged": "These deployments use the same configuration.",
+      "unavailable": "No configuration snapshots are available for this comparison.",
+      "failed": "Could not load the configuration diff."
+    },
+    "promote": {
+      "action": "Promote to Production",
+      "confirm": "Start a production deployment from preview {id}? This can change what live users see.",
+      "started": "Production deployment started · View progress",
+      "unconfirmed": "Could not confirm the production deployment. Check deployment history before trying again."
+    },
     "deploymentsLink": "Deployments",
     "servicesCount": "{count} services",
     "noDomain": "No domain yet",

@@ -123,6 +123,8 @@ interface ResourcePickerProps {
   fixedType?: ResourceType;
   /** Default permissions when a resource is first checked. Defaults to ["read"]. */
   defaultPermissions?: Permission[];
+  /** Flat resource rows can take their permissions from a preset outside the picker. */
+  fixedPermissions?: boolean;
   /**
    * Types whose "All X" wildcard row must NOT be offered.
    *
@@ -165,6 +167,7 @@ export function ResourcePicker({
   availableTypes,
   fixedType,
   defaultPermissions = ["read"],
+  fixedPermissions,
   suppressWildcardTypes,
   levels,
   capabilities,
@@ -351,6 +354,7 @@ export function ResourcePicker({
                     onTogglePermission={togglePermission}
                     onSetPermissions={setPermissions}
                     levels={levels}
+                    fixedPermissions={fixedPermissions}
                     disabled={disabled}
                   />
                 )}
@@ -374,7 +378,8 @@ export function ResourcePicker({
                       onToggleResource={toggleResource}
                       onTogglePermission={togglePermission}
                       onSetPermissions={setPermissions}
-                      onSetCapabilities={capabilities ? setCapabilities : undefined}
+                      fixedPermissions={fixedPermissions}
+                      onSetCapabilities={capabilities && !fixedPermissions ? setCapabilities : undefined}
                       levels={levels}
                       disabled={disabled || wildcardActive}
                       covered={wildcardActive}
@@ -484,6 +489,7 @@ function ResourceRow({
   onTogglePermission,
   onSetPermissions,
   onSetCapabilities,
+  fixedPermissions,
   levels,
   disabled,
   covered,
@@ -496,6 +502,7 @@ function ResourceRow({
   onToggleResource: (rt: ResourceType, rid: string) => void;
   onTogglePermission: (rt: ResourceType, rid: string, p: Permission) => void;
   onSetPermissions: (rt: ResourceType, rid: string, perms: Permission[]) => void;
+  fixedPermissions?: boolean;
   /** Set to show this row's capability toggles (types that define capabilities). */
   onSetCapabilities?: (rt: ResourceType, rid: string, caps: Capability[]) => void;
   levels?: LevelsConfig;
@@ -516,7 +523,7 @@ function ResourceRow({
       }`}
     >
       <div className="flex items-center gap-3">
-        <Checkbox checked={checked} disabled={disabled} onClick={() => onToggleResource(resourceType, resourceId)} />
+        <Checkbox label={label} checked={checked} disabled={disabled} onClick={() => onToggleResource(resourceType, resourceId)} />
         <div className="flex-1 min-w-0">
           <p className={`text-sm font-medium truncate ${isWildcard ? "text-foreground/90" : "text-foreground"}`}>
             {label}
@@ -540,7 +547,7 @@ function ResourceRow({
             </p>
           )}
         </div>
-        {checked && !covered && (
+        {checked && !covered && !fixedPermissions && (
           <GrantControl
             levels={levels}
             perms={coarseOf(grant?.permissions ?? [])}
@@ -631,10 +638,12 @@ export function toggleCapability(held: readonly Capability[], capability: Capabi
 }
 
 function Checkbox({
+  label,
   checked,
   disabled,
   onClick,
 }: {
+  label?: string;
   checked: boolean;
   disabled?: boolean;
   onClick: () => void;
@@ -645,6 +654,7 @@ function Checkbox({
       onClick={onClick}
       disabled={disabled}
       role="checkbox"
+      aria-label={label}
       aria-checked={checked}
       className={`size-5 rounded border-2 flex items-center justify-center transition-colors shrink-0 disabled:opacity-40 ${
         checked

@@ -418,6 +418,26 @@
     }
   },
   "tokens": {
+    "presets": {
+      "title": "Project permission presets",
+      "read": {
+        "label": "Read",
+        "description": "Read selected projects and their logs. All writes are blocked."
+      },
+      "preview": {
+        "label": "Preview",
+        "description": "Read and trigger deployments on selected preview projects."
+      },
+      "promote": {
+        "label": "Promote",
+        "description": "Select both preview and production projects. This grants project write access, including configuration changes."
+      },
+      "destructive": {
+        "label": "Destructive",
+        "description": "Grant full control of selected projects, including deletion."
+      },
+      "previewOnly": "Select only projects with a verified preview environment."
+    },
     "title": "Personal Access Tokens",
     "description": "Bearer tokens for the API, CLI, and MCP clients. Each token acts as you.",
     "explainer1": "By default a token",

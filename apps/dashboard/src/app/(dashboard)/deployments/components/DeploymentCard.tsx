@@ -6,6 +6,9 @@ import React, { useState } from "react";
 import { gitRepositoryLink } from "@repo/core";
 import Link from "next/link";
 import { DeploymentMenu } from "./DeploymentMenu";
+import { ProviderActionDialog } from "@/components/providers/ProviderActionDialog";
+import { Button } from "@/components/ui/button";
+import { projectsApi } from "@/lib/api";
 import { CommitDetailsModal } from "./CommitDetailsModal";
 import type { Deployment } from "../types";
 import { formatDistanceToNow, formatBuildTime, getStatusConfig } from "../utils";
@@ -269,6 +272,9 @@ export const DeploymentCard: React.FC<DeploymentCardProps> = ({
             </>
           )}
         </div>
+        {deployment.status === "success" && deployment.environment === "preview" && deployment.projectId && (
+          <PromoteDeployment projectId={deployment.projectId} deployment={deployment} />
+        )}
       </div>
 
       {/* Right side - commit hash + actions.
@@ -314,3 +320,41 @@ export const DeploymentCard: React.FC<DeploymentCardProps> = ({
     </div>
   );
 };
+
+function PromoteDeployment({ projectId, deployment }: { projectId: string; deployment: Deployment }) {
+  const { t } = useI18n();
+  const copy = t.dashboard.controlPlane.promote;
+  const [confirming, setConfirming] = useState(false);
+  const [buildId, setBuildId] = useState<string | null>(null);
+
+  return (
+    <div className="relative z-10 mt-2 w-fit max-w-full" aria-live="polite">
+      {buildId ? (
+        <Link href={`/build/${encodeURIComponent(buildId)}`} className="text-xs font-medium text-success underline">
+          {copy.started}
+        </Link>
+      ) : (
+        <Button type="button" variant="secondary" size="sm" className="h-auto whitespace-normal"
+          onClick={() => setConfirming(true)}>
+          {copy.action}
+        </Button>
+      )}
+      {confirming && (
+        <ProviderActionDialog
+          name={deployment.projectName || projectId}
+          label={copy.action}
+          description={interpolate(copy.confirm, { id: deployment.id })}
+          onClose={() => setConfirming(false)}
+          onConfirm={async () => {
+            const { data } = await projectsApi.promote(projectId, { deploymentId: deployment.id });
+            if (typeof data?.deployment_id !== "string" || !data.deployment_id || !data.project_id ||
+              data.environment !== "production" || data.sourceDeploymentId !== deployment.id) {
+              throw new Error(copy.unconfirmed);
+            }
+            setBuildId(data.deployment_id);
+          }}
+        />
+      )}
+    </div>
+  );
+}

@@ -358,6 +358,26 @@
     "forwardGitFailed": "Falha ao atualizar o encaminhamento git"
   },
   "tokens": {
+    "presets": {
+      "title": "Predefinições de permissões de projeto",
+      "read": {
+        "label": "Leitura",
+        "description": "Permite ler os projetos selecionados e seus registros. Todas as gravações são bloqueadas."
+      },
+      "preview": {
+        "label": "Prévia",
+        "description": "Permite ler os projetos de prévia selecionados e iniciar implantações."
+      },
+      "promote": {
+        "label": "Promoção",
+        "description": "Selecione os projetos de prévia e de produção. Isso concede acesso de gravação, incluindo alterações de configuração."
+      },
+      "destructive": {
+        "label": "Ações destrutivas",
+        "description": "Concede controle total dos projetos selecionados, incluindo a exclusão."
+      },
+      "previewOnly": "Selecione apenas projetos com ambiente de prévia verificado."
+    },
     "title": "Tokens de Acesso Pessoal",
     "description": "Tokens Bearer para a API, CLI e clientes MCP. Cada token age como você.",
     "explainer1": "Por padrão, um token",

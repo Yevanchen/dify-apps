@@ -25,6 +25,7 @@ interface DeploymentsContentProps {
   /** When set, scope to this project and hide the project selector */
   projectId?: string;
   projectName?: string;
+  projectEnvironmentType?: string;
   hideHeader?: boolean;
   hideSidebar?: boolean;
   /** Catalog-app template id — rows show the app logo instead of the stack icon. */
@@ -44,6 +45,7 @@ const DeploymentHistory: React.FC<DeploymentsContentProps> = ({
   monitoring = false,
   projectId,
   projectName,
+  projectEnvironmentType,
   hideHeader = false,
   hideSidebar = false,
   appTemplateId,
@@ -93,7 +95,8 @@ const DeploymentHistory: React.FC<DeploymentsContentProps> = ({
       }
       const mapped = res.data.map((row) => mapRowToDeployment({
         ...row,
-        ...(projectId ? { projectId, projectName: projectName ?? row.projectName } : {}),
+        // The project owns the runtime. Even previews can use the default production variable set.
+        ...(projectId ? { projectId, projectName: projectName ?? row.projectName, environment: projectEnvironmentType ?? row.environment } : {}),
       }));
       setDeployments(mapped);
       setTotal(res.total);
@@ -121,7 +124,7 @@ const DeploymentHistory: React.FC<DeploymentsContentProps> = ({
       }
     });
     return () => controller.abort();
-  }, [monitoring, days, projectId, projectName, isProject, page, filter, searchQuery, selectedProjectId, revision, t.deployments.loadFailed, setQuery]);
+  }, [monitoring, days, projectId, projectName, projectEnvironmentType, isProject, page, filter, searchQuery, selectedProjectId, revision, t.deployments.loadFailed, setQuery]);
 
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
 

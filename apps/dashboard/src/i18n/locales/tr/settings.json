@@ -397,6 +397,26 @@
     "forwardGitFailed": "Git iletmesi güncellenemedi"
   },
   "tokens": {
+    "presets": {
+      "title": "Proje izinleri için hazır ayarlar",
+      "read": {
+        "label": "Okuma",
+        "description": "Seçilen projeleri ve günlüklerini görüntüleme izni verir. Tüm yazma işlemleri engellenir."
+      },
+      "preview": {
+        "label": "Önizleme",
+        "description": "Seçilen önizleme projelerini okuma ve bu projelerde dağıtım başlatma izni verir."
+      },
+      "promote": {
+        "label": "Üretime alma",
+        "description": "Hem önizleme hem de üretim projelerini seçin. Bu ayar, yapılandırma değişiklikleri dahil projeye yazma izni verir."
+      },
+      "destructive": {
+        "label": "Yıkıcı işlemler",
+        "description": "Seçilen projelerde silme dahil tam denetim sağlar."
+      },
+      "previewOnly": "Yalnızca önizleme ortamı doğrulanmış projeleri seçin."
+    },
     "title": "Kişisel Erişim Jetonları",
     "description": "API, CLI ve MCP istemcileri için Bearer jetonları. Her jeton sizin adınıza hareket eder.",
     "explainer1": "Varsayılan olarak bir jeton",

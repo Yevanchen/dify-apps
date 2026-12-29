@@ -11,7 +11,7 @@ import { projectCardHref, projectDisplayDomain } from "@/utils/project-status";
 
 /**
  * One governed app on the control-plane home: identity, live route, topology
- * size and status, with deep links to its declarative config (topology) and its
+ * size and status, with deep links to its release config diff and its
  * deployment history. The row itself is a stretched link to the project.
  */
 export default function ManagedAppRow({ project }: { project: Project }) {
@@ -78,7 +78,7 @@ export default function ManagedAppRow({ project }: { project: Project }) {
 
       <div className="relative z-10 flex shrink-0 items-center gap-1.5">
         <Link
-          href={`${base}/topology`}
+          href={`${base}/deployments?tab=config`}
           title={cp.configLink}
           aria-label={cp.configLink}
           className="hidden items-center gap-1 rounded-md border border-border px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground sm:inline-flex"

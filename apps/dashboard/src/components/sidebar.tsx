@@ -167,7 +167,7 @@ export function Sidebar({
     // Monitoring shows actionable issues and resources with security findings.
     if (isMonitoringKey(key))
       return (issueCounts?.outage ?? 0) + (issueCounts?.actionRequired ?? 0) + securityCount;
-    if (key === "projects") return navCounts ? navCounts.projects + navCounts.apps : null;
+    if (key === "apps") return navCounts ? navCounts.projects + navCounts.apps : null;
     return null;
   };
 

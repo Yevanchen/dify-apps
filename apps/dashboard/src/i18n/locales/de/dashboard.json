@@ -299,7 +299,21 @@
     "appsTitle": "Verwaltete Anwendungen",
     "appsCountOne": "{count} App unter Governance",
     "appsCountOther": "{count} Apps unter Governance",
-    "configLink": "Deklarative Konfiguration und Topologie",
+    "configLink": "Konfigurationen und Releases vergleichen",
+    "configDiff": {
+      "from": "Ausgangsdeployment",
+      "to": "Vergleichsdeployment",
+      "needReleases": "Für einen Vergleich sind zwei Deployments erforderlich.",
+      "unchanged": "Beide Deployments verwenden dieselbe Konfiguration.",
+      "unavailable": "Für diesen Vergleich sind keine Konfigurationsstände verfügbar.",
+      "failed": "Die Konfigurationsunterschiede konnten nicht geladen werden."
+    },
+    "promote": {
+      "action": "In Produktion übernehmen",
+      "confirm": "Produktionsdeployment aus Vorschau {id} starten? Dies kann sich auf die Nutzer der laufenden Anwendung auswirken.",
+      "started": "Produktionsdeployment gestartet · Fortschritt anzeigen",
+      "unconfirmed": "Das Produktionsdeployment konnte nicht bestätigt werden. Prüfe vor einem erneuten Versuch den Deploymentverlauf."
+    },
     "deploymentsLink": "Deployments",
     "servicesCount": "{count} Dienste",
     "noDomain": "Noch keine Domain",

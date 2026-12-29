@@ -358,6 +358,26 @@
     "forwardGitFailed": "Error al actualizar el reenvío de git"
   },
   "tokens": {
+    "presets": {
+      "title": "Permisos predefinidos de proyecto",
+      "read": {
+        "label": "Lectura",
+        "description": "Permite leer los proyectos seleccionados y sus registros. Se bloquean todas las escrituras."
+      },
+      "preview": {
+        "label": "Vista previa",
+        "description": "Permite leer y activar despliegues en los proyectos de vista previa seleccionados."
+      },
+      "promote": {
+        "label": "Promoción",
+        "description": "Selecciona los proyectos de vista previa y de producción. Se concede acceso de escritura, incluidos los cambios de configuración."
+      },
+      "destructive": {
+        "label": "Acciones destructivas",
+        "description": "Concede control total sobre los proyectos seleccionados, incluida su eliminación."
+      },
+      "previewOnly": "Selecciona solo proyectos con un entorno de vista previa verificado."
+    },
     "title": "Tokens de acceso personal",
     "description": "Tokens Bearer para la API, la CLI y clientes MCP. Cada token actúa como tú.",
     "explainer1": "De forma predeterminada, un token",

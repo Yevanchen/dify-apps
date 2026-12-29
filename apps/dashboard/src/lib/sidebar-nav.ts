@@ -5,8 +5,7 @@ import type { IconName } from "@repo/ui/icons";
  *
  * Two products share one shell:
  *   - `getNavSections()`     → the Dify Apps enterprise control plane: five
- *                              modules (Apps, Resources, Domains, CLI & MCP,
- *                              Infrastructure & audit).
+ *                              entries across Main and Infrastructure.
  *   - `getMailNavSections()` → Openship Mail: /emails' ten admin tabs promoted
  *                              to rail entries across three headings, plus the
  *                              host and settings rows an operator still needs.
@@ -70,11 +69,11 @@ const HELP_SECTION: NavSection = {
 /**
  * The Dify Apps control plane rail (Shape Up 1-month MVP, Option B — Zeabur-aligned).
  * Two sections, five entries — each 1:1 backed by a real OpenShip API/route:
- *   - Main: Projects (/projects, also / and /apps), Monitoring (/monitoring).
+ *   - Main: Apps (/projects, also / and /apps), Monitoring (/monitoring).
  *   - Infrastructure: Cloud providers (/providers), Servers (/servers), Backups (/backups).
  *
  * One-click databases/templates live under + New Project / project topology instead
- * of a competing parallel `Apps` rail tab. Low-frequency entries (CLI & MCP,
+ * of a second rail tab. Low-frequency entries (CLI & MCP,
  * Settings, Audit log) live under the bottom-left account menu popover.
  *
  * The parameters keep the original signature so callers need no change.
@@ -88,7 +87,7 @@ export function getNavSections(
     {
       section: "main",
       items: [
-        { key: "projects", href: "/projects", icon: "project", alsoAt: ["/", "/apps"] },
+        { key: "apps", href: "/projects", icon: "project", alsoAt: ["/", "/apps"] },
         { key: "monitoring", href: "/monitoring", icon: "activity", alsoAt: ["/issues"] },
       ],
     },

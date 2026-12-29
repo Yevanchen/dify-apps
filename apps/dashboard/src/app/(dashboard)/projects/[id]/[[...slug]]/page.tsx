@@ -12,6 +12,8 @@ import { IncomingWebhooks } from "../components/IncomingWebhooks";
 import { LogsSettings } from "../components/LogsSettings";
 import { BackupSettings } from "../components/BackupSettings";
 import { Deployments } from "../components/Deployments";
+import { ConfigDiff } from "../components/ConfigDiff";
+import { Tabs } from "@/components/ui/Tabs";
 import { HealthTab } from "../components/HealthTab";
 import { MonitoringTab } from "../components/MonitoringTab";
 import { AdvancedSettings } from "../components/AdvancedSettings";
@@ -582,6 +584,8 @@ const ProjectSettingsContent = () => {
   const { showToast } = useToast();
   const { showModal, hideModal } = useModal();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const showConfig = activeTab === "deployments" && searchParams.get("tab") === "config";
   const viewedProjectId = useRef<string | null>(null);
   const finishedDeletions = useRef(new Set<string>());
 
@@ -943,8 +947,23 @@ const ProjectSettingsContent = () => {
         return <DomainSettings />;
       case "actions":
         return <ProjectActions projectId={id} />;
-      case "deployments":
-        return <Deployments />;
+      case "deployments": {
+        const history = projectEnvironmentHref(id, "deployments");
+        const config = `${history}?tab=config`;
+        return (
+          <>
+            <Tabs
+              tabs={[
+                { key: "history", label: t.deployments.monitoring.history, href: history },
+                { key: "config", label: t.dashboard.controlPlane.configLink, href: config },
+              ]}
+              value={showConfig ? "config" : "history"}
+              onChange={(tab) => window.history.replaceState(null, "", tab === "config" ? config : history)}
+            />
+            {showConfig ? <ConfigDiff key={id} projectId={id} /> : <Deployments />}
+          </>
+        );
+      }
       case "health":
         return <HealthTab />;
       case "monitoring":
@@ -1119,7 +1138,7 @@ const ProjectSettingsContent = () => {
   // A Webmail App owns its login route as soon as its catalog draft exists.
   const webmailDomains = projectData.isApp && projectData.appTemplateId === "webmail" && activeTab === "domains" && !projectData.deletionInProgress && !projectData.deletedAt;
   const managedMailApp = projectData.managedMailServiceId && !projectData.deletedAt && !projectData.deletionInProgress && !deletionNotice;
-  if (isNeverDeployed && !managedMailApp && !webmailDomains && activeTab !== "topology" && activeTab !== "actions") {
+  if (isNeverDeployed && !showConfig && !managedMailApp && !webmailDomains && activeTab !== "topology" && activeTab !== "actions") {
     return (
       <PageContainer className="@container/project-draft">
         {deletionNotice}

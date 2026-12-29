@@ -37,7 +37,7 @@ vi.mock("@/lib/sidebar-nav-counts", () => ({ invalidateSidebarNavCounts: h.sideb
 vi.mock("next/navigation", () => ({
   usePathname: () => null,
   useRouter: () => ({ replace: h.replace, push: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 vi.mock("@/context/ToastContext", () => ({ useToast: () => ({ showToast: h.toast }) }));
 vi.mock("@/context/ModalContext", () => ({
@@ -65,6 +65,7 @@ vi.mock("./IncomingWebhooks", () => ({ IncomingWebhooks: () => null }));
 vi.mock("./LogsSettings", () => ({ LogsSettings: () => null }));
 vi.mock("./BackupSettings", () => ({ BackupSettings: () => null }));
 vi.mock("./Deployments", () => ({ Deployments: () => null }));
+vi.mock("./ConfigDiff", () => ({ ConfigDiff: ({ projectId }: { projectId: string }) => <code>{projectId}/openship.json</code> }));
 vi.mock("./HealthTab", () => ({ HealthTab: () => null }));
 vi.mock("./MonitoringTab", () => ({ MonitoringTab: () => null }));
 vi.mock("./OverviewTab", () => ({ OverviewTab: () => null }));
@@ -117,8 +118,8 @@ function Probe() {
   return <ProjectSettingsContent />;
 }
 
-async function renderProject(id: string, tab = "advanced") {
-  window.history.replaceState(null, "", `/projects/${id}/${tab}`);
+async function renderProject(id: string, tab = "advanced", search = "") {
+  window.history.replaceState(null, "", `/projects/${id}/${tab}${search}`);
   await act(async () =>
     root.render(
       <ProjectSettingsProvider id={id} slug={[tab]}>
@@ -157,6 +158,15 @@ afterEach(async () => {
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+it.each(["dep-project-a", null])("opens the config deep link with active deployment %s", async (activeDeploymentId) => {
+  h.projects.get("project-a")!.project.activeDeploymentId = activeDeploymentId;
+  await renderProject("project-a", "deployments", "?tab=config");
+  expect(host.querySelector("code")?.textContent).toBe("project-a/openship.json");
+  expect(host.querySelector('a[aria-current="page"]')?.getAttribute("href")).toBe("/projects/project-a/deployments?tab=config");
+  await act(async () => host.querySelector<HTMLAnchorElement>('a[href="/projects/project-a/deployments"]')!.click());
+  expect(window.location.search).toBe("");
 });
 
 const outcomes = [

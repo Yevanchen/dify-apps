@@ -5,19 +5,32 @@ import { Icon as UiIcon } from "@repo/ui/icons";
 
 import React, { useCallback, useEffect, useState } from "react";
 import { grantableTypesForMode } from "@repo/core";
+import { LEVEL_PERMISSIONS } from "@/components/permissions/mcp-access-templates";
+import { ResourcePicker } from "@/components/permissions/ResourcePicker";
+import { Button } from "@/components/ui/button";
 import { SettingsSection } from "./SettingsSection";
 import {
+  projectsApi,
   tokensApi,
   getApiErrorMessage,
   type AccessToken,
   type PickerGrant,
   type ResourceType,
 } from "@/lib/api";
+import { getApiRequestScopeVersion } from "@/lib/api/client";
 import { AccessEditorModal } from "./AccessEditorModal";
 import { useModal } from "@/context/ModalContext";
 import { useToast } from "@/context/ToastContext";
 import { usePlatform } from "@/context/PlatformContext";
 import { useI18n, interpolate } from "@/components/i18n-provider";
+
+const PROJECT_PRESETS = {
+  read: LEVEL_PERMISSIONS.view,
+  preview: ["read", "deployments:trigger"],
+  promote: LEVEL_PERMISSIONS.manage,
+  destructive: LEVEL_PERMISSIONS.full,
+} satisfies Record<string, PickerGrant["permissions"]>;
+type ProjectPreset = keyof typeof PROJECT_PRESETS;
 
 const EXPIRY_OPTIONS = [
   { days: 0 },
@@ -53,6 +66,18 @@ export function PersonalAccessTokens() {
   // Resource scope: when enabled the token is limited to `scopeGrants`.
   const [scopeEnabled, setScopeEnabled] = useState(false);
   const [scopeGrants, setScopeGrants] = useState<PickerGrant[]>([]);
+  const [preset, setPreset] = useState<ProjectPreset | null>(null);
+  const presets = t.settings.tokens.presets;
+
+  const applyPreset = (key: ProjectPreset) => {
+    setPreset(key);
+    setReadOnly(key === "read");
+    setScopeEnabled(true);
+    setScopeGrants(grants => (scopeEnabled ? grants : [])
+      .filter(grant => grant.resourceType === "project" && grant.resourceId !== "*")
+      .map(grant => ({ ...grant, permissions: PROJECT_PRESETS[key] })));
+  };
+
   // The one-time plaintext token, shown until dismissed.
   const [newToken, setNewToken] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -79,7 +104,10 @@ export function PersonalAccessTokens() {
           // wildcard must be suppressed — the mint refuses any non-create
           // {project,"*"} grant, so offering it was a guaranteed 400.
           show={{ templates: false, readOnlySwitch: false, createCapability: true }}
-          onSave={(g) => setScopeGrants(g)}
+          onSave={(grants) => {
+            setPreset(null);
+            setScopeGrants(grants);
+          }}
           onClose={() => hideModal(id)}
         />
       ),
@@ -110,8 +138,19 @@ export function PersonalAccessTokens() {
       showToast(t.settings.tokens.toast.pickResource, "error", t.settings.common.toast.accessTokens);
       return;
     }
+    const scope = getApiRequestScopeVersion();
     setCreating(true);
     try {
+      // Deployment triggers are project-wide. Check the actual runtime before granting preview access.
+      if (preset === "preview") {
+        for (const grant of scopeGrants) {
+          const { data } = await projectsApi.getEnvironments(grant.resourceId);
+          if (scope !== getApiRequestScopeVersion()) return;
+          if (!data?.some(env => env.id === grant.resourceId && env.type === "preview")) {
+            throw new Error(presets.previewOnly);
+          }
+        }
+      }
       // Scope intent is stated, not inferred: the guard above already rejects
       // "scoped but nothing picked", so reaching here with no grants means the
       // user left scoping off and really does want a full-access token.
@@ -122,12 +161,14 @@ export function PersonalAccessTokens() {
         ...(expiryDays > 0 ? { expiresInDays: expiryDays } : {}),
         ...(wantScoped ? { grants: scopeGrants } : { fullAccess: true }),
       });
+      if (scope !== getApiRequestScopeVersion()) return;
       setNewToken(res.data.token);
       setShowForm(false);
       setName("");
       setReadOnly(false);
       setExpiryDays(0);
       setScopeEnabled(false);
+      setPreset(null);
       setScopeGrants([]);
       await refresh();
     } catch (err) {
@@ -207,7 +248,7 @@ export function PersonalAccessTokens() {
 
       {/* Create form */}
       {showForm ? (
-        <div className="mb-4 rounded-xl border border-border/50 p-4 space-y-3">
+        <fieldset disabled={creating} className="mb-4 min-w-0 rounded-xl border border-border/50 p-4 space-y-3">
           <input
             type="text"
             value={name}
@@ -215,10 +256,35 @@ export function PersonalAccessTokens() {
             placeholder={t.settings.tokens.namePlaceholder}
             className="w-full px-3 py-2 bg-muted/30 border border-border/50 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
           />
+          <fieldset className="min-w-0 space-y-2">
+            <legend className="text-sm font-medium">{presets.title}</legend>
+            <div className="flex flex-wrap gap-2">
+              {(Object.keys(PROJECT_PRESETS) as ProjectPreset[]).map(key => (
+                <Button key={key} type="button" size="sm" variant={preset === key ? "default" : "secondary"}
+                  aria-pressed={preset === key} onClick={() => applyPreset(key)}>
+                  {presets[key].label}
+                </Button>
+              ))}
+            </div>
+            {preset && (
+              <>
+                <p className="text-xs text-muted-foreground">{presets[preset].description}</p>
+                <ResourcePicker
+                  fixedType="project"
+                  fixedPermissions
+                  defaultPermissions={PROJECT_PRESETS[preset]}
+                  suppressWildcardTypes={["project"]}
+                  value={scopeGrants}
+                  onChange={setScopeGrants}
+                />
+              </>
+            )}
+          </fieldset>
           <div className="flex flex-wrap items-center gap-4">
             <label className="flex items-center gap-2 text-sm text-foreground cursor-pointer select-none">
               <input
                 type="checkbox"
+                disabled={!!preset}
                 checked={readOnly}
                 onChange={(e) => setReadOnly(e.target.checked)}
                 className="size-4 rounded border-border/60"
@@ -241,6 +307,7 @@ export function PersonalAccessTokens() {
             <label className="flex items-center gap-2 text-sm text-foreground cursor-pointer select-none">
               <input
                 type="checkbox"
+                disabled={!!preset}
                 checked={scopeEnabled}
                 onChange={(e) => setScopeEnabled(e.target.checked)}
                 className="size-4 rounded border-border/60"
@@ -256,7 +323,7 @@ export function PersonalAccessTokens() {
                   className="inline-flex items-center gap-1.5 rounded-lg border border-border/60 bg-transparent px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted/40 transition-colors"
                 >
                   <UiIcon name="sliders" className="size-3.5" />
-                  {t.settings.tokens.chooseResources}
+                  {preset ? t.settings.appearance.customize : t.settings.tokens.chooseResources}
                 </button>
                 <span className="text-xs text-muted-foreground">
                   {scopeGrants.length > 0
@@ -275,7 +342,7 @@ export function PersonalAccessTokens() {
           <div className="flex items-center gap-2">
             <button
               onClick={handleCreate}
-              disabled={creating}
+              disabled={!!preset && !scopeGrants.length}
               className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground text-sm font-medium rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-50"
             >
               {creating ? <UiIcon name="spinner" className="size-4 animate-spin" /> : <UiIcon name="plus" className="size-4" />}
@@ -288,7 +355,7 @@ export function PersonalAccessTokens() {
               {t.settings.common.cancel}
             </button>
           </div>
-        </div>
+        </fieldset>
       ) : (
         <button
           onClick={() => setShowForm(true)}

@@ -358,6 +358,26 @@
     "forwardGitFailed": "更新 git 转发失败"
   },
   "tokens": {
+    "presets": {
+      "title": "项目权限预设",
+      "read": {
+        "label": "只读",
+        "description": "可查看所选项目和日志，禁止写入。"
+      },
+      "preview": {
+        "label": "预览部署",
+        "description": "可读取所选预览项目并触发部署。"
+      },
+      "promote": {
+        "label": "晋级生产",
+        "description": "请同时选择预览和生产项目。此预设授予项目写入权限，包括修改配置。"
+      },
+      "destructive": {
+        "label": "破坏性操作",
+        "description": "授予所选项目的全部管理权限，包括删除项目。"
+      },
+      "previewOnly": "只能选择已确认为预览环境的项目。"
+    },
     "title": "个人访问令牌",
     "description": "用于 API、CLI 和 MCP 客户端的 Bearer 令牌。每个令牌都以你的身份执行操作。",
     "explainer1": "默认情况下，令牌",
