@@ -12,6 +12,7 @@
     "reload": "Recharger le fichier",
     "cancel": "Annuler",
     "empty": "Ce dossier est vide.",
+    "uploadHint": "Utilisez « {upload} » ci-dessus pour ajouter des fichiers (jusqu’à {limit} MiB)",
     "select": "Sélectionnez un fichier pour le consulter ou le modifier.",
     "link": "Les liens symboliques ne peuvent pas être ouverts ici.",
     "partial": "Seules les 10 000 premières entrées sont affichées.",
@@ -39,6 +40,12 @@
     "countUnknown": "Le nombre et la taille des fichiers n’ont pas pu être déterminés. Vérifiez le dossier avant de le supprimer.",
     "irreversible": "Cette action est irréversible.",
     "deleteError": "La suppression est incomplète. Actualisez le dossier pour voir ce qui reste."
+  },
+  "topology": {
+    "changeOne": "{count} modification en attente",
+    "changeOther": "{count} modifications en attente",
+    "discard": "Annuler",
+    "reviewApply": "Vérifier et appliquer"
   },
   "list": {
     "loading": "Chargement…",

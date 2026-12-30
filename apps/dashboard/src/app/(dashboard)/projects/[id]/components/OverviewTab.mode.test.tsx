@@ -33,6 +33,7 @@ vi.mock("@/hooks/useLocalhostForward", () => ({
 }));
 vi.mock("./ConnectedServicesCard", () => ({ ConnectedServicesCard: () => null }));
 vi.mock("./UsedByCard", () => ({ UsedByCard: () => null }));
+vi.mock("./Deployments", () => ({ ProjectActivity: () => null }));
 
 let root: Root;
 let container: HTMLDivElement;
@@ -86,6 +87,31 @@ afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
   vi.unstubAllGlobals();
+});
+
+describe("overview repository source", () => {
+  it("shows the configured branch or its legacy field, without defaulting to main", async () => {
+    Object.assign(h.project, { gitOwner: "team", gitRepo: "web" });
+    await render();
+    expect(container.textContent).toContain("team/web");
+    expect(container.textContent).not.toMatch(/Branch|\bmain\b/);
+
+    Object.assign(h.project, { gitBranch: "release/v2", branch: "legacy" });
+    await render();
+    const row = container.querySelector('[title="release/v2"]');
+    expect(row?.querySelector('[data-icon="git-branch"]')).toBeTruthy();
+    expect(row?.querySelector(".font-mono")?.textContent).toBe("release/v2");
+    h.project.gitBranch = "";
+    await render();
+    expect(container.textContent).toContain("legacy");
+  });
+
+  it("hides stale Git metadata for a non-repository source", async () => {
+    Object.assign(h.project, { gitProvider: "upload", gitOwner: "team", gitRepo: "web", gitBranch: "main" });
+    await render();
+    expect(container.textContent).toContain("Not connected");
+    expect(container.textContent).not.toMatch(/team\/web|Branch|\bmain\b/);
+  });
 });
 
 describe("overview mode label for Compose stacks", () => {

@@ -36,6 +36,8 @@ interface AddServiceModalProps {
   projectName: string;
   // A self-hosted dashboard can also manage a managed Cloud project.
   isCloudProject?: boolean;
+  /** Topology stages additions for review. Services creates them on submit. */
+  staging?: boolean;
   repository?: ServiceRepositorySource | null;
   onClose: () => void;
   onSubmit: (data: ServiceInput) => Promise<void>;
@@ -277,6 +279,7 @@ function AddServiceForm({
   projectId,
   projectName,
   isCloudProject,
+  staging = false,
   repository,
   onClose,
   onSubmit,
@@ -762,6 +765,7 @@ function AddServiceForm({
           />
         ) : (
           <ConfigureStep
+            staging={staging}
             repositoryFields={
               sourceMode === "repository" && repository ? (
                 <RepositoryBuildFields
@@ -923,6 +927,7 @@ function CatalogCard({ entry, onClick }: { entry: ImageCatalogEntry; onClick: ()
 /* ─── Configure (Step 2) ───────────────────────────────────────────────── */
 
 function ConfigureStep({
+  staging,
   repositoryFields,
   projectId,
   projectName,
@@ -952,6 +957,7 @@ function ConfigureStep({
   onCancel,
   onSubmit,
 }: {
+  staging: boolean;
   repositoryFields?: React.ReactNode;
   projectId?: string;
   projectName: string;
@@ -983,6 +989,7 @@ function ConfigureStep({
 }) {
   const { t } = useI18n();
   const m = t.projectDetail.services.addModal;
+  const hintId = React.useId();
   const [pendingText, setPendingText] = useState(false);
   const store = !repositoryFields && dataStorePreview(image, volumeStringsFromRows(volumeRows));
   const portList = useMemo(
@@ -1171,13 +1178,13 @@ function ConfigureStep({
           {error}
         </div>
       )}
-      {repositoryFields && (
-        <p className="shrink-0 px-6 pb-3 text-xs text-muted-foreground">
-          {m.repositorySource.deployHint}
+      {(staging || repositoryFields) && (
+        <p id={hintId} className="shrink-0 px-6 pb-3 text-xs text-muted-foreground">
+          {staging ? m.stagingHint : m.repositorySource.deployHint}
         </p>
       )}
       {/* Footer */}
-      <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border/40 px-6 py-4">
+      <div className={`flex shrink-0 items-center justify-end gap-2 border-t border-border/40 px-6 py-4 ${staging ? "flex-wrap" : ""}`}>
         <button
           type="button"
           onClick={onCancel}
@@ -1189,15 +1196,16 @@ function ConfigureStep({
         </button>
         <button
           type="submit"
+          aria-describedby={staging ? hintId : undefined}
           disabled={saving || pendingText}
-          className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+          className={`inline-flex items-center gap-2 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50 ${staging ? "min-h-10 py-2" : "h-10"}`}
         >
           {saving ? (
             <UiIcon name="spinner" className="size-4 animate-spin" />
           ) : (
             <UiIcon name="plus" className="size-4" />
           )}
-          {m.addService}
+          {staging ? m.addToPending : m.addService}
         </button>
       </div>
     </form>

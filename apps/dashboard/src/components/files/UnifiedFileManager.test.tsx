@@ -21,6 +21,7 @@ const ephemeral = { kind: "ephemeral", persistent: false };
 const listing = { path: "/", entries: [directory, entry], persistence: ephemeral };
 const file = { ...entry, content: "a\nb\nc", etag: "v1", persistence: ephemeral };
 const copy = baseDictionary.projects.files;
+const uploadHint = "Use Upload above to add files (up to 32 MiB)";
 let host: HTMLDivElement;
 let root: Root;
 
@@ -77,8 +78,27 @@ describe("unified file manager", () => {
     expect(api.list).toHaveBeenLastCalledWith(container, "/photos", expect.anything());
     expect(host.textContent).toContain("Stored on persistent volume images (kept across restarts)");
     expect(host.textContent).toContain(copy.empty);
+    expect(host.textContent).toContain(uploadHint);
+    expect(host.textContent).not.toContain(copy.select);
+    expect(button(copy.upload).disabled).toBe(false);
     await click(copy.root);
     expect(host.textContent).toContain(copy.ephemeral);
+    expect(host.textContent).toContain(copy.select);
+    expect(host.textContent).not.toContain(uploadHint);
+  });
+  it("does not claim an empty directory while refreshing or after a truncated read", async () => {
+    const next = Promise.withResolvers<unknown>();
+    api.list.mockResolvedValueOnce({ ...listing, entries: [] }).mockReturnValueOnce(next.promise);
+    await render(bucket);
+    expect(host.textContent).toContain(uploadHint);
+    await click(copy.refresh);
+    expect(host.textContent).not.toContain(copy.empty);
+    expect(host.textContent).not.toContain(uploadHint);
+    await act(async () => next.resolve({ ...listing, entries: [], truncated: true }));
+    expect(host.textContent).toContain(copy.partial);
+    expect(host.textContent).not.toContain(copy.empty);
+    expect(host.textContent).not.toContain(uploadHint);
+    expect(host.textContent).not.toContain(copy.select);
   });
   it("shows the actual bucket and clears the previous target's editor", async () => {
     await render();
@@ -178,6 +198,7 @@ describe("unified file manager", () => {
     await render(code === "CONTAINER_STOPPED" ? container : bucket);
     expect(host.textContent).toContain(code === "CONTAINER_STOPPED" ? copy.stopped : copy.unreachable);
     expect(host.textContent).not.toContain(copy.empty);
+    expect(host.textContent).not.toContain(uploadHint);
     await click(copy.retry);
     expect(host.textContent).toContain("notes");
   });

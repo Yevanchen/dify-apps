@@ -1,5 +1,6 @@
 "use client";
 
+import { hasProjectRepository } from "@repo/core";
 import { Icon as UiIcon } from "@repo/ui/icons";
 
 import React, { useState } from "react";
@@ -11,7 +12,6 @@ import { getFrameworkConfig } from "@/components/import-project/Frameworks";
 import {
   getProjectStatus,
   projectCardHref,
-  projectDisplayDomain,
   projectLifecycleStage,
 } from "@/utils/project-status";
 import { ProjectStatusBadge } from "@/components/shared/ProjectStatusBadge";
@@ -22,7 +22,7 @@ import { projectsApi, getApiErrorMessage } from "@/lib/api";
 import { timeAgo } from "@/lib/time";
 import { ConfigDiffLink } from "./ConfigDiffLink";
 import { getHostingLabel } from "./project-hosting";
-import { ProjectDomain } from "./ProjectGridCard";
+import { ProjectDomainOrBranch } from "./ProjectGridCard";
 
 /* ── Component ────────────────────────────────────────────────────── */
 
@@ -46,9 +46,8 @@ const ProjectCard: React.FC<Props> = ({ project, updateAvailable, onChanged, hea
   const fw = getFrameworkConfig(project.framework);
 
   const isLocal = !!project.localPath;
-  const hasRepo = !!(project.gitOwner && project.gitRepo);
+  const hasRepo = hasProjectRepository(project);
   const repoSlug = hasRepo ? `${project.gitOwner}/${project.gitRepo}` : null;
-  const domain = projectDisplayDomain(project);
   const hasMultipleServices =
     project.hasMultipleServices === true || Number(project.serviceCount ?? 0) > 1;
 
@@ -129,7 +128,7 @@ const ProjectCard: React.FC<Props> = ({ project, updateAvailable, onChanged, hea
               </span>
             )}
           </div>
-          {domain && <ProjectDomain project={project} domain={domain} className="mt-0.5 text-xs" />}
+          <ProjectDomainOrBranch project={project} className="mt-0.5 text-xs" />
         </div>
 
         {/* Keep metadata on one line; reveal secondary fields when the row itself

@@ -27,6 +27,13 @@ interface TerminalLogsProps {
     onLogsChange: (logs: string[]) => void;
 }
 
+const streamDot = {
+    connecting: "bg-info-solid",
+    live: "bg-success-solid",
+    stopped: "bg-muted-foreground/30",
+    disconnected: "bg-warning-solid",
+};
+
 const appendQueryParam = (target: string, key: string, value: string) => {
     if (!target) return target;
     const separator = target.includes('?') ? '&' : '?';
@@ -81,6 +88,10 @@ export const TerminalLogs: React.FC<TerminalLogsProps> = ({
     const [hasMatches, setHasMatches] = useState(false);
     const [isSearching, setIsSearching] = useState(false);
     const [terminalReady, setTerminalReady] = useState(false);
+    // Keep the attempted target after an unexpected EOF, but clear it on Stop or container exit.
+    const [attemptedTarget, setAttemptedTarget] = useState<string | null>(null);
+    const streamGeneration = useRef(0);
+    const autoStarted = useRef(false);
     const terminalRef = useRef<HTMLDivElement>(null);
     const xtermRef = useRef<any>(null);
     const searchAddonRef = useRef<any>(null);
@@ -396,6 +407,8 @@ export const TerminalLogs: React.FC<TerminalLogsProps> = ({
             },
             onContainerExit: (exitCode, message) => {
                 console.log('Container exited:', exitCode, message);
+                setAttemptedTarget(null);
+                logStream.disconnect();
                 setTerminalStreaming(false);
                 if (exitCode !== 0) {
                     showToast(message || interpolate(t.projectDetail.logs.terminal.containerExited, { code: String(exitCode) }), 'error', t.projectDetail.logs.terminal.containerStoppedTitle);
@@ -416,7 +429,7 @@ export const TerminalLogs: React.FC<TerminalLogsProps> = ({
         },
     });
 
-    const loadRecentLogs = useCallback(async (force = false) => {
+    const loadRecentLogs = useCallback(async (generation: number, force: boolean) => {
         if (!historyTarget) return;
         if (!force && terminalLogCountRef.current > 0) return;
 
@@ -424,6 +437,7 @@ export const TerminalLogs: React.FC<TerminalLogsProps> = ({
             const response = await api.get<{ data?: any[] }>(historyTarget, {
                 params: { tail: 100 },
             });
+            if (generation !== streamGeneration.current) return;
             const entries = Array.isArray(response.data) ? response.data : [];
             for (const entry of entries) {
                 const text = decodeLogEntry(entry);
@@ -434,14 +448,23 @@ export const TerminalLogs: React.FC<TerminalLogsProps> = ({
         }
     }, [historyTarget, addTerminalLog]);
 
-    const connectLiveStream = useCallback(async () => {
+    const connectLiveStream = useCallback(async (forceHistory = false) => {
         if (!streamTarget) return;
+        const generation = ++streamGeneration.current;
+        setAttemptedTarget(null);
+        await loadRecentLogs(generation, forceHistory);
+        // Stop or a target switch while fetching history must not reopen the old stream.
+        if (generation !== streamGeneration.current) return;
+        setAttemptedTarget(streamTarget);
         await logStream.connect(appendQueryParam(streamTarget, 'tail', '0'));
-    }, [streamTarget, logStream]);
+    }, [streamTarget, logStream, loadRecentLogs]);
 
     const toggleStreaming = async () => {
+        // An explicit action takes precedence even while xterm is still mounting.
+        autoStarted.current = true;
         if (terminalLogsData.isStreaming) {
-            // Disconnect using the clean hook
+            streamGeneration.current++;
+            setAttemptedTarget(null);
             logStream.disconnect();
 
             if (streamIntervalRef.current) {
@@ -454,8 +477,7 @@ export const TerminalLogs: React.FC<TerminalLogsProps> = ({
             setTerminalStreaming(true);
             try {
                 if (streamTarget) {
-                    await loadRecentLogs(true);
-                    await connectLiveStream();
+                    await connectLiveStream(true);
                 } else {
                     // Mock stream - add initial message as a log
                     addTerminalLog('[Using Mock Stream - No Project ID]');
@@ -475,10 +497,10 @@ export const TerminalLogs: React.FC<TerminalLogsProps> = ({
     };
 
     useEffect(() => {
-        if (!streamTarget) return;
-
         const wasStreaming = terminalLogsData.isStreaming;
 
+        streamGeneration.current++;
+        setAttemptedTarget(null);
         logStream.disconnect();
         if (streamIntervalRef.current) {
             clearInterval(streamIntervalRef.current);
@@ -491,41 +513,35 @@ export const TerminalLogs: React.FC<TerminalLogsProps> = ({
             xtermRef.current.xterm.reset();
         }
 
-        if (!wasStreaming) {
+        if (!streamTarget || !wasStreaming) {
             setTerminalStreaming(false);
             return;
         }
 
         setTerminalStreaming(true);
-        void (async () => {
-            await loadRecentLogs(true);
-            await connectLiveStream();
-        })().catch((error) => {
+        void connectLiveStream(true).catch((error) => {
             errorDiagnostics.error("dashboard/app/(dashboard)/projects/[id]/components/logs/TerminalLogs", 'Error switching log stream:', error);
             setTerminalStreaming(false);
         });
-    }, [streamTarget, loadRecentLogs, connectLiveStream]);
+    }, [streamTarget, connectLiveStream]);
 
     // Auto-start streaming when terminal is ready
-    const autoStarted = useRef(false);
     useEffect(() => {
         if (!terminalReady || !streamTarget || autoStarted.current) return;
         autoStarted.current = true;
         setTerminalStreaming(true);
-        void (async () => {
-            await loadRecentLogs();
-            await connectLiveStream();
-        })().catch((diagnosticFailure) => {
+        void connectLiveStream().catch((diagnosticFailure) => {
           observeCaughtError(diagnosticFailure, "dashboard/app/(dashboard)/projects/[id]/components/logs/TerminalLogs");
             setTerminalStreaming(false);
         });
-    }, [terminalReady, streamTarget, loadRecentLogs, connectLiveStream]);
+    }, [terminalReady, streamTarget, connectLiveStream]);
 
     const logStreamRef = useRef(logStream);
     useEffect(() => { logStreamRef.current = logStream; });
 
     useEffect(() => {
         return () => {
+            streamGeneration.current++;
             if (streamIntervalRef.current) {
                 clearInterval(streamIntervalRef.current);
             }
@@ -583,6 +599,16 @@ export const TerminalLogs: React.FC<TerminalLogsProps> = ({
         }
     };
 
+    function getStreamStatus() {
+        if (attemptedTarget !== streamTarget) {
+            return streamTarget && terminalLogsData.isStreaming ? "connecting" : "stopped";
+        }
+        if (logStream.error) return "disconnected";
+        if (logStream.isConnecting) return "connecting";
+        return logStream.isConnected && terminalLogsData.isStreaming ? "live" : "disconnected";
+    }
+    const streamStatus = getStreamStatus();
+
     return (
         <TerminalCardShell
             name={projectName || t.projectDetail.logs.terminal.fallbackName}
@@ -601,7 +627,10 @@ export const TerminalLogs: React.FC<TerminalLogsProps> = ({
             status={
                 <>
                     <div className="flex items-center gap-2">
-                        <div className={`w-2 h-2 rounded-full ${terminalLogsData.isStreaming ? 'bg-success-solid animate-pulse' : 'bg-muted-foreground/30'}`}></div>
+                        <span role="status" className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                            <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${streamDot[streamStatus]}`} />
+                            {t.projectDetail.logs.terminal[streamStatus]}
+                        </span>
                         <span className="text-xs text-muted-foreground font-mono hidden sm:inline">{interpolate(t.projectDetail.logs.terminal.lines, { count: String(terminalLogsData.logs.length) })}</span>
                     </div>
 

@@ -12,6 +12,7 @@
     "reload": "重新加载文件",
     "cancel": "取消",
     "empty": "此文件夹为空。",
+    "uploadHint": "点击上方的“{upload}”添加文件（最大 {limit} MiB）",
     "select": "选择文件即可查看或编辑。",
     "link": "此处不能打开符号链接。",
     "partial": "仅显示前 10,000 项。",
@@ -39,6 +40,12 @@
     "countUnknown": "未能读取完整的文件数量和大小，请先核对文件夹内容再删除。",
     "irreversible": "此操作无法撤销。",
     "deleteError": "删除尚未完成，请刷新文件夹查看剩余内容。"
+  },
+  "topology": {
+    "changeOne": "{count} 项待应用更改",
+    "changeOther": "{count} 项待应用更改",
+    "discard": "放弃",
+    "reviewApply": "审核并应用"
   },
   "list": {
     "loading": "加载中……",

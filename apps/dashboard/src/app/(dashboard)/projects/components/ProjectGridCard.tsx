@@ -4,6 +4,7 @@ import { hasProjectRepository, isProviderProjectKind, isValidCustomHostname } fr
 import { Icon, type IconName } from "@repo/ui/icons";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useSyncExternalStore } from "react";
 import DropdownMenu from "@/components/ui/DropdownMenu";
 import type { Project } from "@/constants/mock";
 import { ProjectIcon } from "@/components/shared/ProjectIcon";
@@ -29,12 +30,27 @@ type Shortcut = {
   title?: string;
 };
 
-/** A separate link above the card's stretched link. A failed new deploy can still have a live release. */
-export function ProjectDomain({ project, domain, className }: {
+// Home is server-rendered. Keep its initial timestamp in UTC until the browser takes over.
+const subscribe = () => () => {};
+const browserZone = () => undefined;
+const serverZone = () => "UTC";
+
+export function ProjectDomainOrBranch({ project, className }: {
   project: Project;
-  domain: string;
   className: string;
 }) {
+  const domain = projectDisplayDomain(project);
+  if (!domain) {
+    const branch = hasProjectRepository(project) && project.gitBranch?.trim();
+    if (!branch) return null;
+    return (
+      <p className={`flex min-w-0 items-center gap-1 text-muted-foreground ${className}`} title={branch}>
+        <Icon name="git-branch" className="size-3.5 shrink-0" aria-hidden="true" />
+        <bdi className="truncate font-mono" translate="no">{branch}</bdi>
+      </p>
+    );
+  }
+  // A failed new deploy can still have a live release.
   const live = (project.activeDeploymentId || project.providerImport || project.appTemplateId === "openship")
     && project.enabled !== false && !project.deletedAt && !project.deletionInProgress && !project.routingUnsynced;
   if (!live || domain.startsWith("*.") || !isValidCustomHostname(domain)) {
@@ -60,11 +76,10 @@ export default function ProjectGridCard({ project, updateAvailable, healthKnown 
   updateAvailable?: boolean;
   healthKnown?: boolean;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const timeZone = useSyncExternalStore<string | undefined>(subscribe, browserZone, serverZone);
   const router = useRouter();
   const { card, sidebar, draft } = t.projects;
-  const domain = projectDisplayDomain(project);
-  const branch = !domain && hasProjectRepository(project) ? project.gitBranch : null;
   const hosting = getHostingLabel(project, t);
   const clickTarget = projectCardHref(project);
   const status = getProjectStatus(project);
@@ -72,6 +87,7 @@ export default function ProjectGridCard({ project, updateAvailable, healthKnown 
   const setup = status === "draft" ? draftLinks(project) : null;
   const base = `/projects/${encodeURIComponent(project.id)}`;
   const updatedAt = project.updatedAt || project.createdAt;
+  const updated = new Date(updatedAt);
 
   const shortcuts: Shortcut[] = [];
   const { serviceCount, activeVersion } = project;
@@ -137,14 +153,7 @@ export default function ProjectGridCard({ project, updateAvailable, healthKnown 
               {t.projects.filters.stages[stage]}
             </span>
           </div>
-          {domain ? (
-            <ProjectDomain project={project} domain={domain} className="text-sm" />
-          ) : branch ? (
-            <p className="flex items-center gap-1 text-sm text-muted-foreground" title={branch}>
-              <Icon name="git-branch" className="size-3.5 shrink-0" aria-hidden="true" />
-              <span className="truncate">{branch}</span>
-            </p>
-          ) : null}
+          <ProjectDomainOrBranch project={project} className="text-sm" />
         </div>
         {status === "live" ? (
           <span className="inline-flex shrink-0 items-center gap-1.5">
@@ -215,7 +224,15 @@ export default function ProjectGridCard({ project, updateAvailable, healthKnown 
               <span className="truncate">{project.owner.name}</span>
             </span>
           )}
-          <time className="shrink-0" dateTime={updatedAt}>{timeAgo(updatedAt, t)}</time>
+          {Number.isFinite(updated.getTime()) && (
+            <time
+              className="relative shrink-0"
+              dateTime={updated.toISOString()}
+              title={updated.toLocaleString(locale, { dateStyle: "full", timeStyle: "long", timeZone })}
+            >
+              {timeAgo(updatedAt, t)}
+            </time>
+          )}
         </div>
       </div>
     </div>

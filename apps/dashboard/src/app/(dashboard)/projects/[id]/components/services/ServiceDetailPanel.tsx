@@ -25,6 +25,7 @@ import {
 } from "@/lib/api/services";
 import { deployApi } from "@/lib/api/deploy";
 import { serviceDisplayUrl } from "@/utils/route-display";
+import { copyText } from "@/lib/clipboard";
 import { backupsApi, getApiErrorCode, getApiErrorMessage, type BackupPolicy } from "@/lib/api";
 import { PolicyEditor } from "@/components/backup/PolicyEditor";
 import { BackupRunCard } from "@/components/backup/BackupRunCard";
@@ -344,6 +345,17 @@ export function ServiceDetailPanel({
 
   /* ── Handlers ───────────────────────────────────────────────── */
 
+  const copyPublicUrl = async () => {
+    if (!resolvedUrl) return;
+    try {
+      await copyText(resolvedUrl);
+      showToast(t.projects.connections.copied, "success");
+    } catch (diagnosticFailure) {
+      observeCaughtError(diagnosticFailure, "dashboard/app/(dashboard)/projects/[id]/components/services/ServiceDetailPanel");
+      showToast(t.projectDetail.services.detail.networking.copyFailed, "error");
+    }
+  };
+
   const handleContainerAction = async (action: "start" | "stop" | "restart") => {
     if (serviceOperationBusy) return;
     setActionLoading(action);
@@ -607,6 +619,24 @@ export function ServiceDetailPanel({
 
         </>}
         notice={<>
+          {resolvedUrl && (
+            <div className="flex min-w-0 items-center gap-2 text-muted-foreground">
+              <UiIcon name="globe" className="size-4 shrink-0" aria-hidden="true" />
+              <code dir="ltr" translate="no" title={resolvedUrl} className="min-w-0 truncate text-xs">
+                {resolvedUrl}
+              </code>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="shrink-0 transition-colors active:bg-muted"
+                aria-label={t.projectDetail.services.detail.networking.copyPublicUrl}
+                onClick={copyPublicUrl}
+              >
+                <UiIcon name="copy" aria-hidden="true" />{t.projects.connections.copy}
+              </Button>
+            </div>
+          )}
           {container?.duplicates && container.duplicates.length > 0 && <p className="text-xs text-warning">{interpolate(t.projectDetail.services.detail.duplicateContainers, { names: container.duplicates.join(", ") })}</p>}
           <RuntimeImageUpdateNotice result={runtimeUpdate.checkResult} busy={serviceOperationBusy} onRefresh={runtimeUpdate.update} />
         </>}

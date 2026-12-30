@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { I18nProvider } from "@/components/i18n-provider";
 import { ModalProvider } from "@/context/ModalContext";
+import type { Locale } from "@/i18n";
 import type { Project } from "@/constants/mock";
 import { encodeProjectSlug } from "@/utils/repoSlug";
 import ProjectCard from "./ProjectCard";
@@ -41,9 +42,9 @@ function render(p: Project & { primaryDomain?: string | null }) {
   );
 }
 
-function renderGrid(p: Project) {
+function renderGrid(p: Project, locale: Locale = "en") {
   return renderToStaticMarkup(
-    <I18nProvider>
+    <I18nProvider initialLocale={locale}>
       <ProjectGridCard project={p} />
     </I18nProvider>,
   );
@@ -73,6 +74,19 @@ it.each([
 });
 
 describe("ProjectCard — hostname", () => {
+  it.each([["list", render], ["grid", renderGrid]] as const)("falls back to the real repository branch in %s", (_, card) => {
+    const source = { gitOwner: "team", gitRepo: "api", gitBranch: "release/v2" };
+    const html = card(project(source));
+    expect(text(html)).toContain(source.gitBranch);
+    expect(html).toContain('data-icon="git-branch"');
+    expect(text(card(project({ ...source, gitProvider: "upload" })))).not.toContain(source.gitBranch);
+    expect(text(card(project({ ...source, gitBranch: null })))).not.toContain("main");
+
+    const live = card(project({ ...source, primaryDomain: "api.example.com", activeDeploymentId: "d1" }));
+    expect(live).toContain('href="https://api.example.com"');
+    expect(text(live)).not.toContain(source.gitBranch);
+  });
+
   it("prints no hostname for a project with no persisted route", () => {
     const out = text(render(project({ activeDeploymentId: "d1" })));
     expect(out).toContain("Convex");
@@ -169,6 +183,15 @@ describe("Project destination branding", () => {
 });
 
 describe("ProjectGridCard — management shortcuts", () => {
+  it("keeps relative time and exposes the instant in ISO and the selected locale with its time zone", () => {
+    const updatedAt = "2026-07-31T08:15:30+08:00";
+    const title = new Date(updatedAt).toLocaleString("zh", { dateStyle: "full", timeStyle: "long", timeZone: "UTC" });
+    const html = renderGrid(project({ updatedAt }), "zh");
+    expect(html).toMatch(/<time [^>]*dateTime="2026-07-31T00:15:30.000Z"[^>]*>[^<]+<\/time>/i);
+    expect(html).toContain(`title="${title}"`);
+    expect(renderGrid(project({ updatedAt: "invalid" }))).not.toContain("<time ");
+  });
+
   function grid(over: Partial<Project>) {
     return renderGrid(project(over));
   }
