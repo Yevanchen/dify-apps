@@ -22,11 +22,13 @@ import { projectsApi, getApiErrorMessage } from "@/lib/api";
 import { timeAgo } from "@/lib/time";
 import { ConfigDiffLink } from "./ConfigDiffLink";
 import { getHostingLabel } from "./project-hosting";
+import { ProjectDomain } from "./ProjectGridCard";
 
 /* ── Component ────────────────────────────────────────────────────── */
 
 interface Props {
   project: Project;
+  healthKnown?: boolean;
   /** Show an "update available" badge from the update scan. */
   updateAvailable?: boolean;
   /** Called after a draft app is deleted from its card menu, so the list can
@@ -34,7 +36,7 @@ interface Props {
   onChanged?: () => void;
 }
 
-const ProjectCard: React.FC<Props> = ({ project, updateAvailable, onChanged }) => {
+const ProjectCard: React.FC<Props> = ({ project, updateAvailable, onChanged, healthKnown = true }) => {
   const { t } = useI18n();
   const { showModal, hideModal } = useModal();
   const { showToast } = useToast();
@@ -104,7 +106,7 @@ const ProjectCard: React.FC<Props> = ({ project, updateAvailable, onChanged }) =
                 "shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-medium " +
                 (stage === "preview"
                   ? "bg-info-bg text-info"
-                  : stage === "production"
+                  : stage === "production" && healthKnown
                     ? "bg-success-bg text-success"
                     : "bg-muted text-muted-foreground")
               }
@@ -127,7 +129,7 @@ const ProjectCard: React.FC<Props> = ({ project, updateAvailable, onChanged }) =
               </span>
             )}
           </div>
-          {domain && <p className="text-xs text-muted-foreground truncate mt-0.5">{domain}</p>}
+          {domain && <ProjectDomain project={project} domain={domain} className="mt-0.5 text-xs" />}
         </div>
 
         {/* Keep metadata on one line; reveal secondary fields when the row itself
@@ -200,7 +202,7 @@ const ProjectCard: React.FC<Props> = ({ project, updateAvailable, onChanged }) =
           {/* Status pill (badge only — no dot) */}
           <ProjectStatusBadge
             project={project}
-            className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium"
+            className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${status === "live" && !healthKnown ? "bg-muted text-muted-foreground" : ""}`}
           />
 
           {/* Draft apps get a "delete app" menu (deployed apps delete from the

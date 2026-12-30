@@ -141,6 +141,32 @@ beforeEach(() => {
   serverListByOrganization.mockResolvedValue([{ id: "srv-1", name: "web-01", sshHost: "10.0.0.4" }]);
 });
 
+describe("incident evidence", () => {
+  it.each(["open", "resolved"] as const)("redacts credentials in %s log excerpts without losing ordinary lines or nulls", async (status) => {
+    const logExcerpt = [
+      "Starting worker",
+      "Authorization: Bearer bearer-value",
+      "keys sk-project-key opsh_pat_private",
+      "postgres://alice:password@db.internal/shop",
+      "-----BEGIN RSA PRIVATE KEY-----",
+      "private material",
+      "-----END RSA PRIVATE KEY-----",
+      "Exited 1",
+    ].join("\n");
+    incidentListByOrg.mockResolvedValue([incident({ logExcerpt }), incident({ id: "empty" })]);
+    const { issues } = await listOrganizationIssues(ctx, { status });
+    expect(issues[0].details?.logExcerpt).toBe([
+      "Starting worker",
+      "Authorization: Bearer ***",
+      "keys *** ***",
+      "postgres://***@db.internal/shop",
+      "***",
+      "Exited 1",
+    ].join("\n"));
+    expect(issues[1].details?.logExcerpt).toBeNull();
+  });
+});
+
 describe("severity is defined once, across all sources", () => {
   it("sorts outage before action-required before advisory", async () => {
     incidentListByOrg.mockResolvedValue([

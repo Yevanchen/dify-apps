@@ -1,7 +1,7 @@
 "use client";
 
 import { reportCaughtError as observeCaughtError } from "@repo/core/diagnostics";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { Icon } from "@repo/ui/icons";
 import ProjectCard from "./projects/components/ProjectCard";
@@ -23,6 +23,7 @@ import { useI18n, interpolate } from "@/components/i18n-provider";
 import { PageContainer } from "@/components/ui/PageContainer";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { projectStatusBucket } from "@/utils/project-status";
 
 export default function DashboardHomeClient({ initialData }: { initialData?: unknown }) {
   const { t } = useI18n();
@@ -31,6 +32,7 @@ export default function DashboardHomeClient({ initialData }: { initialData?: unk
   const copy = t.dashboard.pages.projects;
   const countCopy = t.projects.list;
   const searchLabel = copy.searchPlaceholder;
+  const searchInput = useRef<HTMLInputElement>(null);
   const [search, setSearch] = useState("");
   const [filtersState, setFiltersState] = useState<ProjectCollectionFilters>(
     DEFAULT_PROJECT_COLLECTION_FILTERS,
@@ -38,6 +40,20 @@ export default function DashboardHomeClient({ initialData }: { initialData?: unk
   const [view, setView] = useState<ProjectView>("grid");
   const [updatesBehind, setUpdatesBehind] = useState<Set<string>>(new Set());
   const viewKey = "openship-projects-view";
+
+  useEffect(() => {
+    function focusSearch(event: KeyboardEvent) {
+      if (event.key !== "/" || event.defaultPrevented || event.isComposing ||
+          event.metaKey || event.ctrlKey || event.altKey || !searchInput.current) return;
+      const target = event.target instanceof Element ? event.target : document.activeElement;
+      if ((target instanceof HTMLElement && target.isContentEditable) ||
+          target?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return;
+      event.preventDefault();
+      searchInput.current.focus();
+    }
+    window.addEventListener("keydown", focusSearch);
+    return () => window.removeEventListener("keydown", focusSearch);
+  }, []);
 
   // Read after hydration so the server and initial client render agree.
   useEffect(() => {
@@ -69,21 +85,51 @@ export default function DashboardHomeClient({ initialData }: { initialData?: unk
     return () => { cancelled = true; };
   }, []);
 
+  const broken = attention.broken ?? [];
+  const priority = new Set<string>();
+  const incidents = new Set<string>();
+  for (const { target, source } of broken) {
+    if (target.scope === "project") priority.add(target.id);
+    if (target.scope === "project" && source === "incident") incidents.add(target.id);
+    if (target.scope === "domain") {
+      const owner = target.href.match(/^\/projects\/([^/]+)\//)?.[1];
+      if (owner) priority.add(owner);
+    }
+  }
+  let allRunning = projects.length > 0;
+  for (const project of projects) {
+    const bucket = projectStatusBucket(project);
+    if (bucket !== "live") allRunning = false;
+    if (bucket === "failed" || bucket === "attention") priority.add(project.id);
+  }
+  const status = t.issues.homeStatus;
+  const count = interpolate(projects.length === 1 ? countCopy.countOne : countCopy.countOther, { count: projects.length });
+  const incomplete = attention.error || attention.counts?.partial;
+  const checked = !loading && attention.loaded && !incomplete;
+  const needsAttention = broken.length || priority.size;
+  const verdict = !attention.loaded ? status.checking
+    : incomplete ? status.incomplete
+    : needsAttention ? interpolate(needsAttention === 1 ? status.needOne : status.needMany, { count: needsAttention })
+    : allRunning ? status.allRunning
+    : null;
   const query = search.trim().toLowerCase();
-  const filtered = projects.filter(project =>
+  // A newer incident can arrive after the inventory's deployment status.
+  const filtered = projects.map(project =>
+    incidents.has(project.id) ? { ...project, runtimeUnhealthy: true } : project,
+  ).filter(project =>
     projectMatchesCollectionFilters(project, filtersState) &&
     [project.name, project.slug, project.framework, project.gitRepo, project.owner?.name].some(
       value => value?.toLowerCase().includes(query),
     ),
-  );
+  ).sort((a, b) => Number(priority.has(b.id)) - Number(priority.has(a.id)));
 
   return (
     <PageContainer outerClassName="pb-20" className="@container/project-collection">
       <header className="mb-6 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <h1 className="text-2xl font-medium tracking-tight text-foreground">{copy.title}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {loading ? countCopy.loading : interpolate(projects.length === 1 ? countCopy.countOne : countCopy.countOther, { count: String(projects.length) })}
+          <p className="mt-1 text-sm text-muted-foreground" role="status">
+            {loading ? status.checking : [count, verdict].filter(Boolean).join(" · ")}
           </p>
         </div>
         <div className="flex w-full items-center gap-2 sm:w-auto">
@@ -93,6 +139,7 @@ export default function DashboardHomeClient({ initialData }: { initialData?: unk
         </div>
       </header>
 
+      {attention.showBroken && <div className="mb-6"><UpdatesBlock feed={attention} /></div>}
       {!loading && projects.length === 0 ? (
         <section className="rounded-2xl bg-card">
           <OnboardingEmptyState />
@@ -103,7 +150,7 @@ export default function DashboardHomeClient({ initialData }: { initialData?: unk
             <div className="flex min-w-0 items-center gap-3">
               <div className="relative min-w-0 flex-1">
                 <Icon name="search" className="pointer-events-none absolute start-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input variant="filled" type="search" placeholder={searchLabel} aria-label={searchLabel} value={search} onChange={event => setSearch(event.target.value)} className="h-10 bg-muted/60 ps-10 pe-4" />
+                <Input ref={searchInput} variant="filled" type="search" placeholder={searchLabel} aria-label={searchLabel} aria-keyshortcuts="/" value={search} onChange={event => setSearch(event.target.value)} className="h-10 bg-muted/60 ps-10 pe-4" />
               </div>
               <ViewToggle value={view} onChange={changeView} />
             </div>
@@ -114,11 +161,11 @@ export default function DashboardHomeClient({ initialData }: { initialData?: unk
               ) : filtered.length > 0 ? (
                 view === "grid" ? (
                   <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] gap-3">
-                    {filtered.map(project => <ProjectGridCard key={project.id} project={project} updateAvailable={updatesBehind.has(project.id)} />)}
+                    {filtered.map(project => <ProjectGridCard key={project.id} project={project} healthKnown={checked && !priority.has(project.id)} updateAvailable={updatesBehind.has(project.id)} />)}
                   </div>
                 ) : (
                   <div className="divide-y divide-border/50 rounded-2xl bg-card">
-                    {filtered.map(project => <ProjectCard key={project.id} project={project} updateAvailable={updatesBehind.has(project.id)} onChanged={() => removeProject(project.id)} />)}
+                    {filtered.map(project => <ProjectCard key={project.id} project={project} healthKnown={checked && !priority.has(project.id)} updateAvailable={updatesBehind.has(project.id)} onChanged={() => removeProject(project.id)} />)}
                   </div>
                 )
               ) : (
@@ -152,7 +199,7 @@ export default function DashboardHomeClient({ initialData }: { initialData?: unk
               <ProjectFilters projects={projects} active={filtersState} onChange={setFiltersState} />
             )}
             <CliMcpQuickConnect />
-            <UpdatesBlock feed={attention} />
+            {!attention.showBroken && <UpdatesBlock feed={attention} />}
           </aside>
         </div>
       )}

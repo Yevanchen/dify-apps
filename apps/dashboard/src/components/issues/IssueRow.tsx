@@ -2,10 +2,18 @@
 
 import { DisclosureSummary } from "@/components/ui/DisclosureSummary";
 import { Icon as UiIcon } from "@repo/ui/icons";
-
+import { reportCaughtError as observeCaughtError } from "@repo/core/diagnostics";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
 import { isMonitoringConnectionIssue, issueUpdateInProgress, type SystemIssue } from "@/lib/api/issues";
+import { projectsApi } from "@/lib/api/projects";
+import { servicesApi } from "@/lib/api/services";
+import { getActiveOrganizationId } from "@/lib/api/client";
+import { copyText } from "@/lib/clipboard";
+import { buildDiagnosisMarkdown, incidentDiagnosis, type DiagnosisInput } from "@/lib/project-diagnosis";
+import { useToast } from "@/components/toast";
+import { issueFault } from "./issueFault";
 import { useI18n, interpolate } from "@/components/i18n-provider";
 import {
   ACTION_TONE,
@@ -20,6 +28,76 @@ import { localizeDiagnosisMessage } from "@/lib/i18n/localize-issues";
 import { InvestigationLink } from "@/components/assistant/InvestigationLink";
 import { issueInvestigation } from "@/components/assistant/investigation";
 
+// Optional reads use existing masked listings only. Missing permissions must not
+// prevent someone from copying the evidence already visible on the page.
+async function optionalEvidence<T>(read: () => Promise<T>) {
+  try {
+    return await read();
+  } catch (error) {
+    observeCaughtError(error, "dashboard/components/issues/IssueRow");
+  }
+}
+
+export function CopyDiagnosisButton({ input, compact = false, lookupIncident, serviceKey }: {
+  input: DiagnosisInput;
+  compact?: boolean;
+  lookupIncident?: boolean;
+  serviceKey?: string;
+}) {
+  const { t } = useI18n();
+  const { toast } = useToast();
+  const [copying, setCopying] = useState(false);
+  const c = t.issues.diagnosis;
+  const { projectId, issue } = input;
+  const key = serviceKey ?? issue?.details?.serviceKey;
+  const active = useRef(false);
+  useEffect(() => {
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
+
+  async function copy() {
+    const organizationId = getActiveOrganizationId();
+    setCopying(true);
+    try {
+      const [shared, service, incident] = await Promise.all([
+        projectId && !input.env ? optionalEvidence(() => projectsApi.getEnv(projectId)) : undefined,
+        projectId && !input.env && typeof key === "string" && /^svc_[\w-]+$/.test(key)
+          ? optionalEvidence(() => servicesApi.getEnv(projectId, key)) : undefined,
+        projectId && lookupIncident && !issue
+          ? optionalEvidence(() => projectsApi.listIncidents(projectId)) : undefined,
+      ]);
+      if (!active.current || organizationId !== getActiveOrganizationId()) return;
+      const row = incident?.open.find(row => row.projectId === projectId && (!key || row.serviceKey === key));
+      const diagnosis = {
+        ...input,
+        issue: row && projectId ? incidentDiagnosis({ id: projectId, name: input.name }, row).issue : issue,
+        env: input.env ?? [...(shared?.data ?? []), ...(service?.vars ?? [])],
+      };
+      await copyText(buildDiagnosisMarkdown(diagnosis, t.issues));
+      toast("success", c.note, c.copied);
+    } catch (error) {
+      observeCaughtError(error, "dashboard/components/issues/IssueRow");
+      toast("error", c.failed);
+    } finally {
+      setCopying(false);
+    }
+  }
+  return (
+    <button
+      type="button"
+      className={cn(ACTION_TONE.ghost, compact ? "size-7 justify-center p-0" : "h-8 px-2 text-xs")}
+      title={c.copy}
+      aria-label={c.copy}
+      disabled={copying}
+      onClick={() => void copy()}
+    >
+      <UiIcon name="copy" className="size-3.5" aria-hidden="true" />
+      {!compact && c.copy}
+    </button>
+  );
+}
+
 function issueTargetHref({ target, source }: SystemIssue): string | null {
   if (!/^\/(?:jobs|actions|emails|billing|assistant|support|referrals)(?:[/?#]|$)/.test(target.href)) {
     return target.href;
@@ -32,12 +110,7 @@ function issueTargetHref({ target, source }: SystemIssue): string | null {
 }
 
 /**
- * One issue, rendered from the feed's own fields — no fetching, no re-derivation.
- *
- * Everything that decides how this looks arrived on the item: `severity` picks the
- * tone, `kind` picks the icon and label, and the action comes from whichever fix the
- * server attached. That's what keeps the page honest — if a row says the wrong thing,
- * the aggregator is wrong, not this file.
+ * Render from the feed's fields. Only the explicit copy action reads additional evidence.
  *
  * Three action shapes, in the order they're checked:
  *   `infraFix`      a managed container → the existing consent-gated modal flow.
@@ -153,18 +226,20 @@ export function IssueRow({
     compact ? "text-[11px] text-muted-foreground/70" : "text-xs text-muted-foreground",
   );
 
-  // The control plane's own update is a CLI operation (the API refuses to redeploy
-  // itself), so offer the command rather than a button that would 403 — the same
-  // call the home Updates card makes.
   const fix = issue.resolveWith[0];
   const actionLabel = fix ? localizeActionLabel(fix.label, (c as any).actionLabels) : "";
   const displayTitle = localizeIssueTitle(issue.title, (c as any).titles);
   const targetHref = issueTargetHref(issue);
+  const fault = issueFault(issue);
+  const cause = fault.causeKey ? interpolate(c.fault.causes[fault.causeKey], fault.causeParams) : null;
   const updating = issue.kind === "update_available" && (busy || issueUpdateInProgress(issue));
   const resolving = busy || updating;
   const connectionIssue = !issue.resolvedAt && isMonitoringConnectionIssue(issue);
   const recheck = connectionIssue ? onRecheck : undefined;
-  const viewHref = recheck || issue.infraFix || fix ? null : targetHref;
+  // History opens the original record. A newer crash may already own the live action.
+  const action = issue.resolvedAt ? null : fault.action;
+  const viewHref = !targetHref || issue.infraFix || fix ? null : action?.href ?? targetHref;
+  const viewLabel = action ? c.fault.actions[action.labelKey] : c.view;
   const affectedServers = Array.isArray(issue.details?.affectedServers)
     ? issue.details.affectedServers.filter((server): server is { name: string; reason?: string } =>
       !!server && typeof server === "object" && typeof server.name === "string")
@@ -216,14 +291,6 @@ export function IssueRow({
       label={kindLabel}
       action={
         <div className="flex flex-wrap items-center gap-2">
-          {investigation && (
-            <InvestigationLink
-              target={investigation}
-              compact={compact}
-              size="sm"
-              className={compact ? "h-7 w-7 p-0" : "h-8"}
-            />
-          )}
           {recheck ? (
             <button type="button" onClick={recheck} disabled={rechecking} title={c.rescan} className={cn(actionClass, "disabled:opacity-60")}>
               <UiIcon name={rechecking ? "spinner" : "refresh"} className={cn("size-3", rechecking && "animate-spin")} />
@@ -255,15 +322,39 @@ export function IssueRow({
               {resolving && <UiIcon name="spinner" className="size-3 animate-spin" />}
               {updating ? c.updating : actionLabel}
             </button>
-          ) : viewHref ? (
-            <Link href={viewHref} className={linkClass}>
-              {c.view}
+          ) : null}
+          {viewHref && (
+            <Link href={viewHref} className={linkClass} title={viewLabel}>
+              {viewHref === targetHref && viewLabel.startsWith(`${c.view} `) ? (
+                <span>{c.view}<span className="sr-only @xs:not-sr-only">{viewLabel.slice(c.view.length)}</span></span>
+              ) : viewLabel}
               <UiIcon name="arrow-right" className="size-3 rtl:rotate-180" />
             </Link>
-          ) : null}
+          )}
+          {investigation && (
+            <InvestigationLink
+              target={investigation}
+              compact={compact}
+              size="sm"
+              className={compact ? "h-7 w-7 p-0" : "h-8"}
+            />
+          )}
+          {issue.severity !== "advisory" && (
+            <CopyDiagnosisButton compact={compact} input={{
+              name: issue.target.name,
+              projectId: issue.target.scope === "project" ? issue.target.id : undefined,
+              route: targetHref ?? "/monitoring",
+              issue,
+            }} />
+          )}
         </div>
       }
     >
+      {issue.severity !== "advisory" && (
+        <p className={metaClass}>
+          {[cause, c.fault.layers[fault.layer], c.fault.fixers[fault.fixer]].filter(Boolean).join(" · ")}
+        </p>
+      )}
       {message && (
         <p
           className={`line-clamp-2 ${compact ? "text-[12px] leading-snug" : "text-[13px] leading-relaxed"} ${

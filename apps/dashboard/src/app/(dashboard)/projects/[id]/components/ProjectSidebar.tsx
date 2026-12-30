@@ -14,6 +14,8 @@ import { AppLogo } from "@/components/AppLogo";
 import { DomainSwitcher } from "@/components/routing/DomainSwitcher";
 import { formatDate } from "@/utils/date";
 import { ProjectStatusBadge } from "@/components/shared/ProjectStatusBadge";
+import { CopyDiagnosisButton } from "@/components/issues/IssueRow";
+import { getProjectStatus, projectStatusLabel } from "@/utils/project-status";
 
 /**
  * Domains tab needs attention when routing failed but the deploy still
@@ -36,6 +38,7 @@ function domainsNeedAttention(
 export const ProjectSidebar = () => {
   const {
     projectData,
+    activeTab,
     projectNotFound,
     setActiveTab,
     access,
@@ -228,6 +231,14 @@ export const ProjectSidebar = () => {
                 {formatDate(projectData.last_deployed)}
               </p>
             </div>
+          )}
+          {activeTab !== "health" && activeTab !== "logs" && (
+            <CopyDiagnosisButton key={projectData.id} lookupIncident={projectData.runtimeUnhealthy} input={{
+              name: projectData.name,
+              projectId: projectData.id,
+              route: projectEnvironmentHref(projectData.id),
+              status: projectStatusLabel(getProjectStatus(projectData), t),
+            }} />
           )}
         </div>
       </div>

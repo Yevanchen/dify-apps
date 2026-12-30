@@ -1,4 +1,62 @@
 {
+  "fault": {
+    "layers": {
+      "code": "App code",
+      "config": "Configuration",
+      "infra": "Infrastructure",
+      "unknown": "Cause unknown"
+    },
+    "fixers": {
+      "you": "You can fix this",
+      "admin": "Admin needed"
+    },
+    "causes": {
+      "memory": "Ran out of memory",
+      "crash": "App keeps restarting",
+      "exited": "App exited (exit {exitCode})",
+      "restart": "App exited (exit {exitCode}) · {restarts} restart",
+      "restarts": "App exited (exit {exitCode}) · {restarts} restarts",
+      "confirmed": "Confirmed by {count} checks"
+    },
+    "actions": {
+      "resources": "Adjust resources",
+      "logs": "View logs",
+      "server": "View server",
+      "monitoring": "Check monitoring",
+      "components": "Check components",
+      "domains": "Check domains",
+      "environment": "Check variables",
+      "deployments": "Review deployment",
+      "health": "Check health"
+    }
+  },
+  "diagnosis": {
+    "copy": "Copy diagnosis for AI",
+    "copied": "Diagnosis copied",
+    "note": "Variable values are hidden; logs are copied as-is — review before pasting.",
+    "failed": "Couldn't copy diagnosis",
+    "title": "Diagnosis",
+    "route": "Route",
+    "summary": "Status",
+    "environment": "Environment variables",
+    "hidden": "(hidden)",
+    "logs": "Log excerpt",
+    "next": "Next check"
+  },
+  "homeStatus": {
+    "checking": "Checking app health...",
+    "incomplete": "Couldn't check everything",
+    "needOne": "{count} needs attention",
+    "needMany": "{count} need attention",
+    "allRunning": "All running"
+  },
+  "honesty": {
+    "stale": "Couldn't refresh · As of {time}",
+    "uptimeUnavailable": "Uptime unavailable",
+    "paused": "Incident logs · Auto-scroll paused",
+    "live": "View live logs",
+    "noExcerpt": "No log excerpt was saved for this incident."
+  },
   "title": "Monitoring",
   "subtitle": "Health, updates and activity across your projects, servers and domains.",
   "tabs": {

@@ -1,4 +1,62 @@
 {
+  "fault": {
+    "layers": {
+      "code": "Uygulama kodu",
+      "config": "Yapılandırma",
+      "infra": "Altyapı",
+      "unknown": "Neden bilinmiyor"
+    },
+    "fixers": {
+      "you": "Siz düzeltebilirsiniz",
+      "admin": "Yönetici gerekli"
+    },
+    "causes": {
+      "memory": "Bellek tükendi",
+      "crash": "Uygulama sürekli yeniden başlıyor",
+      "exited": "Uygulama kapandı (çıkış kodu {exitCode})",
+      "restart": "Uygulama kapandı (çıkış kodu {exitCode}) · {restarts} kez yeniden başlatıldı",
+      "restarts": "Uygulama kapandı (çıkış kodu {exitCode}) · {restarts} kez yeniden başlatıldı",
+      "confirmed": "{count} kontrolle doğrulandı"
+    },
+    "actions": {
+      "resources": "Kaynakları ayarla",
+      "logs": "Günlükleri görüntüle",
+      "server": "Sunucuyu görüntüle",
+      "monitoring": "İzlemeyi kontrol et",
+      "components": "Bileşenleri kontrol et",
+      "domains": "Alan adlarını kontrol et",
+      "environment": "Değişkenleri kontrol et",
+      "deployments": "Dağıtımı incele",
+      "health": "Durumu kontrol et"
+    }
+  },
+  "diagnosis": {
+    "copy": "Tanıyı yapay zekâ için kopyala",
+    "copied": "Tanı kopyalandı",
+    "note": "Değişken değerleri gizlendi. Günlükler olduğu gibi kopyalanır. Yapıştırmadan önce gözden geçirin.",
+    "failed": "Tanı kopyalanamadı",
+    "title": "Tanı",
+    "route": "Yol",
+    "summary": "Durum",
+    "environment": "Ortam değişkenleri",
+    "hidden": "(gizli)",
+    "logs": "Günlük alıntısı",
+    "next": "Sonraki kontrol"
+  },
+  "homeStatus": {
+    "checking": "Uygulama durumu kontrol ediliyor…",
+    "incomplete": "Her şey kontrol edilemedi",
+    "needOne": "{count} öğe ilgilenmenizi gerektiriyor",
+    "needMany": "{count} öğe ilgilenmenizi gerektiriyor",
+    "allRunning": "Tümü çalışıyor"
+  },
+  "honesty": {
+    "stale": "Yenilenemedi · Son veriler {time}",
+    "uptimeUnavailable": "Çalışma süresi bilinmiyor",
+    "paused": "Olay günlükleri · Otomatik kaydırma duraklatıldı",
+    "live": "Canlı günlükleri görüntüle",
+    "noExcerpt": "Bu olay için günlük alıntısı kaydedilmedi."
+  },
   "title": "İzleme",
   "subtitle": "Dify Apps'in projelerinde, sunucularında ve alan adlarında bulduğu her sorun.",
   "tabs": {

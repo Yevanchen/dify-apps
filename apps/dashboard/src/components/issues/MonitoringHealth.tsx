@@ -56,7 +56,7 @@ function groupRows(rows: WorkloadHealthRow[], keyOf: (row: WorkloadHealthRow) =>
 
 /** Poll the watcher snapshot and stored metadata without probing the containers. */
 export function MonitoringHealth() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const copy = t.issues.monitoring.health;
   const { toast } = useToast();
   const [rows, setRows] = useState<WorkloadHealthRow[]>([]);
@@ -66,6 +66,7 @@ export function MonitoringHealth() {
   const [currentScan, setCurrentScan] = useState<CurrentHealthScanResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [lastRead, setLastRead] = useState<Date>();
   const [enableError, setEnableError] = useState<string | null>(null);
   const [scanError, setScanError] = useState<string | null>(null);
   const [enabling, setEnabling] = useState(false);
@@ -89,7 +90,12 @@ export function MonitoringHealth() {
       try {
         const result = await issuesApi.health();
         if (!current()) return;
-        setRows(result.data ?? []);
+        if (!Array.isArray(result.data)) {
+          setLoadError(copy.toastLoadFailed);
+          return;
+        }
+        setRows(result.data);
+        setLastRead(new Date());
         setWatching(result.watching);
         setWatcher(result.watcher);
         setCapabilities(result.capabilities);
@@ -229,9 +235,13 @@ export function MonitoringHealth() {
     ? currentScan : null;
   const lastCheckedAt = latestManualScan?.completedAt ?? newestObservation;
   const partialCoverage = metrics.counts.unknown > 0 || (latestManualScan ? hasPartialCoverage(latestManualScan) : false);
+  const showScore = !partialCoverage && !!lastCheckedAt;
   let summary = interpolate(copy.summaryWatched, { total: rows.length, problems });
   if (loading) summary = copy.summaryLoading;
   else if (scanning) summary = copy.summaryScanning;
+  else if (loadError && lastRead) summary = interpolate(t.issues.honesty.stale, {
+    time: lastRead.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }),
+  });
   else if (loadError || watching === null) summary = copy.summaryError;
   else if (rows.length === 0 && currentScan && partialCoverage) summary = copy.summaryCheckPartial;
   else if (rows.length === 0 && currentScan) summary = copy.summaryCheckEmpty;
@@ -285,6 +295,9 @@ export function MonitoringHealth() {
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
+          {loadError && lastRead && (
+            <Button variant="ghost" size="sm" onClick={() => void load(true)}>{copy.retry}</Button>
+          )}
           {!loading && currentAvailable && (
             <Button variant="outline" onClick={() => void checkHealthNow()} disabled={scanning || enabling}>
               <UiIcon name="refresh" className={scanning ? "animate-spin" : ""} />
@@ -313,7 +326,7 @@ export function MonitoringHealth() {
         </div>
       )}
 
-      {loadError && (
+      {loadError && !lastRead && (
         <div role="alert" className="flex flex-col gap-3 rounded-xl border border-danger-border bg-danger-bg px-4 py-3 sm:flex-row sm:items-center">
           <div className="flex min-w-0 flex-1 items-start gap-2.5">
             <UiIcon name="warning" className="mt-0.5 size-4 shrink-0 text-danger" />
@@ -352,7 +365,12 @@ export function MonitoringHealth() {
                       <Tooltip contentStyle={CHART_TOOLTIP_STYLE} formatter={(value: unknown, name: unknown) => [Number(value), String(name)]} />
                     </PieChart>
                   </ResponsiveContainer>
-                  <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center"><span className={`text-3xl font-semibold tabular-nums ${metrics.score === 100 ? "text-success" : metrics.score >= 90 ? "text-warning" : "text-danger"}`}>{metrics.score}%</span><span className="text-[11px] text-muted-foreground">{copy.scoreHealthy}</span></div>
+                  <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                    <span className={`text-3xl font-semibold tabular-nums ${!showScore || loadError ? "text-muted-foreground" : metrics.score === 100 ? "text-success" : metrics.score >= 90 ? "text-warning" : "text-danger"}`}>
+                      {showScore ? `${metrics.score}%` : "—"}
+                    </span>
+                    <span className="text-[11px] text-muted-foreground">{copy.scoreHealthy}</span>
+                  </div>
                 </div>
                 <div className="space-y-2.5">{statusSlices(metrics.counts, copy).map((slice) => <div key={slice.key} className="flex items-center gap-2 text-xs"><span className="size-2 rounded-full" style={{ backgroundColor: slice.color }} /><span className="flex-1 text-muted-foreground">{slice.label}</span><span className="font-medium tabular-nums text-foreground">{slice.value}</span></div>)}</div>
               </div>
@@ -425,7 +443,7 @@ export function MonitoringHealth() {
             <span className="sr-only">{copy.loadingSnapshot}</span>
             <SkeletonRow /><SkeletonRow /><SkeletonRow />
           </div>
-        ) : rows.length === 0 ? (
+        ) : loadError && !lastRead ? null : rows.length === 0 ? (
           <HealthEmptyState watching={watching} currentScan={currentScan} copy={copy} />
         ) : visible.length === 0 ? (
           <p className="p-8 text-center text-sm text-muted-foreground">{copy.emptyFiltered}</p>
@@ -474,11 +492,11 @@ function ProjectChips({ row }: { row: WorkloadHealthRow }) {
         </span>
       )}
       {version && <span className={chip} dir="ltr" title={version}>{version}</span>}
-      {latency != null && (
-        <span className={`${chip} tabular-nums`} title={copy.latencyHint}>
-          {interpolate(row.p95ResponseTimeMs != null ? copy.latencyP95 : copy.latencyAvg, { ms: latency })}
-        </span>
-      )}
+      <span className={`${chip} tabular-nums`} title={copy.latencyHint}>
+        {latency != null && Number.isFinite(latency)
+          ? interpolate(row.p95ResponseTimeMs != null ? copy.latencyP95 : copy.latencyAvg, { ms: latency })
+          : "—"}
+      </span>
     </>
   );
 }

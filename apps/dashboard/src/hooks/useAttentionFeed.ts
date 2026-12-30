@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { systemApi } from "@/lib/api";
 import { getActiveOrganizationId } from "@/lib/api/client";
-import { issuesApi, type SystemIssue } from "@/lib/api/issues";
+import { issuesApi, type IssueFeed } from "@/lib/api/issues";
 import { useIssueActions } from "@/components/issues/useIssueActions";
 import { usePlatform } from "@/context/PlatformContext";
 import { infraScanStale, markInfraScanned } from "@/lib/infra-autoscan";
@@ -26,25 +26,29 @@ import { hide as hideCard, isHidden, type AttentionCardKey } from "@/lib/attenti
  */
 export function useAttentionFeed() {
   const { selfHosted } = usePlatform();
-  const [complete, setComplete] = useState(false);
-  const [issues, setIssues] = useState<SystemIssue[] | null>(null);
+  const [feed, setFeed] = useState<IssueFeed>();
+  const [error, setError] = useState(false);
 
   const load = useCallback(async () => {
     const organizationId = getActiveOrganizationId();
     try {
       const res = await issuesApi.list();
       if (organizationId === getActiveOrganizationId()) {
-        setComplete(!res?.counts?.partial);
-        setIssues(res?.data ?? []);
+        if (!res?.counts || !Array.isArray(res.data)) {
+          setError(true);
+          return;
+        }
+        setFeed(res);
+        setError(false);
       }
     } catch (diagnosticFailure) {
       observeCaughtError(diagnosticFailure, "dashboard/hooks/useAttentionFeed");
       // A failed refresh must not hide a deployment that is still updating.
-      if (organizationId === getActiveOrganizationId()) setComplete(false);
+      if (organizationId === getActiveOrganizationId()) setError(true);
     }
   }, []);
 
-  const { busyIds, resolve, infraFix, issues: visibleIssues } = useIssueActions(load, undefined, issues ?? undefined);
+  const { busyIds, resolve, infraFix, issues: visibleIssues } = useIssueActions(load, undefined, feed?.data);
 
   const autoScanRan = useRef(false);
   useEffect(() => {
@@ -105,9 +109,10 @@ export function useAttentionFeed() {
   return {
     broken,
     behind,
-    /** False until `/issues` has answered — a caller that states a status needs to
-     *  know the difference between "nothing is wrong" and "nothing read yet". */
-    loaded: complete || broken.length > 0,
+    // A settled read may still have incomplete coverage, even with known problems.
+    loaded: !!feed || error,
+    error,
+    counts: feed?.counts,
     showBroken,
     showBehind,
     /**

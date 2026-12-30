@@ -1,4 +1,62 @@
 {
+  "fault": {
+    "layers": {
+      "code": "Código do app",
+      "config": "Configuração",
+      "infra": "Infraestrutura",
+      "unknown": "Causa desconhecida"
+    },
+    "fixers": {
+      "you": "Você pode resolver",
+      "admin": "Requer um administrador"
+    },
+    "causes": {
+      "memory": "Memória esgotada",
+      "crash": "O app reinicia continuamente",
+      "exited": "O app parou (código de saída {exitCode})",
+      "restart": "O app parou (código de saída {exitCode}) · {restarts} reinicialização",
+      "restarts": "O app parou (código de saída {exitCode}) · {restarts} reinicializações",
+      "confirmed": "Confirmado por {count} verificações"
+    },
+    "actions": {
+      "resources": "Ajustar recursos",
+      "logs": "Ver logs",
+      "server": "Ver servidor",
+      "monitoring": "Verificar monitoramento",
+      "components": "Verificar componentes",
+      "domains": "Verificar domínios",
+      "environment": "Verificar variáveis",
+      "deployments": "Revisar implantação",
+      "health": "Verificar integridade"
+    }
+  },
+  "diagnosis": {
+    "copy": "Copiar diagnóstico para IA",
+    "copied": "Diagnóstico copiado",
+    "note": "Os valores das variáveis estão ocultos. Os logs são copiados como estão. Revise antes de colar.",
+    "failed": "Não foi possível copiar o diagnóstico",
+    "title": "Diagnóstico",
+    "route": "Rota",
+    "summary": "Estado",
+    "environment": "Variáveis de ambiente",
+    "hidden": "(oculto)",
+    "logs": "Trecho do log",
+    "next": "Próxima verificação"
+  },
+  "homeStatus": {
+    "checking": "Verificando a integridade dos apps…",
+    "incomplete": "Não foi possível verificar tudo",
+    "needOne": "{count} precisa de atenção",
+    "needMany": "{count} precisam de atenção",
+    "allRunning": "Todos em execução"
+  },
+  "honesty": {
+    "stale": "Não foi possível atualizar · Dados das {time}",
+    "uptimeUnavailable": "Disponibilidade desconhecida",
+    "paused": "Logs do incidente · Rolagem automática pausada",
+    "live": "Ver logs ao vivo",
+    "noExcerpt": "Nenhum trecho de log foi salvo para este incidente."
+  },
   "title": "Monitoramento",
   "subtitle": "Tudo o que o Dify Apps encontrou de errado nos seus projetos, servidores e domínios.",
   "tabs": {
