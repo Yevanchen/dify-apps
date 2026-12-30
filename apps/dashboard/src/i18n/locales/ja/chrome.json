@@ -1,4 +1,19 @@
 {
+  "commandPalette": {
+    "search": "検索",
+    "placeholder": "アプリやコマンドを検索…",
+    "recent": "最近使った項目",
+    "quickActions": "クイックアクション",
+    "mcpAudit": "MCP エージェントの監査",
+    "mcpConnection": "MCP 接続",
+    "switchTheme": "テーマを切り替える",
+    "switchLanguage": "言語を切り替える",
+    "noMatches": "一致するアプリやコマンドはありません",
+    "appsUnavailable": "アプリを読み込めませんでした。ナビゲーションコマンドは引き続き使えます。",
+    "appsPartial": "現在、検索できるのは一部のアプリのみです。",
+    "move": "移動",
+    "select": "選択"
+  },
   "accountSwitcher": {
     "workspacesCount": "{count}個のワークスペース",
     "newWorkspace": "新しいワークスペース",

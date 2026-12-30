@@ -1,4 +1,19 @@
 {
+  "commandPalette": {
+    "search": "Suchen",
+    "placeholder": "Apps und Befehle suchen…",
+    "recent": "Zuletzt verwendet",
+    "quickActions": "Schnellaktionen",
+    "mcpAudit": "Audit für MCP-Agenten",
+    "mcpConnection": "MCP-Verbindung",
+    "switchTheme": "Design wechseln",
+    "switchLanguage": "Sprache wechseln",
+    "noMatches": "Keine passenden Apps oder Befehle",
+    "appsUnavailable": "Apps konnten nicht geladen werden. Navigationsbefehle sind weiterhin verfügbar.",
+    "appsPartial": "Die Suche umfasst derzeit nur einen Teil der Apps.",
+    "move": "Navigieren",
+    "select": "Auswählen"
+  },
   "accountSwitcher": {
     "workspacesCount": "{count} Arbeitsbereiche",
     "newWorkspace": "Neuer Arbeitsbereich",

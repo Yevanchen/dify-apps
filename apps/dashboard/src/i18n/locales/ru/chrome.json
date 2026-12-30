@@ -1,4 +1,19 @@
 {
+  "commandPalette": {
+    "search": "Поиск",
+    "placeholder": "Поиск приложений и команд…",
+    "recent": "Недавние",
+    "quickActions": "Быстрые действия",
+    "mcpAudit": "Аудит агентов MCP",
+    "mcpConnection": "Подключение MCP",
+    "switchTheme": "Сменить тему",
+    "switchLanguage": "Сменить язык",
+    "noMatches": "Нет подходящих приложений или команд",
+    "appsUnavailable": "Не удалось загрузить приложения. Команды навигации по-прежнему доступны.",
+    "appsPartial": "Сейчас в поиске доступна только часть приложений.",
+    "move": "Перемещение",
+    "select": "Выбор"
+  },
   "accountSwitcher": {
     "workspacesCount": "{count} рабочих пространств",
     "newWorkspace": "Новое рабочее пространство",

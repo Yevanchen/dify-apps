@@ -474,3 +474,119 @@ describe("issue count lifecycle", () => {
     expect(host.textContent).toBe("unknown");
   });
 });
+
+describe("Dashboard search", () => {
+  afterEach(() => localStorage.removeItem("dify-apps.command-palette.recents"));
+  const search = (selector: string) =>
+    host.querySelector<HTMLButtonElement>(`${selector} button[aria-keyshortcuts]`)!;
+  const input = () => document.querySelector<HTMLInputElement>('input[role="combobox"]');
+  const shortcut = async (target: EventTarget, init: KeyboardEventInit) => {
+    const event = new KeyboardEvent("keydown", {
+      key: "k",
+      bubbles: true,
+      cancelable: true,
+      ...init,
+    });
+    await act(async () => {
+      target.dispatchEvent(event);
+    });
+    await act(async () => vi.dynamicImportSettled());
+    return event;
+  };
+
+  async function renderShell() {
+    mocks.updates.mockReturnValue({ affectedResourceCount: 0, exposureAttentionCount: 0 });
+    await act(async () =>
+      root.render(
+        <DashboardShell>
+          <input onKeyDown={(event) => event.stopPropagation()} />
+          <div className="xterm">
+            <textarea />
+          </div>
+          <textarea className="xterm-helper-textarea" />
+          <div data-terminal>
+            <input />
+          </div>
+        </DashboardShell>,
+      ),
+    );
+  }
+
+  it.each([
+    ["MacIntel", "⌘K"],
+    ["Win32", "Ctrl K"],
+  ] as const)("keeps an accessible search button on %s when the rail collapses", async (platform, hint) => {
+    vi.spyOn(navigator, "platform", "get").mockReturnValue(platform);
+    const onOpenSearch = vi.fn();
+    await render({ onOpenSearch });
+    const button = search("nav");
+    expect(button.textContent).toContain(baseDictionary.chrome.commandPalette.search);
+    expect(button.querySelector("kbd")?.textContent).toBe(hint);
+    await act(async () => button.click());
+    await act(async () => sidebarToggle().click());
+    expect(button.textContent).toBe("");
+    expect(button.getAttribute("aria-label")).toBe(baseDictionary.chrome.commandPalette.search);
+    expect(button.title).toContain(baseDictionary.chrome.commandPalette.search);
+    expect(button.title).toContain(hint);
+    await act(async () => button.click());
+    expect(onOpenSearch).toHaveBeenCalledTimes(2);
+  });
+
+  it("captures Cmd/Ctrl+K and only fetches additional app data on opening", async () => {
+    await renderShell();
+    expect(input()).toBeNull();
+    expect(mocks.projects).toHaveBeenCalledOnce(); // Existing sidebar counts.
+    const field = host.querySelector<HTMLInputElement>("main input")!;
+    field.focus();
+    expect((await shortcut(field, { key: "K", metaKey: true })).defaultPrevented).toBe(true);
+    expect(input()).not.toBeNull();
+    expect(document.activeElement).toBe(input());
+    expect(mocks.projects).toHaveBeenCalledTimes(2);
+    await shortcut(input()!, { ctrlKey: true, repeat: true });
+    expect(input()).not.toBeNull();
+    expect((await shortcut(input()!, { ctrlKey: true })).defaultPrevented).toBe(true);
+    expect(input()).toBeNull();
+    expect(document.activeElement).toBe(field);
+    await act(async () => search("nav").click());
+    expect(input()).not.toBeNull();
+    expect(mocks.projects).toHaveBeenCalledTimes(3);
+  });
+
+  it("leaves terminal shortcuts and unmodified typing alone", async () => {
+    await renderShell();
+    expect((await shortcut(window, {})).defaultPrevented).toBe(false);
+    for (const terminal of host.querySelectorAll<HTMLElement>("textarea, [data-terminal] input")) {
+      terminal.focus();
+      expect((await shortcut(terminal, { ctrlKey: true })).defaultPrevented).toBe(false);
+      expect((await shortcut(window, { metaKey: true })).defaultPrevented).toBe(false);
+    }
+    expect(input()).toBeNull();
+    expect(mocks.projects).toHaveBeenCalledOnce();
+  });
+
+  it("opens from the header and lets Escape dismiss only the palette above the drawer", async () => {
+    await renderShell();
+    const menu = host.querySelector<HTMLButtonElement>(
+      'button[aria-controls="dashboard-navigation"]',
+    )!;
+    await act(async () => search("header").click());
+    await act(async () => vi.dynamicImportSettled());
+    expect(input()).not.toBeNull();
+    await shortcut(input()!, { key: "Escape" });
+    expect(input()).toBeNull();
+    await act(async () => menu.click());
+    const trigger = search("nav");
+    trigger.focus();
+    await act(async () => trigger.click());
+    await shortcut(input()!, { key: "Escape", isComposing: true });
+    expect(input()).not.toBeNull();
+    await shortcut(input()!, { key: "Escape" });
+    expect(input()).toBeNull();
+    expect(menu.getAttribute("aria-expanded")).toBe("true");
+    expect(document.activeElement).toBe(trigger);
+    await act(async () => trigger.click());
+    await shortcut(input()!, { key: "Enter" });
+    expect(menu.getAttribute("aria-expanded")).toBe("false");
+    expect(input()).toBeNull();
+  });
+});

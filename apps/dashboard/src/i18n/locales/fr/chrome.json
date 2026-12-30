@@ -1,4 +1,19 @@
 {
+  "commandPalette": {
+    "search": "Rechercher",
+    "placeholder": "Rechercher une application ou une commande…",
+    "recent": "Récents",
+    "quickActions": "Actions rapides",
+    "mcpAudit": "Audit des agents MCP",
+    "mcpConnection": "Connexion MCP",
+    "switchTheme": "Changer de thème",
+    "switchLanguage": "Changer de langue",
+    "noMatches": "Aucune application ni commande correspondante",
+    "appsUnavailable": "Le chargement des applications a échoué. Les commandes de navigation restent disponibles.",
+    "appsPartial": "La recherche ne couvre qu’une partie des applications.",
+    "move": "Parcourir",
+    "select": "Sélectionner"
+  },
   "accountSwitcher": {
     "workspacesCount": "{count} espaces de travail",
     "newWorkspace": "Nouvel espace de travail",

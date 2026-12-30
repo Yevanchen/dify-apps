@@ -1,4 +1,19 @@
 {
+  "commandPalette": {
+    "search": "搜索",
+    "placeholder": "搜索应用或命令…",
+    "recent": "最近使用",
+    "quickActions": "快捷操作",
+    "mcpAudit": "MCP 智能体审计",
+    "mcpConnection": "MCP 连接",
+    "switchTheme": "切换主题",
+    "switchLanguage": "切换语言",
+    "noMatches": "没有匹配的应用或命令",
+    "appsUnavailable": "应用列表加载失败，仍可使用导航命令",
+    "appsPartial": "当前只能搜索部分应用。",
+    "move": "移动",
+    "select": "选择"
+  },
   "accountSwitcher": {
     "workspacesCount": "{count} 个工作区",
     "newWorkspace": "新建工作区",
