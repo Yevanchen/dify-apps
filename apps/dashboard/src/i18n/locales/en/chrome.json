@@ -18,7 +18,7 @@
     "switchOrganization": "Switch organization",
     "current": "Current",
     "cloudLabel": "Cloud: {email}",
-    "linkedToCloud": "Linked to OpenShip Cloud as {email}",
+    "linkedToCloud": "Linked to the cloud account {email}",
     "backToSetup": "Back to setup",
     "personal": "Personal"
   },
@@ -37,7 +37,7 @@
     "cloudTitle": "This instance moved to Managed cloud",
     "cloudBody": "Your team now collaborates at the URL below. This local instance no longer holds your projects, settings, or deployments — open the cloud dashboard to continue.",
     "cloudCta": "Open cloud dashboard",
-    "tunneledTitle": "Your openship is now reachable via the tunnel",
+    "tunneledTitle": "You can now reach Dify Apps through the tunnel",
     "tunneledBody": "Teammates can sign in at the URL below when your machine is online. Data still lives on this device — the tunnel just exposes it through the edge.",
     "tunneledCta": "Open tunnel URL",
     "serverTitle": "This instance moved to your server",

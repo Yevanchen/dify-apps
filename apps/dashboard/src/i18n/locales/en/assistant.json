@@ -3,7 +3,7 @@
     "title": "Put your agents to work.",
     "description": "Connect an agent and start a conversation about your apps, repositories, or servers.",
     "setupTitle": "Build with your agent",
-    "setupDescription": "Use Codex or Claude Code in OpenShip, or Grok through a custom API.",
+    "setupDescription": "Use Codex or Claude Code in Dify Apps, or Grok through a custom API.",
     "mcpBefore": "Connect Antigravity and other tools through",
     "mcpLink": "MCP setup",
     "mcpAfter": "."
@@ -41,7 +41,7 @@
       "stepReport": "Findings arrive in your chat",
       "result": "An incident report, delivered to you.",
       "detail": "Give it a scope, choose a trigger, and enable the automation.",
-      "caption": "Automations run while OpenShip and your agent host are online."
+      "caption": "Automations run while Dify Apps and your agent host are online."
     }
   },
   "copyButton": {
@@ -125,9 +125,9 @@
   },
   "toolResult": {
     "failed": "The operation could not be completed",
-    "waiting": "Waiting for OpenShip…",
+    "waiting": "Waiting for Dify Apps…",
     "noResult": "No result was received before this turn ended.",
-    "resultFrom": "Result from OpenShip",
+    "resultFrom": "Result from Dify Apps",
     "request": "Request",
     "copyRequest": "Copy request",
     "resultData": "Result data",
@@ -167,7 +167,7 @@
   "chatIdentity": {
     "opening": "Opening conversation",
     "agent": "Agent",
-    "openshipAssistant": "OpenShip assistant",
+    "openshipAssistant": "Dify Apps assistant",
     "automation": "Automation",
     "general": "General",
     "newChat": "New chat"

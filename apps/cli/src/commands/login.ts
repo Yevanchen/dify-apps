@@ -33,14 +33,14 @@ export interface LoginOptions {
 
 export async function promptSelfHostedUrl(): Promise<string> {
   const answer = await text({
-    message: "Self-hosted Openship URL",
+    message: "Self-hosted Dify Apps URL",
     placeholder: "https://ship.example.com",
     validate: (value) => {
       try {
         new HttpClient({ baseUrl: value?.trim() ?? "" });
       } catch (diagnosticFailure) {
         observeCaughtError(diagnosticFailure, "cli/commands/login");
-        return "Enter the full HTTP(S) URL of your Openship instance.";
+        return "Enter the full HTTP(S) URL of your Dify Apps instance.";
       }
     },
   });
@@ -99,8 +99,8 @@ export async function runLogin(options: LoginOptions = {}): Promise<void> {
     const target = await select({
       message: "Connect to",
       options: [
-        { value: "cloud", label: "Openship Cloud" },
-        { value: "selfhosted", label: "Self-hosted Openship" },
+        { value: "cloud", label: "Managed cloud" },
+        { value: "selfhosted", label: "Self-hosted Dify Apps" },
       ],
     });
     if (isCancel(target)) exitCommand(0);
@@ -138,7 +138,7 @@ export async function runLogin(options: LoginOptions = {}): Promise<void> {
     }
     const settingsUrl = `${dashboardUrl}/settings`;
     info(
-      chalk.bold("\n  Openship login\n") +
+      chalk.bold("\n  Sign in with a Personal Access Token\n") +
         chalk.dim("  Create a Personal Access Token in Settings → Personal Access Tokens,\n") +
         chalk.dim("  then paste it here.\n"),
     );
@@ -156,7 +156,7 @@ export async function runLogin(options: LoginOptions = {}): Promise<void> {
     exitCommand(1);
   }
   if (!token.startsWith("opsh_pat_")) {
-    err(chalk.red("\n  That doesn't look like an Openship token (expected opsh_pat_…).\n"));
+    err(chalk.red("\n  That doesn't look like a Personal Access Token (expected opsh_pat_…).\n"));
     exitCommand(1);
   }
 
@@ -230,16 +230,13 @@ export const loginCommand = new Command("login")
     "Token file, or - for stdin (keeps credentials out of process arguments)",
   )
   .addOption(
-    new Option("--cloud", "Connect directly to Openship Cloud").conflicts([
-      "apiUrl",
-      "dashboardUrl",
-    ]),
+    new Option("--cloud", "Connect to the managed cloud").hideHelp().conflicts(["apiUrl", "dashboardUrl"]),
   )
   .option("--api-url <url>", "API or public instance URL (prompts on a fresh interactive login)")
   .option("--dashboard-url <url>", "Dashboard URL if different from the API's public instance URL")
   .option(
     "--context <name>",
-    "Connection name (cloud with --cloud; saved connection when logging in again)",
+    "Connection name (defaults to the saved connection when logging in again)",
   )
   .option("--organization <id>", "Save a fixed organization for this connection")
   .action(async (_opts, command: Command) => runLogin(command.optsWithGlobals()));
