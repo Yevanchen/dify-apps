@@ -16,8 +16,7 @@ const ICON_BUTTON =
 const TARGET_LINES = 3;
 
 /**
- * Servers tab → right column: the fleet roll-up for managed containers (edge /
- * mail), the two bulk actions, and the LIVE state of anything being applied.
+ * Fleet roll-up for managed edge containers, bulk actions and live progress.
  * Presentational — the counts, the in-flight set and both callbacks come from
  * {@link useInfraFleet}, which drives the same endpoints a single row uses, so a
  * bulk apply is just many of the per-server sessions started at once.
@@ -46,6 +45,7 @@ export function InfraFleetCard({
     stopped: number;
     behind: number;
     applying: number;
+    blocked?: ReadonlySet<ContainerApplyIntent>;
   };
   scanning: boolean;
   applying: ContainerApplyIntent | null;
@@ -60,11 +60,14 @@ export function InfraFleetCard({
 }) {
   const { t } = useI18n();
   const c = t.servers.list.infra;
-  const inFlight = active.length > 0;
+  const edges = active.filter((target) => target.component === "edge");
+  const inFlight = edges.length > 0;
   // Counts exclude in-flight work, so "nothing left to report" can be true while a
   // swap is still running — the progress block is what speaks then.
   const clean = counts.attention === 0 && counts.updates === 0;
-  const canAct = counts.behind > 0 || counts.stopped > 0;
+  const canUpdate = counts.behind > 0 && !counts.blocked?.has("update");
+  const canRestart = counts.stopped > 0 && !counts.blocked?.has("repair");
+  const needsServer = (counts.attention > 0 && !canRestart) || (counts.behind > 0 && !canUpdate);
   const busy = applying !== null || inFlight;
 
   return (
@@ -75,7 +78,7 @@ export function InfraFleetCard({
         </div>
         <div className="min-w-0">
           <h2 className="text-[15px] font-semibold text-foreground">{c.title}</h2>
-          <p className="truncate text-xs text-muted-foreground">{c.subtitle}</p>
+          <p className="truncate text-xs text-muted-foreground">{t.servers.containers.componentEdge}</p>
         </div>
         <div className="ms-auto flex shrink-0 items-center gap-1">
           <button
@@ -124,7 +127,7 @@ export function InfraFleetCard({
           </div>
         )}
 
-        {inFlight && <ApplyingBlock active={active} onViewLogs={onViewLogs} />}
+        {inFlight && <ApplyingBlock active={edges} onViewLogs={onViewLogs} />}
 
         {/* The settled beat, once nothing is left running. */}
         {!inFlight && outcome && (
@@ -161,9 +164,9 @@ export function InfraFleetCard({
           </p>
         )}
 
-        {canAct && (
+        {(canUpdate || canRestart) && (
           <div className="flex flex-col gap-2">
-            {counts.behind > 0 && (
+            {canUpdate && (
               <button
                 type="button"
                 onClick={() => onApply("update")}
@@ -178,7 +181,7 @@ export function InfraFleetCard({
                 {interpolate(c.updateAll, { n: String(counts.behind) })}
               </button>
             )}
-            {counts.stopped > 0 && (
+            {canRestart && (
               <button
                 type="button"
                 onClick={() => onApply("repair")}
@@ -196,10 +199,8 @@ export function InfraFleetCard({
           </div>
         )}
 
-        {/* Attention with nothing bulk-safe left (absent edge, gone container):
-            the fix is on the server's own page, so say so instead of offering
-            a button that would skip everything. */}
-        {counts.attention > 0 && !canAct && !inFlight && (
+        {/* Unsafe bulk actions can still be handled on each server. */}
+        {needsServer && !inFlight && (
           <p className="text-[12px] leading-relaxed text-muted-foreground">{c.openServerHint}</p>
         )}
       </div>
@@ -277,9 +278,7 @@ function ApplyingBlock({
               }`}
             />
             <span className="min-w-0 flex-1 truncate">
-              {target.component === "mail"
-                ? t.servers.containers.componentMail
-                : t.servers.containers.componentEdge}
+              {t.servers.containers.componentEdge}
               {" · "}
               {target.serverName}
             </span>

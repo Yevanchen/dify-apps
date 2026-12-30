@@ -130,7 +130,7 @@ it.each([true, false])(
     const names = getMcpTools().map((tool) => tool.name);
     expect(new Set(names).size).toBe(names.length);
     expect(names.includes("get_system_servers")).toBe(true);
-    expect(names.includes("get_jobs")).toBe(true);
+    expect(names.includes("get_jobs")).toBe(false);
     expect(names.includes("get_migration_sources")).toBe(true);
     expect(names.includes("post_migration_migrate")).toBe(true);
     expect(names.includes("post_migration_adopt")).toBe(!cloud);

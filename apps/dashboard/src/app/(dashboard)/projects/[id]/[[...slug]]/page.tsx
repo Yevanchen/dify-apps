@@ -16,7 +16,6 @@ import { Tabs } from "@/components/ui/Tabs";
 import { HealthTab } from "../components/HealthTab";
 import { MonitoringTab } from "../components/MonitoringTab";
 import { AdvancedSettings } from "../components/AdvancedSettings";
-import { DedicatedMailAppStatus } from "../../../emails/_components/dedicated-mail-installation";
 import { OverviewTab } from "../components/OverviewTab";
 import { ServicesTab } from "../components/ServicesTab";
 import { ProjectTopologyPage } from "@/components/topology/ProjectTopologyPage";
@@ -977,11 +976,7 @@ const ProjectSettingsContent = () => {
         return <AdvancedSettings onDeleteProject={handleDeleteProject} />;
       case "overview":
       default:
-        return <>
-          {projectData?.managedMailServiceId && !projectData.deletedAt && !projectData.deletionInProgress &&
-            <DedicatedMailAppStatus projectId={id} serviceId={projectData.managedMailServiceId} />}
-          <OverviewTab />
-        </>;
+        return <OverviewTab />;
     }
   };
 
@@ -1131,10 +1126,7 @@ const ProjectSettingsContent = () => {
     // has no activeDeploymentId — that's the discriminator vs. a live delete.
     (projectData.deletionInProgress && !projectData.activeDeploymentId) ||
     (status === "deleting" && !projectData.activeDeploymentId);
-  // A Webmail App owns its login route as soon as its catalog draft exists.
-  const webmailDomains = projectData.isApp && projectData.appTemplateId === "webmail" && activeTab === "domains" && !projectData.deletionInProgress && !projectData.deletedAt;
-  const managedMailApp = projectData.managedMailServiceId && !projectData.deletedAt && !projectData.deletionInProgress && !deletionNotice;
-  if (isNeverDeployed && !showConfig && !managedMailApp && !webmailDomains && activeTab !== "topology") {
+  if (isNeverDeployed && !showConfig && activeTab !== "topology") {
     return (
       <PageContainer className="@container/project-draft">
         {deletionNotice}

@@ -102,7 +102,7 @@
     "catalog": "内部目录",
     "managedResources": "托管资源",
     "domainsRouting": "域名与路由",
-    "cliMcp": "CLI、MCP 与令牌",
+    "cliMcp": "CLI 与 MCP",
     "targets": "目标与节点",
     "healthLogs": "健康与日志"
   },

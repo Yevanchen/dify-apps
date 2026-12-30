@@ -1408,9 +1408,9 @@
   },
   "infrastructure": {
     "title": "Platform components",
-    "description": "How the edge and mail containers on your servers are kept up to date",
+    "description": "How the edge containers on your servers are kept up to date",
     "autoUpdateLabel": "Auto-update server infrastructure",
-    "autoUpdateDesc": "When this control plane updates, automatically update the edge and mail containers on your connected servers. Off by default — otherwise updates are flagged for a one-click apply on each server.",
+    "autoUpdateDesc": "When this control plane updates, automatically update the edge containers on your connected servers. Off by default — otherwise updates are flagged for a one-click apply on each server.",
     "autoScanLabel": "Auto-scan server infrastructure",
     "autoScanDesc": "Quietly re-check your servers when you open the Servers page or the home page, so a down or missing edge is flagged without a manual scan. On by default — detect-only, it never changes anything.",
     "attentionOne": "1 component needs attention",

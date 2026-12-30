@@ -51,6 +51,7 @@ afterEach(async () => {
     .set({ handoffId: null })
     .where(eq(schema.instanceController.id, "local"));
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
 
 describe("instance provisioning retains the source controller's authority", () => {
@@ -95,16 +96,22 @@ describe("instance provisioning retains the source controller's authority", () =
         scopeMode: "resource",
       } as ExecutionContext;
       const origin = "http://127.0.0.1:4000";
-      const id = await beginProvisioning(
-        ctx,
-        {
-          serverId: server.id,
-          access,
-          domain: { kind: "custom", hostname: "ops.example.test" },
-          confirmed: true,
-        },
-        origin,
-      );
+      const input = {
+        serverId: server.id,
+        access,
+        domain: { kind: "custom", hostname: "ops.example.test" },
+        confirmed: true,
+      } as const;
+      vi.stubEnv("DIFY_APPS_API_IMAGE", "registry.example.com/dify/apps-api:1");
+      vi.stubEnv("DIFY_APPS_DASHBOARD_IMAGE", undefined);
+      await expect(beginProvisioning(ctx, input, origin)).rejects.toMatchObject({
+        code: "INSTANCE_IMAGES_NOT_CONFIGURED",
+      });
+      expect((await repos.project.listByOrganization(owner.orgId)).rows).toHaveLength(0);
+      expect(h.service).not.toHaveBeenCalled();
+      // A rejected configuration must not leave a handoff reservation behind.
+      vi.stubEnv("DIFY_APPS_DASHBOARD_IMAGE", "registry.example.com/dify/dashboard:1");
+      const id = await beginProvisioning(ctx, input, origin);
       // Await the same in-flight recipe started by beginProvisioning.
       await provisionInstance(ctx, id, origin);
       expect(provisioningRunning(id)).toBe(false);

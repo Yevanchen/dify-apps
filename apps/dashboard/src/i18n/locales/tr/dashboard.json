@@ -102,7 +102,7 @@
     "catalog": "Dahili katalog",
     "managedResources": "Yönetilen kaynaklar",
     "domainsRouting": "Alan adları ve yönlendirme",
-    "cliMcp": "CLI, MCP ve tokenlar",
+    "cliMcp": "CLI ve MCP",
     "targets": "Hedefler ve düğümler",
     "healthLogs": "Sağlık ve günlükler"
   },

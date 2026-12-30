@@ -7,7 +7,6 @@ import Link from "next/link";
 
 import { isMonitoringConnectionIssue, issueUpdateInProgress, type SystemIssue } from "@/lib/api/issues";
 import { useI18n, interpolate } from "@/components/i18n-provider";
-import CopyCommand, { SELF_UPDATE_COMMAND } from "@/components/shared/CopyCommand";
 import {
   ACTION_TONE,
   AlertRow,
@@ -20,6 +19,17 @@ import { KIND_ICON, SEVERITY_TONE, UNKNOWN_KIND_ICON } from "./issueMeta";
 import { localizeDiagnosisMessage } from "@/lib/i18n/localize-issues";
 import { InvestigationLink } from "@/components/assistant/InvestigationLink";
 import { issueInvestigation } from "@/components/assistant/investigation";
+
+function issueTargetHref({ target, source }: SystemIssue): string | null {
+  if (!/^\/(?:jobs|actions|emails|billing|assistant|support|referrals)(?:[/?#]|$)/.test(target.href)) {
+    return target.href;
+  }
+
+  // The upstream feed still sends mail outages and certificate alerts to its mail console.
+  return source === "component" && target.scope === "server"
+    ? `/servers/${encodeURIComponent(target.id)}?tab=components`
+    : null;
+}
 
 /**
  * One issue, rendered from the feed's own fields — no fetching, no re-derivation.
@@ -146,10 +156,10 @@ export function IssueRow({
   // The control plane's own update is a CLI operation (the API refuses to redeploy
   // itself), so offer the command rather than a button that would 403 — the same
   // call the home Updates card makes.
-  const selfUpdate = issue.kind === "update_available" && issue.scope === "platform";
   const fix = issue.resolveWith[0];
   const actionLabel = fix ? localizeActionLabel(fix.label, (c as any).actionLabels) : "";
   const displayTitle = localizeIssueTitle(issue.title, (c as any).titles);
+  const targetHref = issueTargetHref(issue);
   const updating = issue.kind === "update_available" && (busy || issueUpdateInProgress(issue));
   const resolving = busy || updating;
   const connectionIssue = !issue.resolvedAt && isMonitoringConnectionIssue(issue);
@@ -198,11 +208,11 @@ export function IssueRow({
       tone={tone}
       density={density}
       icon={Icon}
-      title={
-        <Link href={issue.target.href} className="truncate hover:text-primary">
+      title={targetHref ? (
+        <Link href={targetHref} className="truncate hover:text-primary">
           {displayTitle}
         </Link>
-      }
+      ) : displayTitle}
       label={kindLabel}
       action={
         <div className="flex flex-wrap items-center gap-2">
@@ -214,12 +224,7 @@ export function IssueRow({
               className={compact ? "h-7 w-7 p-0" : "h-8"}
             />
           )}
-          {selfUpdate ? (
-            <CopyCommand
-              command={SELF_UPDATE_COMMAND}
-              className={cn("shrink-0", !compact && "h-8 max-w-full")}
-            />
-          ) : connectionIssue && onRecheck ? (
+          {connectionIssue && onRecheck ? (
             <button type="button" onClick={onRecheck} disabled={rechecking} title={c.rescan} className={cn(actionClass, "disabled:opacity-60")}>
               <UiIcon name={rechecking ? "spinner" : "refresh"} className={cn("size-3", rechecking && "animate-spin")} />
               {rechecking ? c.rescanning : c.connectivity.recheck}
@@ -250,19 +255,12 @@ export function IssueRow({
               {resolving && <UiIcon name="spinner" className="size-3 animate-spin" />}
               {updating ? c.updating : actionLabel}
             </button>
-          ) : issue.kind === "mail_down" ? (
-            // A gone mail engine has no fix from here — recreating it needs the secrets
-            // only mail setup holds. Navigation, deliberately the quieter control.
-            <Link href={issue.target.href} className={linkClass}>
-              <UiIcon name="server" className="size-3" />
-              {c.mailSetup}
-            </Link>
-          ) : (
-            <Link href={issue.target.href} className={linkClass}>
+          ) : targetHref ? (
+            <Link href={targetHref} className={linkClass}>
               {c.view}
               <UiIcon name="arrow-right" className="size-3 rtl:rotate-180" />
             </Link>
-          )}
+          ) : null}
         </div>
       }
     >
@@ -286,7 +284,6 @@ export function IssueRow({
         <DisclosureSummary className="cursor-pointer">{c.connectivity.details}</DisclosureSummary>
         <p className="mt-1 break-words whitespace-pre-wrap">{connectionDetail}</p>
       </details>}
-      {selfUpdate && <p className={metaClass}>{c.selfUpdateNote}</p>}
     </AlertRow>
   );
 }

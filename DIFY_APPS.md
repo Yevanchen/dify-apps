@@ -35,6 +35,19 @@ These confirmed decisions govern product scope and supersede conflicting prototy
 | D10 | Portal integration | Until Dify Portal supplies its contracts, show disabled `Coming soon` placeholders for Dify Portal SSO (ForwardAuth) in route protection and the Dify Portal link in the bottom-left account menu. The ForwardAuth engine remains configurable via API and environment variables. |
 | D11 | Enterprise clusters | The current OpenShip base cannot attach existing enterprise Kubernetes (K8s) or EKS clusters. Revisit this in a later phase. There is no EKS support commitment. |
 
+### 2026-12-30 Follow-up · Concept-Alignment Cleanup (W1–W7)
+
+1. **Monitoring (`AutomaticMonitoringCard.tsx`, `IssueRow.tsx`)**: Removed the `/jobs` link from `AutomaticMonitoringCard.tsx` and shielded 7 cut route prefixes in `IssueRow.tsx` (mail faults route to `/servers/:id?tab=components`).
+2. **Proxy redirects (`apps/dashboard/src/proxy.ts`)**: Redirected 14 cut top-level route prefixes (`/resources` → `/backups`, 13 others → `/apps` when authenticated; `/login` without `returnTo` when unauthenticated), removed `/r/` and `/cloud-billing` from `PUBLIC_ROUTES`, and normalized stale `openship-product-view=mail` cookies to `"platform"`.
+3. **Grants & MCP (`packages/core/src/access-grants.ts`, `apps/api/src/modules/mcp/mcp-tools.ts`, `apps/dashboard/src/components/permissions/*`)**: Removed `mail_server`, `job`, `cloud`, and `billing` from `GRANTABLE_RESOURCE_TYPES` (preserving `ResourceType` and `ORG_SINGLETON_RESOURCE_TYPES` for existing grants) and excluded 17 cut route modules (plus defensive `cloud`/`mail-server`) from `getMcpTools()`.
+4. **Upstream update & image isolation (`advisory-feed.ts`, `useUpdates.ts`, `AdvisoryBanner.tsx`, `UpdateCenter.tsx`, `CopyCommand.tsx`, `UpdatesTab.tsx`, `IssueRow.tsx`, `mcp-prompts.ts`, `provision-instance.ts`)**: Gated `oblien/openship` upstream release polling behind `OPENSHIP_UPSTREAM_RELEASE_CHECK=true` (preserving workload CVE advisories), removed `openship update` self-update UI/copy and `github.com/oblien/openship/issues` prompt references, and made `provision-instance.ts` fail closed (`503`) unless both `DIFY_APPS_API_IMAGE` and `DIFY_APPS_DASHBOARD_IMAGE` are configured.
+5. **Audit log (`AuditLog.tsx`)**: Hid the `billing` filter tab and fell back `?category=billing` to `"all"`.
+6. **Mail mode & fleet leftovers (`product-view.ts`, `server/product-view.ts`, `sidebar.tsx`, `page.tsx`, `projects/[id]/[[...slug]]/page.tsx`, `servers/page.tsx`, `InfraFleetCard.tsx`, `useInfraFleet.ts`, 10 `locales/*/settings.json`)**: Locked shell mode to `"platform"`, filtered Mail containers out of fleet stats/progress/bulk UI, and cleaned mail wording from infrastructure settings descriptions.
+7. **Settings UX & nav copy (`settings/page.tsx`, 10 `locales/*/dashboard.json`)**: Removed `<InstanceLocation />` from Instance settings and aligned `nav.cliMcp` to `nav.sections.cliMcp` across all 10 locales.
+8. **Offline gallery sync (`demo/Dify-Apps.html`)**: Synced rebuilt `Dify-Apps.html` (`3,268,559` bytes, 7 BYOC providers without `oblien`).
+
+**Known minor out-of-scope residuals**: `apps/desktop/src/main/index.ts:546` (Electron desktop startup update check, outside enterprise server/browser scope) and `TeamReachabilityCard.tsx:84` / `GitSettings.tsx:520` (still link to `/settings?tab=instance&move=1`, which harmlessly opens Settings → Instance).
+
 ## Fork Boundary: What Changes vs. What Stays Upstream
 
 | Area | Policy | Details |

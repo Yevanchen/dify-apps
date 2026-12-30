@@ -105,18 +105,27 @@ const VIA_CHECK_PERMISSION = GRANTABLE_RESOURCE_TYPES.filter(type => !gitProvide
 
 describe("door 1 — authorized through checkPermission", () => {
   it("per-resource types authorize on a concrete id", async () => {
-    for (const type of ["project", "server", "mail_server", "backup_destination"]) {
+    for (const type of VIA_CHECK_PERMISSION.filter((t) => !ORG_SINGLETON_RESOURCES.has(t))) {
       const g = { resourceType: type, resourceId: "R1", permissions: RWA };
       expect(await authorizedByCheckPermission(g, "read"), `${type} read`).toBe(true);
       expect(await authorizedByCheckPermission(g, "admin"), `${type} admin`).toBe(true);
     }
   });
 
-  it('org-singletons authorize at resourceId "*" — the billing/audit fix', async () => {
-    // Covers every grantable platform feature, not just the two this test was
-    // written for: `job`, `notifications`, `analytics`, `settings`, `updates` and
-    // `cloud` reach the same arm, which is why making them grantable needed no new
-    // enforcement code.
+  it.each([
+    ["mail_server", "R1"],
+    ["job", "*"],
+    ["cloud", "*"],
+    ["billing", "*"],
+  ])("honors existing %s grants without making new ones grantable", async (type, resourceId) => {
+    expect(GRANTABLE_RESOURCE_TYPES).not.toContain(type);
+    expect(ORG_SINGLETON_RESOURCES.has(type)).toBe(resourceId === "*");
+    const grant = { resourceType: type, resourceId, permissions: ["read"] };
+    expect(await authorizedByCheckPermission(grant, "read")).toBe(true);
+    expect(await authorizedByCheckPermission(grant, "write")).toBe(false);
+  });
+
+  it('grantable org-singletons authorize at resourceId "*"', async () => {
     const platform = GRANTABLE_RESOURCE_TYPES.filter((t) => ORG_SINGLETON_RESOURCES.has(t));
     expect(platform.length, "expected the platform features to be grantable").toBeGreaterThan(2);
     for (const type of platform) {

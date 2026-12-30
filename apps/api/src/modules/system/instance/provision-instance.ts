@@ -7,6 +7,7 @@ import {
   isValidCustomHostname,
   normalizeCustomHostname,
   instanceOrigin,
+  validateImageReference,
 } from "@repo/core";
 import { freezeContext, type ExecutionContext, type PlatformKernel } from "@repo/platform";
 import type { TCreateServiceBody } from "@repo/contracts";
@@ -29,6 +30,18 @@ export type ProvisionInput = z.infer<typeof provisionInput>;
 type Provisioning = NonNullable<typeof schema.instanceHandoff.$inferSelect.provisioning>;
 const working = new Map<string, Promise<void>>();
 export const provisioningRunning = (id: string) => working.has(id);
+
+function controllerImages() {
+  const api = process.env.DIFY_APPS_API_IMAGE?.trim();
+  const dashboard = process.env.DIFY_APPS_DASHBOARD_IMAGE?.trim();
+  if (!api || !dashboard || validateImageReference(api) || validateImageReference(dashboard))
+    throw new AppError(
+      "Set both DIFY_APPS_API_IMAGE and DIFY_APPS_DASHBOARD_IMAGE to valid Dify Apps image references before provisioning an instance.",
+      503,
+      "INSTANCE_IMAGES_NOT_CONFIGURED",
+    );
+  return { api, dashboard };
+}
 
 function domain(input: ProvisionInput["domain"]) {
   const hostname = normalizeCustomHostname(input.hostname);
@@ -55,6 +68,7 @@ export async function beginProvisioning(
   const server = (await kernel.servers.get(ctx, input.serverId)).data;
   if (server.isLocal)
     throw new AppError("Choose another connected server for the new control plane.", 409);
+  controllerImages(); // Reject incomplete configuration before reserving a handoff.
   const code = await peer.createHandoffOffer({
     direction: "source",
     ownerUserId: ctx.userId,
@@ -85,8 +99,9 @@ export async function installControllerServices(
   projectId: string,
   plan: Provisioning,
   secret: (purpose: string) => string,
-  existing: Array<{ id: string; name: string }>,
+  existing: Array<{ id: string; name: string; image: string | null }>,
 ) {
+  const images = controllerImages();
   const publicUrl = `https://${plan.domain.hostname}${plan.domain.kind === "free" ? ".opsh.io" : ""}`;
   const route = (port: number) => ({
     exposed: true,
@@ -99,7 +114,7 @@ export async function installControllerServices(
   const specs: TCreateServiceBody[] = [
     {
       name: "api",
-      image: `ghcr.io/oblien/openship-api:${plan.version}`,
+      image: images.api,
       volumes: ["instance-data:/data"],
       ...(plan.access === "desktop" ? route(4000) : { exposed: false }),
       environment: {
@@ -126,7 +141,7 @@ export async function installControllerServices(
       ? [
           {
             name: "dashboard",
-            image: `ghcr.io/oblien/openship-dashboard:${plan.version}`,
+            image: images.dashboard,
             dependsOn: ["api"],
             ...route(3001),
             environment: {
@@ -139,6 +154,16 @@ export async function installControllerServices(
         ]
       : []),
   ];
+  // A resumed handoff may already have services from an older image configuration.
+  // Check both before writing secrets or deploying the existing project.
+  for (const service of existing) {
+    const spec = specs.find((item) => item.name === service.name);
+    if (spec && service.image !== spec.image)
+      throw new AppError(
+        `The existing ${service.name} service does not match the configured Dify Apps image. Check the image before resuming this move.`,
+        409,
+      );
+  }
   for (const spec of specs) {
     // A successful create followed by a lost response is recovered by the
     // engine's unique service name on this handoff's persisted project.
@@ -278,7 +303,7 @@ export function provisionInstance(
     });
     if (!response.ok)
       throw new AppError(
-        `The new instance is not ready for a secure handoff (HTTP ${response.status}). Check its domain and that both instances use Openship ${plan.version}, then resume.`,
+        `The new instance is not ready for a secure handoff (HTTP ${response.status}). Check its domain and that both instances use Dify Apps ${plan.version}, then resume.`,
         409,
       );
     const result = z
@@ -286,7 +311,7 @@ export function provisionInstance(
       .safeParse(await response.json().catch((diagnosticFailure) => { observeCaughtError(diagnosticFailure, "api/modules/system/instance/provision-instance"); return null; }));
     if (!result.success)
       throw new AppError(
-        `The receiving API must run Openship ${plan.version}. Check its image and public address, then resume this move.`,
+        `The receiving API must run Dify Apps ${plan.version}. Check its image and public address, then resume this move.`,
         409,
       );
     if (result.data.code.origin !== remoteOrigin)

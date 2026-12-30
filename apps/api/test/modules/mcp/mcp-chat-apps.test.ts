@@ -66,24 +66,58 @@ async function connection(owner: SeededOwner, name: string) {
     nativeId: "fixture",
   });
 }
-it("uses real MCP dispatch and settings grants for tenant-scoped connector discovery without exposing credentials", async () => {
+it.each([true, false])(
+  "never lists or dispatches chat apps with settings access=%s",
+  async (settings) => {
+    const owner = await seedOwner();
+    const { agent, token } = await scoped(owner, settings);
+    const list = await agent.rpc<{ tools: { name: string }[] }>("tools/list");
+    const names = list.tools.map((t) => t.name);
+    expect(names).toContain("get_mcp_guide");
+    forwarding.fetch.mockClear();
+    for (const name of ["get_chat_apps", "get_chat_apps_setup"]) {
+      expect(names).not.toContain(name);
+      const args =
+        name === "get_chat_apps" ? {} : { query: { provider: "slack", purpose: "commands" } };
+      // The test client's result helper expects success at the JSON-RPC layer.
+      // Check the raw envelope for the unknown-tool error before dispatch.
+      const response = await app.request("/api/mcp", {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: { name, arguments: { organizationId: owner.orgId, ...args } },
+        }),
+      });
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({
+        error: { code: -32602, message: `Unknown tool: ${name}` },
+      });
+    }
+    expect(forwarding.fetch).not.toHaveBeenCalled();
+  },
+);
+it("retains tenant-scoped HTTP discovery without exposing credentials", async () => {
   const owner = await seedOwner(),
     stranger = await seedOwner();
   const ours = await connection(owner, "Own Slack"),
     theirs = await connection(stranger, "Other private Slack");
-  const { agent, token } = await scoped(owner, true);
-  const list = await agent.rpc<{ tools: { name: string }[] }>("tools/list");
-  expect(list.tools.map((t) => t.name)).toEqual(
-    expect.arrayContaining(["get_chat_apps", "get_chat_apps_setup", "get_mcp_guide"]),
-  );
-  const { data } = await agent.call<{ data: ChatAppsStatus }>("get_chat_apps");
+  const { token } = await scoped(owner, true);
+  const headers = { authorization: `Bearer ${token}` };
+  const response = await app.request("/api/chat-apps", { headers });
+  expect(response.status).toBe(200);
+  const { data } = (await response.json()) as { data: ChatAppsStatus };
   expect(data.organizationId).toBe(owner.orgId);
   expect(data.connections.map((c) => c.id)).toEqual([ours.id]);
   expect(JSON.stringify(data)).not.toContain(theirs.name);
   expect(data.connections[0]).not.toHaveProperty("credentials");
-  expect((await agent.result("get_chat_apps", { organizationId: stranger.orgId })).isError).toBe(
-    true,
-  );
+  const crossOrg = await app.request("/api/chat-apps", {
+    headers: { ...headers, "x-organization-id": stranger.orgId, "x-openship-scope": "fixed" },
+  });
+  expect(crossOrg.status).toBe(403);
+  expect(await crossOrg.json()).toMatchObject({ code: "TOKEN_ORG_SCOPE" });
   for (const [method, path, body] of [
     ["GET", `${ours.id}/configuration`, undefined],
     ["PATCH", ours.id, { enabled: true, revision: ours.revision }],
@@ -98,12 +132,14 @@ it("uses real MCP dispatch and settings grants for tenant-scoped connector disco
   }
   expect((await repos.chatApps.get(ours.id))?.enabled).toBe(false);
 });
-it("prepares the existing secure form without creating a bot and rejects invalid setup modes", async () => {
+it("retains the HTTP setup form without creating a bot and rejects invalid setup modes", async () => {
   const owner = await seedOwner(),
-    { agent, token } = await scoped(owner, true);
-  const { data } = await agent.call<{ data: ChatAppSetup }>("get_chat_apps_setup", {
-    query: { provider: "slack", purpose: "commands" },
+    { token } = await scoped(owner, true);
+  const response = await app.request("/api/chat-apps/setup?provider=slack&purpose=commands", {
+    headers: { authorization: `Bearer ${token}` },
   });
+  expect(response.status).toBe(200);
+  const { data } = (await response.json()) as { data: ChatAppSetup };
   expect(data).toMatchObject({
     kind: "chat-app-setup",
     organizationId: owner.orgId,
@@ -118,12 +154,11 @@ it("prepares the existing secure form without creating a bot and rejects invalid
   );
   expect(await repos.chatApps.list(owner.orgId)).toEqual([]);
   for (const query of [
-    { provider: "unknown" },
-    { provider: "slack", botToken: "must-not-be-accepted" },
-    { provider: "teams", transport: "outbound" },
+    "",
+    "provider=unknown",
+    "provider=slack&botToken=must-not-be-accepted",
+    "provider=teams&transport=outbound",
   ])
-    expect((await agent.result("get_chat_apps_setup", { query })).isError).toBe(true);
-  for (const query of ["", "provider=unknown", "provider=slack&botToken=must-not-be-accepted"])
     expect(
       (
         await app.request(`/api/chat-apps/setup?${query}`, {
@@ -132,19 +167,11 @@ it("prepares the existing secure form without creating a bot and rejects invalid
       ).status,
     ).toBe(400);
 });
-it("keeps guides discoverable with zero grants while denying connection metadata", async () => {
+it("keeps deployment guides discoverable with zero grants", async () => {
   const owner = await seedOwner(),
     { agent } = await scoped(owner, false);
-  const list = await agent.rpc<{ tools: { name: string }[] }>("tools/list");
-  expect(list.tools.map((t) => t.name)).toContain("get_mcp_guide");
-  expect(list.tools.map((t) => t.name)).not.toContain("get_chat_apps");
-  expect((await agent.result("get_chat_apps")).isError).toBe(true);
-  expect(
-    (await agent.result("get_chat_apps_setup", { query: { provider: "slack" } })).isError,
-  ).toBe(true);
-  const guide = await agent.call("get_mcp_guide", { query: { name: "chat-apps" } });
-  expect(JSON.stringify(guide)).toContain("get_chat_apps_setup");
-  expect(JSON.stringify(guide)).toContain("do not require AI or Mindwire");
+  const guide = await agent.call("get_mcp_guide", { query: { name: "deploy-from-git" } });
+  expect(guide).toMatchObject({ data: { name: "deploy-from-git" } });
   expect((await agent.result("get_mcp_guide", { query: { name: "not-a-guide" } })).isError).toBe(
     true,
   );

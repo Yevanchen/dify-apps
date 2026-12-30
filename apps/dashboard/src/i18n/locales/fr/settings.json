@@ -1348,9 +1348,9 @@
   },
   "infrastructure": {
     "title": "Composants de la plateforme",
-    "description": "Comment les conteneurs edge et messagerie de vos serveurs sont maintenus à jour",
+    "description": "Comment les conteneurs edge de vos serveurs sont maintenus à jour",
     "autoUpdateLabel": "Mettre à jour automatiquement l'infrastructure serveur",
-    "autoUpdateDesc": "Lorsque ce plan de contrôle est mis à jour, met à jour automatiquement les conteneurs edge et mail sur vos serveurs connectés. Désactivé par défaut — sinon, les mises à jour sont signalées pour être appliquées en un clic sur chaque serveur.",
+    "autoUpdateDesc": "Lorsque ce plan de contrôle est mis à jour, met à jour automatiquement les conteneurs edge sur vos serveurs connectés. Désactivé par défaut — sinon, les mises à jour sont signalées pour être appliquées en un clic sur chaque serveur.",
     "autoScanLabel": "Analyser automatiquement l'infrastructure des serveurs",
     "autoScanDesc": "Revérifie discrètement vos serveurs lorsque vous ouvrez la page Serveurs ou la page d'accueil, afin qu'un edge arrêté ou manquant soit signalé sans analyse manuelle. Activé par défaut : détection seule, rien n'est modifié.",
     "attentionOne": "1 composant à surveiller",

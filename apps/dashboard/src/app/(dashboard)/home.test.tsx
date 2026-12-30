@@ -10,9 +10,9 @@ vi.mock("@/lib/server/session", () => ({ getDeploymentInfoOrNull: mocks.deployme
 vi.mock("@/lib/server/product-view", () => ({ resolveRequestProductView: mocks.productView }));
 vi.mock("@/lib/server/api", () => ({ serverApi: { get: mocks.home } }));
 vi.mock("./billing/_components/billing-state", () => ({ getBillingPageState: mocks.billing }));
-vi.mock("./emails/_components/mail-console", () => ({ MailConsole: () => null }));
 vi.mock("./DashboardHomeClient", () => ({ default: () => null }));
 
+import DashboardHomeClient from "./DashboardHomeClient";
 import DashboardHome from "./page";
 
 beforeEach(() => {
@@ -40,10 +40,14 @@ describe("dashboard home data boundary", () => {
     },
   );
 
-  it("keeps the mail home outside project and billing reads", async () => {
+  it("always opens the app list even with a legacy mail preference", async () => {
     mocks.productView.mockResolvedValue("mail");
-    await DashboardHome();
-    expect(mocks.home).not.toHaveBeenCalled();
+    const page = await DashboardHome();
+    expect(page.type).toBe(DashboardHomeClient);
+    expect(page.props).toEqual({ initialData: { projects: [] } });
+    expect(mocks.home).toHaveBeenCalledWith("projects/home", { cache: "no-store" });
+    expect(mocks.productView).not.toHaveBeenCalled();
+    expect(mocks.deployment).not.toHaveBeenCalled();
     expect(mocks.billing).not.toHaveBeenCalled();
   });
 });

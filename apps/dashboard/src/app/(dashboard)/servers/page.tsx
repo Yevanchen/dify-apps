@@ -85,7 +85,7 @@ function ServerInventoryPage() {
   const { toast } = useToast();
   const addServer = () => router.push("/servers/new");
   const isDesktop = deployMode === "desktop";
-  /** Managed edge/mail containers exist only where we operate the boxes. */
+  /** Managed edge containers exist only where we operate the boxes. */
   const infraEnabled = true;
 
   const searchParams = useSearchParams();
@@ -263,7 +263,7 @@ function ServerInventoryPage() {
   const regionCount = new Set(servers.map((s) => s.country).filter(Boolean)).size;
   const onlinePct = servers.length ? Math.round((counts.online / servers.length) * 100) : 0;
 
-  // ── Managed containers (edge / mail) across the fleet ──────────────────────
+  // ── Managed edge containers across the fleet ──────────────────────────────
   const infra = useInfraFleet(infraEnabled);
   const ic = t.servers.list.infra;
   const openContainerApply = useContainerApplyModal();
@@ -278,12 +278,9 @@ function ServerInventoryPage() {
    */
   const openApplyLog = useCallback(
     (target: ContainerApplyActive) => {
-      if (!target.sessionId) return;
+      if (target.component !== "edge" || !target.sessionId) return;
       openContainerApply(target.serverId, target.component, {
-        label:
-          target.component === "mail"
-            ? t.servers.containers.componentMail
-            : t.servers.containers.componentEdge,
+        label: t.servers.containers.componentEdge,
         intent: target.intent ?? "update",
         attachSessionId: target.sessionId,
         onDone: () => void infra.reload(),
@@ -537,14 +534,11 @@ function ServerInventoryPage() {
                   // something to say (same rule as the project count below —
                   // a healthy box gets no chip). Down/absent outranks an update.
                   const comp = infra.summaries.get(server.id);
-                  const downParts = comp
-                    ? [
-                        ...[...comp.down, ...comp.missing].map((k) =>
-                          k === "edge" ? ic.chipEdgeDown : ic.chipMailDown,
-                        ),
-                        ...(comp.edgeAbsent ? [ic.chipEdgeMissing] : []),
-                      ]
-                    : [];
+                  const edgeIssue = comp?.edgeAbsent
+                    ? ic.chipEdgeMissing
+                    : comp?.down.includes("edge") || comp?.missing.includes("edge")
+                      ? ic.chipEdgeDown
+                      : null;
                   return (
                     <div key={server.id} className="@container flex items-center pe-3">
                       <Link
@@ -601,9 +595,9 @@ function ServerInventoryPage() {
                               )}
                             </span>
                           )}
-                          {downParts.length > 0 ? (
+                          {edgeIssue ? (
                             <span className="inline-flex shrink-0 items-center rounded-md bg-danger-bg px-2 py-0.5 text-xs font-medium text-danger">
-                              {downParts.join(" · ")}
+                              {edgeIssue}
                             </span>
                           ) : comp && comp.applying > 0 ? (
                             // Mid-apply outranks the drift it is fixing: the row would

@@ -48,7 +48,9 @@ afterAll(async () => {
   vi.unstubAllEnvs();
 });
 
-const key = (route: { method: string; path: string }) => route.method + " " + route.path;
+// Hono strips the final slash when mounting a router's root path.
+const key = (route: { method: string; path: string }) =>
+  route.method + " " + route.path.replace(/\/$/, "");
 const toolPaths = () => new Set(getMcpTools().map(key));
 
 describe("MCP and the production system routes", () => {
@@ -67,9 +69,12 @@ describe("MCP and the production system routes", () => {
     for (const tool of getMcpTools().filter((t) => t.path.startsWith("/api/system/"))) {
       expect(mounted.has(key(tool)), key(tool)).toBe(true);
     }
+    // A mounted HTTP route can be excluded from MCP in both deployment modes.
+    for (const path of ["GET /api/jobs", "POST /api/jobs"]) {
+      expect(mounted.has(path), path).toBe(true);
+      expect(advertised.has(path), path).toBe(false);
+    }
     for (const path of [
-      "GET /api/jobs/",
-      "POST /api/jobs/",
       "GET /api/system/networks/capabilities",
       "POST /api/system/networks/operations/:operationId/apply",
       "POST /api/system/compute-clusters",

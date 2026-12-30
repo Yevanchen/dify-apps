@@ -406,8 +406,12 @@ it("recognizes a completed deletion when its response was lost", async () => {
   expect(h.sidebar).toHaveBeenCalledOnce();
 });
 
-it("opens Domains on an undeployed Webmail App", async () => {
-  Object.assign(h.projects.get("project-a")!.project, { activeDeploymentId: null, isApp: true, appTemplateId: "webmail" });
-  await renderProject("project-a", "domains");
-  expect(host.textContent).toContain("App domain settings");
+it.each([
+  { tab: "domains", appTemplateId: "webmail" },
+  { tab: "overview", managedMailServiceId: "legacy-service" },
+])("keeps undeployed legacy apps on the draft screen at $tab", async ({ tab, ...metadata }) => {
+  Object.assign(h.projects.get("project-a")!.project, { activeDeploymentId: null, isApp: true, ...metadata });
+  await renderProject("project-a", tab);
+  expect(host.textContent).toContain("Delete failed project and data");
+  expect(host.textContent).not.toContain("App domain settings");
 });

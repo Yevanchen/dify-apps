@@ -102,7 +102,7 @@
     "catalog": "Внутренний каталог",
     "managedResources": "Управляемые ресурсы",
     "domainsRouting": "Домены и маршрутизация",
-    "cliMcp": "CLI, MCP и токены",
+    "cliMcp": "CLI и MCP",
     "targets": "Цели и узлы",
     "healthLogs": "Состояние и логи"
   },

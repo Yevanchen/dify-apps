@@ -6,7 +6,7 @@ import { reportCaughtError as observeCaughtError } from "@repo/core/diagnostics"
 import { Icon as UiIcon } from "@repo/ui/icons";
 
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { authClient, signOut } from "@/lib/auth-client";
 import { useTheme } from "@/components/theme-provider";
@@ -16,21 +16,13 @@ import { Logo } from "@/components/logo";
 import { useAuth } from "@/context/AuthContext";
 import { usePlatform } from "@/context/PlatformContext";
 import { DismissiblePopover } from "@/components/ui/Popover";
-import { MailServerSwitcher } from "@/components/mail-server-switcher";
-import { useMailScope } from "@/context/MailScopeContext";
 import { setActiveOrganizationId } from "@/lib/api/client";
 import { WORKSPACE_NAME_CHANGED, type WorkspaceNameChange } from "@/lib/workspace-name";
 import { projectsApi } from "@/lib/api";
 import { useSidebarCollapse } from "@/hooks/useSidebarCollapse";
-import { useSidebarLayout } from "@/context/SidebarLayoutContext";
 import { useIssueCounts } from "@/hooks/useIssueCounts";
 import { countProjectCollections, getSidebarNavCountsRevision, subscribeSidebarNavCounts } from "@/lib/sidebar-nav-counts";
-import {
-  getMailNavSections,
-  getNavSections,
-  isNavItemActive,
-  mailTabHref,
-} from "@/lib/sidebar-nav";
+import { getNavSections, isNavItemActive } from "@/lib/sidebar-nav";
 
 /**
  * Org list / member shapes from Better Auth's organization plugin.
@@ -78,7 +70,7 @@ export function Sidebar({
   securityCount?: number;
 } = {}) {
   const { user } = useAuth();
-  const { selfHosted, deployMode, authMode, machineName, productView } = usePlatform();
+  const { selfHosted, deployMode, machineName } = usePlatform();
   const isDesktop = deployMode === "desktop";
 
   const displayName =
@@ -90,35 +82,14 @@ export function Sidebar({
     null,
   );
   const supportAvailable = isSaaS || !!navCounts?.hasCloudProjects;
-  const mailView = productView === "mail";
-  const mailScope = useMailScope();
-  const navSections = mailView
-    ? getMailNavSections({
-        loaded: mailScope.loaded,
-        serverCount: mailScope.servers.length,
-        activeServerId: mailScope.activeServerId,
-        activeCompleted: !!mailScope.activeServer?.completed,
-        selfHosted,
-        supportAvailable,
-      })
-    : getNavSections(isSaaS, selfHosted, supportAvailable);
+  const navSections = getNavSections(isSaaS, selfHosted, supportAvailable);
   const pathname = usePathname();
-  const searchParams = useSearchParams();
   const router = useRouter();
   const { toggle } = useTheme();
   const { t } = useI18n();
   const brand = useBrandName();
-  const { autoCollapse } = useSidebarLayout();
-  const collapseScope =
-    pathname === "/scale" || pathname.startsWith("/scale/")
-      ? "scale"
-      : pathname === "/billing/plans"
-        ? "plans"
-        : null;
-  const { collapsed: desktopCollapsed, toggleCollapsed } = useSidebarCollapse(
-    collapseScope,
-    collapseScope === "scale" || autoCollapse,
-  );
+  const collapseScope = pathname === "/scale" || pathname.startsWith("/scale/") ? "scale" : null;
+  const { collapsed: desktopCollapsed, toggleCollapsed } = useSidebarCollapse(collapseScope);
   const collapsed = !mobileOpen && desktopCollapsed;
   const [loggingOut, setLoggingOut] = useState(false);
   const [navCountsRevision, setNavCountsRevision] = useState(getSidebarNavCountsRevision);
@@ -139,13 +110,10 @@ export function Sidebar({
   const [orgRoles, setOrgRoles] = useState<Record<string, string>>({});
   const [orgsLoaded, setOrgsLoaded] = useState(false);
   const [switchingOrgId, setSwitchingOrgId] = useState<string | null>(null);
-  // "issues" is the mail rail's Monitoring row; "monitoring" is the platform's.
-  const isMonitoringKey = (key: string) => key === "issues" || key === "monitoring";
-  const hasMonitoring = navSections.some(({ items }) => items.some(({ key }) => isMonitoringKey(key)));
-  const issueCounts = useIssueCounts(orgsLoaded && hasMonitoring ? activeOrgId : undefined);
+  const issueCounts = useIssueCounts(orgsLoaded ? activeOrgId : undefined);
   const countFor = (key: string): number | null => {
     // Monitoring shows actionable issues and resources with security findings.
-    if (isMonitoringKey(key))
+    if (key === "monitoring")
       return (issueCounts?.outage ?? 0) + (issueCounts?.actionRequired ?? 0) + securityCount;
     if (key === "apps") return navCounts ? navCounts.projects + navCounts.apps : null;
     return null;
@@ -281,15 +249,8 @@ export function Sidebar({
   const activeOrg = orgs.find((o) => o.id === activeOrgId) ?? orgs[0] ?? null;
   const showOrgSwitcher = orgsLoaded && !!activeOrg;
 
-  // `?tab=` is only meaningful for the mail rail's entries, which all share the
-  // /emails route; every other item still matches by path (see isNavItemActive).
-  const currentTab = searchParams.get("tab");
-  const navPathname = pathname;
-
-  const label = (key: string, source?: "nav" | "mailTab") =>
-    source === "mailTab"
-      ? ((t.emailsAdmin.panel.tabs as unknown as Record<string, string>)[key] ?? key)
-      : ((t.dashboard.nav as unknown as Record<string, string>)[key] ?? key);
+  const label = (key: string) =>
+    (t.dashboard.nav as unknown as Record<string, string>)[key] ?? key;
 
   const sectionLabel = (key: string) =>
     (t.dashboard.nav.sections as unknown as Record<string, string>)[key] ?? key;
@@ -313,30 +274,19 @@ export function Sidebar({
           <span className="truncate">{label(item.key)}</span>
         </Link>
       ))}
-      {!mailView && (
-        <button
-          type="button"
-          disabled
-          className="flex w-full cursor-not-allowed flex-wrap items-center gap-2 rounded-xl px-2 py-2 text-[13px] font-medium text-muted-foreground"
-        >
-          <UiIcon name="grid" className="size-4 shrink-0" />
-          Dify Portal
-          <span className="ms-auto rounded-md bg-muted px-1.5 py-0.5 text-xs">
-            {t.dashboard.pages.apps.comingSoon}
-          </span>
-        </button>
-      )}
+      <button
+        type="button"
+        disabled
+        className="flex w-full cursor-not-allowed flex-wrap items-center gap-2 rounded-xl px-2 py-2 text-[13px] font-medium text-muted-foreground"
+      >
+        <UiIcon name="grid" className="size-4 shrink-0" />
+        Dify Portal
+        <span className="ms-auto rounded-md bg-muted px-1.5 py-0.5 text-xs">
+          {t.dashboard.pages.apps.comingSoon}
+        </span>
+      </button>
     </>
   );
-
-  // The primary CTA. Mail view swaps New App for Add mailbox, but only once
-  // there's an installed server to add one to — before that the rail's own "Set
-  // up mail" entry IS the primary action, and a second button just repeats it.
-  const cta: { href: string; labelKey: string } | null = mailView
-    ? mailScope.activeServerId && mailScope.activeServer?.completed
-      ? { href: mailTabHref(mailScope.activeServerId, "mailboxes"), labelKey: "addMailbox" }
-      : null
-    : { href: "/library", labelKey: "new-project" };
 
   return (
     <aside
@@ -400,24 +350,21 @@ export function Sidebar({
                 </p>
               )}
               {collapsed && si > 0 && <div className="my-3 mx-2 h-px bg-border/60" />}
-              {/* Which mail server the entries below are about. Above the items,
-                  because every one of them is scoped to it. */}
-              {mailView && section === "mail" && <MailServerSwitcher collapsed={collapsed} />}
               <div className="space-y-1">
                 {items.map((item) => {
-                  const { key, href, icon: Icon, labelSource } = item;
-                  const active = isNavItemActive(item, navPathname, currentTab);
+                  const { key, href, icon: Icon } = item;
+                  const active = isNavItemActive(item, pathname, null);
                   const count = countFor(key);
-                  const attentionBadge = isMonitoringKey(key);
+                  const attentionBadge = key === "monitoring";
                   const attentionLabel =
                     attentionBadge && count != null && count > 0
-                      ? `${label(key, labelSource)}: ${count === 1 ? t.dashboard.home.oneIssue : interpolate(t.dashboard.home.manyIssues, { n: String(count) })}`
+                      ? `${label(key)}: ${count === 1 ? t.dashboard.home.oneIssue : interpolate(t.dashboard.home.manyIssues, { n: String(count) })}`
                       : undefined;
                   return (
                     <Link
                       key={key}
                       href={href}
-                      title={collapsed ? (attentionLabel ?? label(key, labelSource)) : undefined}
+                      title={collapsed ? (attentionLabel ?? label(key)) : undefined}
                       aria-label={attentionLabel}
                       aria-current={active ? "page" : undefined}
                       className={`th-nav-item relative flex items-center rounded-xl px-3 py-2.5 text-[15px] font-medium transition-colors ${
@@ -426,7 +373,7 @@ export function Sidebar({
                     >
                       <UiIcon name={Icon} className="size-5 shrink-0" />
                       {!collapsed && (
-                        <span className="flex-1 truncate">{label(key, labelSource)}</span>
+                        <span className="flex-1 truncate">{label(key)}</span>
                       )}
                       {/* Keep attention counts accessible when the rail is collapsed. */}
                       {(!collapsed || attentionBadge) && count != null && count > 0 && (
@@ -465,18 +412,16 @@ export function Sidebar({
       </div>
 
       {/* ── Primary action ──────────────────────────────────── */}
-      {cta && (
-        <div className="px-3 pb-2">
-          <Link
-            href={cta.href}
-            title={collapsed ? label(cta.labelKey) : undefined}
-            className="th-btn-accent flex items-center justify-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold transition-all overflow-hidden hover:brightness-110"
-          >
-            <UiIcon name="plus" className="size-4" />
-            {!collapsed && <span>{label(cta.labelKey)}</span>}
-          </Link>
-        </div>
-      )}
+      <div className="px-3 pb-2">
+        <Link
+          href="/library"
+          title={collapsed ? t.dashboard.nav["new-project"] : undefined}
+          className="th-btn-accent flex items-center justify-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold transition-all overflow-hidden hover:brightness-110"
+        >
+          <UiIcon name="plus" className="size-4" />
+          {!collapsed && <span>{t.dashboard.nav["new-project"]}</span>}
+        </Link>
+      </div>
 
       {/* ── Account / Org switcher ──────────────────────────── */}
       <div className="px-3 pb-4 pt-1">

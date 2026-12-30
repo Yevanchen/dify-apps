@@ -9,12 +9,22 @@ vi.mock("../../../src/app", () => ({ app: forwarding }));
 
 import "../../../src/modules/projects/project.routes";
 import "../../../src/modules/deployments/deployment.routes";
+import "../../../src/modules/services/service.routes";
 import "../../../src/modules/system/server-management.routes";
 import "../../../src/modules/backups/backup.routes";
 import "../../../src/modules/backup-destinations/destination.routes";
+import "../../../src/modules/audit/audit.routes";
+import "../../../src/modules/credentials/credential.routes";
+import "../../../src/modules/git/git.routes";
 import "../../../src/modules/github/github.routes";
+import "../../../src/modules/settings/settings.routes";
+import "../../../src/modules/actions/action.routes";
+import "../../../src/modules/assistant/agents.routes";
+import "../../../src/modules/assistant/automation.routes";
 import "../../../src/modules/billing/billing.routes";
 import "../../../src/modules/billing/billing-local.routes";
+import "../../../src/modules/chat-apps/chat-apps.routes";
+import "../../../src/modules/cloud/cloud-local.routes";
 import "../../../src/modules/analytics/analytics.routes";
 import "../../../src/modules/migration/migration.routes";
 import "../../../src/modules/mail/mail.routes";
@@ -27,6 +37,7 @@ import "../../../src/modules/jobs/job.routes";
 import "../../../src/modules/notifications/notifications.routes";
 import "../../../src/modules/updates/updates.routes";
 import { env } from "@repo/platform/engine/config/index";
+import * as registry from "../../../src/lib/route-permission";
 import { getMcpTools, filterToolsForPrincipal } from "../../../src/modules/mcp/mcp-tools";
 import { dispatchTool } from "../../../src/modules/mcp/mcp-dispatch";
 import { listPrompts, getPrompt } from "../../../src/modules/mcp/mcp-prompts";
@@ -42,17 +53,45 @@ afterEach(() => {
   forwarding.fetch.mockReset();
 });
 
-describe("MCP route input and transport contracts", () => {
-  it("advertises scoped Fail2ban inputs and rejects command options before forwarding", async () => {
-    const read = tool("get_mail_admin_by_serverId_fail2ban_status");
-    const ban = tool("post_mail_admin_by_serverId_fail2ban_ban");
-    const unban = tool("post_mail_admin_by_serverId_fail2ban_unban");
-    expect(Value.Check(read.inputSchema as TSchema, { serverId: "srv-mail", query: { jail: "postfix" } })).toBe(true);
-    expect(Value.Check(ban.inputSchema as TSchema, { serverId: "srv-mail", body: { ip: "203.0.113.10" } })).toBe(false);
-    expect(Value.Check(unban.inputSchema as TSchema, { serverId: "srv-mail", body: { ip: "--all" } })).toBe(false);
-    expect((await dispatchTool(unban, { serverId: "srv-mail", organizationId: "org-mail", body: { ip: "--all" } }, "test-token", origin)).status).toBe(400);
-    expect(forwarding.fetch).not.toHaveBeenCalled();
+describe("Dify Apps MCP modules", () => {
+  const excluded = [
+    "actions", "actions-oidc", "actions-runtime",
+    "assistant", "assistant-agents", "assistant-automations",
+    "billing", "billing-local", "billing-plans", "chat-apps",
+    "cloud", "cloud-local", "cloud-saas", "cloud-support", "cloud-support-local",
+    "jobs", "mail", "mail-server", "referrals",
+  ];
+  const retained = [
+    "projects", "deployments", "services", "domains", "backups", "backup-destinations",
+    "system", "issues", "audit", "credentials", "git", "github", "settings",
+  ];
+
+  it.each([false, true])("filters by module even after an MCP opt-in with CLOUD_MODE=%s", (cloud) => {
+    const original = env.CLOUD_MODE;
+    // Include an opt-in for every excluded module, even those with only public
+    // or unannotated routes today. The retained modules use their real routes.
+    const probes = excluded.map((module) => ({
+      module,
+      method: "GET",
+      path: `/api/probe/${module}`,
+      spec: { tag: "settings:read", mcp: { description: "Opt-in probe" } },
+    }));
+    const routes = [...registry.getRouteRegistry(), ...probes];
+    vi.spyOn(registry, "getRouteRegistry").mockReturnValue(routes);
+    try {
+      env.CLOUD_MODE = cloud;
+      const key = (route: { method: string; path: string }) => `${route.method} ${route.path}`;
+      const tools = new Set(getMcpTools().map(key));
+      const modules = new Set(routes.filter((route) => tools.has(key(route))).map((r) => r.module));
+      for (const name of excluded) expect(modules, name).not.toContain(name);
+      for (const name of retained) expect(modules, name).toContain(name);
+    } finally {
+      env.CLOUD_MODE = original;
+    }
   });
+});
+
+describe("MCP route input and transport contracts", () => {
   it.each([
     ["delete_system_compute_clusters_by_id_runtime", { id: "cluster-a", body: { sequence: 7 } }],
     [
@@ -208,7 +247,6 @@ describe("MCP route input and transport contracts", () => {
       { id: "postgres", query: { deployTarget: "self", serverId: "server-a" } },
     ],
     ["get_issues", { query: { status: "resolved" } }],
-    ["get_jobs_by_key_runs", { key: "health-watch", query: { limit: 5 } }],
     ["get_notifications_deliveries", { query: { unseen: true, limit: 5 } }],
     ["get_updates", { query: { behind: true } }],
     ["delete_system_servers_by_id", { id: "server-a", query: { destroyOnSource: true } }],
@@ -238,7 +276,7 @@ describe("MCP route input and transport contracts", () => {
     );
   });
 
-  it("forwards bulk domain verification options and accepts existing mail retention values", async () => {
+  it("forwards bulk domain verification options", async () => {
     forwarding.fetch.mockResolvedValueOnce(new Response("{}"));
     await dispatchTool(
       tool("post_domains_verify_pending"),
@@ -252,14 +290,6 @@ describe("MCP route input and transport contracts", () => {
       minAgeMinutes: 0,
       limit: 5,
     });
-    for (const retention of [0, 5, null]) {
-      expect(
-        Value.Check(tool("post_mail_admin_by_serverId_backup_policy").inputSchema as TSchema, {
-          serverId: "server-a",
-          body: { destinationId: "destination-a", retainCount: retention, retainDays: retention },
-        }),
-      ).toBe(true);
-    }
   });
 
   it("encodes typed query arguments and never echoes bad values in validation errors", async () => {
@@ -280,13 +310,12 @@ describe("MCP route input and transport contracts", () => {
       before: "cursor+with/slash",
     });
     const invalid = await dispatchTool(
-      tool("post_mail_admin_by_serverId_mailboxes"),
+      tool("post_credentials"),
       {
-        serverId: "server-a",
         body: {
-          localPart: "person",
-          domain: "example.test",
-          password: { secret: "never-echo-this-password" },
+          provider: "registry",
+          name: "Private registry",
+          values: { password: { secret: "never-echo-this-password" } },
         },
       },
       "test-token",
@@ -296,9 +325,9 @@ describe("MCP route input and transport contracts", () => {
     expect(JSON.stringify(invalid)).not.toContain("never-echo-this-password");
   });
 
-  it("lists each billing endpoint once and uses behavior rather than permission level for read hints", () => {
-    const billing = getMcpTools().filter((tool) => tool.path === "/api/billing/state");
-    expect(billing.map((tool) => tool.name)).toEqual(["get_billing_state"]);
+  it("lists each endpoint once and uses behavior rather than permission level for read hints", () => {
+    const endpoints = getMcpTools().map((tool) => `${tool.method} ${tool.path.replace(/\/+$/, "")}`);
+    expect(new Set(endpoints).size).toBe(endpoints.length);
     expect(tool("get_projects_by_projectId_backup_runs").annotations.readOnlyHint).toBe(true);
     expect(tool("delete_projects_by_id_cluster_databases").annotations.destructiveHint).toBe(true);
     expect(getMcpTools().some((tool) => tool.path.endsWith("/stream"))).toBe(false);
@@ -321,7 +350,7 @@ describe("MCP route input and transport contracts", () => {
     expect(names).not.toContain("post_system_compute_clusters");
   });
 
-  it("exposes server-scoped mail reads and requires wildcard access for fleet and catalog operations", () => {
+  it("keeps project domains visible without reviving mail tools for legacy grants", () => {
     const principal = {
       role: "restricted" as const,
       readOnly: false,
@@ -330,10 +359,8 @@ describe("MCP route input and transport contracts", () => {
       wildcardGrants: new Map(),
     };
     const names = filterToolsForPrincipal(getMcpTools(), principal).map((tool) => tool.name);
-    expect(names).toContain("get_mail_admin_by_serverId_mailboxes_by_email");
+    expect(names).not.toContain("get_mail_admin_by_serverId_mailboxes_by_email");
     expect(names).toContain("get_domains");
-    for (const collection of ["mailboxes", "aliases", "domains"])
-      expect(names).toContain("get_mail_admin_by_serverId_" + collection);
     expect(names).not.toContain("get_mail_status");
     expect(names).not.toContain("get_apps_catalog_by_id");
     expect(names).not.toContain("post_domains_preview");
@@ -341,8 +368,7 @@ describe("MCP route input and transport contracts", () => {
     const withMailReads = filterToolsForPrincipal(getMcpTools(), principal).map(
       (tool) => tool.name,
     );
-    expect(withMailReads).toContain("get_mail_status");
-    expect(withMailReads).not.toContain("post_mail_scan");
+    expect(withMailReads).toEqual(names);
   });
 
   it("all workflow references resolve and hosted cluster guides start with organization capabilities", () => {

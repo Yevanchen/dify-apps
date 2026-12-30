@@ -1,19 +1,13 @@
 // No DOM needed: renderToStaticMarkup runs no effects, and the card is pure.
 import { describe, expect, it } from "vitest";
+import type { ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { I18nProvider } from "@/components/i18n-provider";
 import type { ContainerApplyActive, ContainerApplyStep } from "@/lib/api/system";
 import type { ApplyOutcome } from "@/lib/infra-apply-status";
 import { InfraFleetCard } from "./InfraFleetCard";
 
-type Counts = {
-  attention: number;
-  updates: number;
-  healthy: number;
-  stopped: number;
-  behind: number;
-  applying: number;
-};
+type Counts = ComponentProps<typeof InfraFleetCard>["counts"];
 
 const IDLE: Counts = { attention: 0, updates: 0, healthy: 3, stopped: 0, behind: 0, applying: 0 };
 
@@ -83,7 +77,19 @@ describe("resting state", () => {
   it("says everything is up to date when there is nothing to do", () => {
     const out = text(render());
     expect(out).toContain("All components up to date");
+    expect(out).toContain("Edge");
+    expect(out).not.toMatch(/mail/i);
     expect(out).not.toContain("Updating");
+  });
+
+  it("leaves only the safe bulk action available in a mixed fleet", () => {
+    const out = text(render({
+      counts: { updates: 1, behind: 1, attention: 1, stopped: 1, blocked: new Set(["update"]) },
+    }));
+    expect(out).toContain("1 with updates");
+    expect(out).not.toContain("Update all");
+    expect(out).toContain("Restart stopped (1)");
+    expect(out).toContain("Open the server");
   });
 
   it("offers the bulk actions for work that is not underway", () => {
@@ -103,6 +109,19 @@ describe("resting state", () => {
 });
 
 describe("in flight", () => {
+  it("excludes other containers from the headline, progress, queue and log target", () => {
+    const out = text(render({
+      active: [
+        target({ component: "mail", serverName: "hidden-server", steps: steps("verify") }),
+        target({ intent: "repair", state: "queued", sessionId: undefined, steps: undefined }),
+      ],
+    }));
+    expect(out).toContain("Restarting 1 component");
+    expect(out).toContain("4%");
+    expect(out).toContain("Edge · web-1");
+    expect(out).not.toMatch(/mail|hidden-server|View logs|Verifying/i);
+  });
+
   it("reports the run, its phase and its percentage", () => {
     const out = text(render({ counts: { applying: 1 }, active: [target()] }));
     expect(out).toContain("Updating 1 component");

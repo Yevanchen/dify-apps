@@ -199,12 +199,12 @@ describe("finding 1: grant width is checked in the org the binding is written to
   });
 
   /**
-   * `billing` and `audit` are the two types `roleAllowsResourceType` denies a
-   * member, and both are grantable — so they isolate "authority comes from the
-   * caller's ROLE in an org" with no resource row involved.
+   * `audit` is a grantable org-singleton that `roleAllowsResourceType` denies an
+   * ordinary member — so it isolates "authority comes from the caller's ROLE
+   * in an org" with no resource row involved. (`billing` was removed from the
+   * grantable surface in Dify Apps.)
    */
   const ROLE_BASED_GRANTS = [
-    { resourceType: "billing", resourceId: "*", permissions: ["read"] },
     { resourceType: "audit", resourceId: "*", permissions: ["read"] },
   ];
 
@@ -246,7 +246,7 @@ describe("finding 1: grant width is checked in the org the binding is written to
     const r = await authorize(OWNER_ORG, {
       clientId: "cli",
       organizationId: VICTIM_ORG,
-      grants: [{ resourceType: "billing", resourceId: "*", permissions: ["read"] }],
+      grants: [{ resourceType: "audit", resourceId: "*", permissions: ["read"] }],
     });
     expect(r.status).toBe(403);
     expect(r.body.code).toBe("GRANT_EXCEEDS_ACCESS");
@@ -292,7 +292,7 @@ describe("finding 1: grant width is checked in the org the binding is written to
     const r = await authorize(OWNER_ORG, {
       clientId: "cli",
       organizationId: "orgC",
-      grants: [{ resourceType: "billing", resourceId: "*", permissions: ["read"] }],
+      grants: [{ resourceType: "audit", resourceId: "*", permissions: ["read"] }],
     });
     expect(r.status).toBe(403);
     expect(r.body.code).toBe("ORG_NOT_A_MEMBER");

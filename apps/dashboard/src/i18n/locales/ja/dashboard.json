@@ -102,7 +102,7 @@
     "catalog": "社内カタログ",
     "managedResources": "マネージドリソース",
     "domainsRouting": "ドメインとルーティング",
-    "cliMcp": "CLI・MCP・トークン",
+    "cliMcp": "CLI と MCP",
     "targets": "ターゲットとノード",
     "healthLogs": "ヘルスとログ"
   },

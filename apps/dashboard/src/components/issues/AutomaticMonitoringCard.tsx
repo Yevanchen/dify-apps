@@ -89,24 +89,14 @@ export function AutomaticMonitoringCard({
         <div className="space-y-2 px-4 pb-4 text-xs leading-relaxed text-muted-foreground sm:px-5">
           <p>{copy.detailsScope}</p>
           <p>{copy.detailsCheckNow}</p>
-          <div className="flex flex-wrap gap-x-4 gap-y-2 pt-1">
-            {watcher.canManage && watcher.schedule && (
-              <Link
-                className="font-medium text-foreground underline underline-offset-4"
-                href={`/jobs/${encodeURIComponent(watcher.key)}`}
-              >
-                {copy.scheduleLink}
-              </Link>
-            )}
-            {watcher.available && (
-              <Link
-                className="font-medium text-foreground underline underline-offset-4"
-                href="/monitoring?tab=notifications"
-              >
-                {copy.alertsLink}
-              </Link>
-            )}
-          </div>
+          {watcher.available && (
+            <Link
+              className="block w-fit pt-1 font-medium text-foreground underline underline-offset-4"
+              href="/monitoring?tab=notifications"
+            >
+              {copy.alertsLink}
+            </Link>
+          )}
         </div>
       </details>
       {error && (

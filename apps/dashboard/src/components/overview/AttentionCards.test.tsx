@@ -107,10 +107,11 @@ describe("IssuesCard", () => {
     expect(html).toContain("Install");
   });
 
-  it("refuses to offer a one-click fix when the mail container is gone", () => {
+  it("routes mail container failures to server components instead of /emails", () => {
     const html = issues(ISSUE_FIXTURES.outage!.filter((i) => i.kind === "mail_down"));
-    expect(html).toContain("Mail setup");
-    expect(html).toContain("/emails");
+    expect(html).not.toContain("Mail setup");
+    expect(html).not.toContain("/emails");
+    expect(html).toContain('href="/servers/s3?tab=components"');
     expect(html).not.toContain("bg-danger-solid"); // no destructive attempt offered
   });
 
@@ -174,10 +175,10 @@ describe("UpdatesCard", () => {
     expect(html).not.toContain("bg-danger-solid");
   });
 
-  it("offers the CLI command for the control plane, never an Update button", () => {
+  it("does not offer the upstream CLI command for the control plane", () => {
     const html = updates(ISSUE_FIXTURES.advisory!.filter((i) => i.scope === "platform"));
-    expect(html).toContain("openship update");
-    expect(html).toContain("updates itself from the command line");
+    expect(html).not.toContain("openship update");
+    expect(html).not.toContain("updates itself from the command line");
   });
 
   it("names the server behind each managed component, not an aggregate count", () => {

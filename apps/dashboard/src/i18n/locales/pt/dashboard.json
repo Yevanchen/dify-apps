@@ -102,7 +102,7 @@
     "catalog": "Catálogo interno",
     "managedResources": "Recursos gerenciados",
     "domainsRouting": "Domínios e roteamento",
-    "cliMcp": "CLI, MCP e tokens",
+    "cliMcp": "CLI e MCP",
     "targets": "Destinos e nós",
     "healthLogs": "Saúde e logs"
   },

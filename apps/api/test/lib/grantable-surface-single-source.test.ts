@@ -21,6 +21,7 @@ import {
   ORG_SINGLETON_RESOURCE_TYPES,
   PLATFORM_GRANT_TYPES,
   RESOURCE_GRANT_TYPES,
+  RESOURCE_TYPES,
   RESOURCE_TYPE_LABELS,
   RESOURCE_TYPE_LABELS_SINGULAR,
   SELF_HOSTED_ONLY_GRANT_TYPES,
@@ -100,6 +101,16 @@ describe("no dashboard file re-declares the list", () => {
 });
 
 describe("the derived views stay coherent", () => {
+  it.each(["mail_server", "job", "cloud", "billing"])(
+    "preserves %s as a backend resource but never offers it as a new grant",
+    (type) => {
+      expect(RESOURCE_TYPES).toContain(type);
+      expect(isGrantableResourceType(type)).toBe(false);
+      expect(RESOURCE_TYPE_LABELS).not.toHaveProperty(type);
+      expect(RESOURCE_TYPE_LABELS_SINGULAR).not.toHaveProperty(type);
+    },
+  );
+
   it("resource and platform clusters partition the grantable set", () => {
     expect([...RESOURCE_GRANT_TYPES, ...PLATFORM_GRANT_TYPES].sort()).toEqual(
       [...GRANTABLE_RESOURCE_TYPES].sort(),
@@ -115,30 +126,16 @@ describe("the derived views stay coherent", () => {
     }
   });
 
-  it("mode filtering drops each mode's absent types and nothing else", () => {
-    const selfHosted = grantableTypesForMode(true);
-    const cloud = grantableTypesForMode(false);
-    for (const t of CLOUD_ONLY_GRANT_TYPES) {
-      expect(selfHosted, `${t} is cloud-only`).not.toContain(t);
-      expect(cloud).toContain(t);
-    }
-    for (const t of SELF_HOSTED_ONLY_GRANT_TYPES) {
-      expect(cloud, `${t} is self-hosted-only`).not.toContain(t);
-      expect(selfHosted).toContain(t);
-    }
-    // Nothing is absent from BOTH modes — that would be a permanently dead type.
-    expect(new Set([...selfHosted, ...cloud]).size).toBe(GRANTABLE_RESOURCE_TYPES.length);
+  it("offers the same grant types in canonical order in both deployment modes", () => {
+    expect(CLOUD_ONLY_GRANT_TYPES).toEqual([]);
+    expect(SELF_HOSTED_ONLY_GRANT_TYPES).toEqual([]);
+    expect(grantableTypesForMode(true)).toEqual(GRANTABLE_RESOURCE_TYPES);
+    expect(grantableTypesForMode(false)).toEqual(GRANTABLE_RESOURCE_TYPES);
   });
 
-  it("mode filtering preserves canonical display order", () => {
-    for (const list of [grantableTypesForMode(true), grantableTypesForMode(false)]) {
-      const canonical = GRANTABLE_RESOURCE_TYPES.filter((t) => list.includes(t));
-      expect(list).toEqual(canonical);
-    }
-  });
-
-  it("sensitive types are grantable — flagging is a UI concern, not a gate", () => {
-    for (const t of SENSITIVE_GRANT_TYPES) expect(isGrantableResourceType(t)).toBe(true);
+  it("keeps audit as the only sensitive grant", () => {
+    expect(SENSITIVE_GRANT_TYPES).toEqual(["audit"]);
+    expect(isGrantableResourceType("audit")).toBe(true);
   });
 
   it("self-escalation and un-toolable types stay ungrantable", () => {

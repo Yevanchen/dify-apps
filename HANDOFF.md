@@ -16,7 +16,7 @@
 | 编号 | 范围 | 确认决定 |
 | --- | --- | --- |
 | D1 | 统一应用列表 | 主入口为 `/apps`。`/` 和 `/projects` 显示完全相同的列表，合并代码仓与模板服务，详情继续兼容 `/projects/[id]`。移除 `HomeAppsCard` 按 `isApp` 筛选并引向 `/apps/new` 的旧入口。统一视图保留 `CliMcpQuickConnect` 和通过 `openship.json` 打开 `ConfigDiff` 的入口。 |
-| D2 | 清理内页 | 移除 `HelpMenu`（Support、Report issue、Feedback、Docs、Community）、硬编码的 `openship.io/docs` 链接、`oblien` / OpenShip Cloud 推销入口和自托管版账单轮询。项目详情隐藏 `Actions`，`/settings` 隐藏 `Assistant`、`Chat apps`、`Email`、`Cloud`、`ProductView` / `MailMode`。禁用跳往 `/assistant` 的 `InvestigationLink`。 |
+| D2 | 清理内页 | 移除 `HelpMenu`（Support、Report issue、Feedback、Docs、Community）、硬编码的 `openship.io/docs` 链接、`oblien` / OpenShip Cloud 推销入口和自托管版账单轮询。云服务商目录移除 `oblien`，保留 7 家 BYOC 云服务商。项目详情隐藏 `Actions`，`/settings` 隐藏 `Assistant`、`Chat apps`、`Email`、`Cloud`、`ProductView` / `MailMode`。禁用跳往 `/assistant` 的 `InvestigationLink`。 |
 | D3 | 统一命名 | 列表标题用 `Apps` / `应用`，主按钮用 `New App` / `新建应用`。`/library` 首个页签改为 `Templates` / `模板`，另加 `CLI & MCP` 快捷入口。清除 `/login` 和在用页面的 OpenShip 品牌文案，保留 `openship.json` 和 `openship` CLI 技术标识。 |
 | D4 | 接通隧道与修复误脱敏 | 在 `/servers` 的 `SshTransportField` 中开放 `"tunnel"`。修复短值或非敏感环境变量引起的日志误遮盖，以及 `ConfigDiff` 遮盖全部 `env` 条目的问题。非敏感项应可读，密钥仍须脱敏。 |
 | D5 | 决策归属 | `Yevanchen/dify-apps` 是产品和决策的唯一依据。达成共识后才将结果同步至 `Mairuis/dify-entrepreneur-meta` 的静态橱窗 `Dify-Apps.html`，不再要求两套界面逐像素一致。 |
@@ -26,6 +26,26 @@
 | D9 | 侧栏 | 保留原生 `Sidebar` 的 DOM 结构，通过 `dify-theme-bridge.css` 应用 Dify Token，减少合并上游代码时的冲突。 |
 | D10 | Portal 入口 | Dify Portal 上游契约就绪前，路由保护中的 Dify Portal SSO（ForwardAuth）和左下角账号菜单中的 Dify Portal 链接均禁用并标注 `Coming soon`。通用 ForwardAuth 引擎仍可通过 API 或环境变量配置。 |
 | D11 | 企业集群 | 当前 OpenShip 底座不支持接入企业已有的 Kubernetes（K8s）或 EKS 集群。后续阶段再讨论，本期不承诺 EKS 支持。 |
+
+### 2026-12-30 补齐 · 概念对齐收口（W1–W7）与验证
+
+- **W1（监控页遗留链接）**：`AutomaticMonitoringCard.tsx` 移除 `/jobs` 链接；`IssueRow.tsx` 屏蔽 7 类已裁路由前缀（邮件组件故障改为跳转 `/servers/:id?tab=components`）。
+- **W2（顶层退役路由重定向）**：`apps/dashboard/src/proxy.ts` 重定向 14 个退役前缀（已登录时 `/resources` → `/backups`，其余 13 个 → `/apps`；未登录时统一 `/login` 且不带 `returnTo`），从 `PUBLIC_ROUTES` 移除 `/r/` 与 `/cloud-billing`，并将旧 `openship-product-view=mail` Cookie 强制映射为 `"platform"`。
+- **W3（授权类型与 MCP 工具裁剪）**：`packages/core/src/access-grants.ts` 从 `GRANTABLE_RESOURCE_TYPES` 移除 `mail_server`、`job`、`cloud`、`billing`（保留 `ResourceType` 与 `ORG_SINGLETON_RESOURCE_TYPES` 兼容存量授权）；`apps/api/src/modules/mcp/mcp-tools.ts` 从 `getMcpTools()` 排除 17 个已裁模块（另防御性排除 `cloud`/`mail-server`）；同步更新 `apps/dashboard/src/components/permissions/*`。
+- **W4（上游更新与镜像隔离）**：`advisory-feed.ts` 默认关闭 `oblien/openship` 上游发布轮询（仅接受 `OPENSHIP_UPSTREAM_RELEASE_CHECK=true`，保留工作负载 CVE 公告）；移除 `useUpdates.ts`、`AdvisoryBanner.tsx`、`UpdateCenter.tsx`、`CopyCommand.tsx`、`UpdatesTab.tsx`、`IssueRow.tsx` 的 `openship update` 升级入口；`mcp-prompts.ts` 改为向组织管理员报告；`provision-instance.ts` 在缺少 `DIFY_APPS_API_IMAGE` 或 `DIFY_APPS_DASHBOARD_IMAGE` 时返回 `503`。
+- **W5（审计筛选）**：`AuditLog.tsx` 隐藏 `billing` 筛选页签，旧 `?category=billing` 回退到 `"all"`。
+- **W6（Mail 模式与舰队残留）**：锁定 `product-view.ts` / `server/product-view.ts` 为 `"platform"`；清理 `sidebar.tsx`、`page.tsx`、`projects/[id]/[[...slug]]/page.tsx`、`servers/page.tsx`、`InfraFleetCard.tsx`、`useInfraFleet.ts` 中的 Mail 分支与统计，在混合设备上保护批量操作；更新 10 语言 `locales/*/settings.json` 的基础设施说明文案。
+- **W7（设置页与导航文案）**：`settings/page.tsx` 移除 `<InstanceLocation />`；10 语言 `locales/*/dashboard.json` 的 `nav.cliMcp` 对齐 `nav.sections.cliMcp`。
+- **离线画廊同步**：`demo/Dify-Apps.html` 已同步为 `3,268,559` 字节新版（7 家 BYOC 云服务商，已移除 `oblien`）。
+- **验证结果（本地 `main`，未推送）**：
+  - `bun run lint`：**24/24** 包通过
+  - `bun run errors:check`：**0** 未登记错误边界
+  - `node apps/dashboard/scripts/check-i18n.mjs`：`missing: 0, extra: 0, untranslated: 383`（与基线 `89d55e25a` 一致，0 新增回归）
+  - `NODE_OPTIONS="--no-webstorage" bun run --cwd apps/dashboard test`：**463/463** 文件，**5,653/5,653** 用例通过
+  - `packages/core`（`src/access-grants.test.ts`）：**1/1** 文件，**5/5** 用例通过
+  - `packages/platform`（`src/engine/modules/updates`）：**3/3** 文件，**41/41** 用例通过
+  - `apps/api` 定向回归：**29/29** 文件，**473/473** 用例通过（含跨 worker 联调 `mint-org-binding.test.ts` 12/12 与 `assistant.integration.test.ts` 66/66）
+- **范围外已知残留**：`apps/desktop/src/main/index.ts:546`（Electron 桌面端启动检查仍访问上游，企业服务端/浏览器路径不触发）；`TeamReachabilityCard.tsx:84` 与 `GitSettings.tsx:520` 仍链向 `/settings?tab=instance&move=1`（打开后安全落到 Settings → Instance）。
 
 ---
 
@@ -292,6 +312,8 @@ git fetch upstream && git log HEAD..upstream/main --oneline          # 检查上
 - **Git 导入与模板**：4 个假 Git 仓 + `Math.random()` 生成假 commit/digest；9 个静态模板（注：**真后端现已内置 12 项离线镜像目录**，`GET /api/images` 断网返回 `source: "local"`，不再抛 `cloud-not-connected`）。
 - **拓扑 / 日志 / 监控 / 运维动作**：纯前端 SVG 拓扑与内存挂载资源；假日志数组 + `Math.sin`/`Math.cos` 生成的假 P95 曲线 + 写死 `incident: [17, 18]`；本地假重启、假回滚、假监控扫描。
 - **基础设施 / 备份 / Token / 审计**：8 家云服务商静态状态（仅品牌 Logo 为原仓真资产）；固定 CPU/内存百分比的 3 个假集群与无连通校验 / 无私钥输入的 SSH 绑定；2 个写死 S3/R2 桶与假快照恢复；`Math.random()` 假 `dsa_live_*` Token 与静态 MCP 调用流；内存审计样例。
+
+> **2026-12-30 更新**　按 Route 1 D2，Meta 离线版 `#providers` 已移除 `oblien`，保留 7 家 BYOC 云服务商。验收时应看到 7 家 BYOC 云服务商、7 个可离线加载的品牌 Logo，概览总数为 7。上面的 8 家是 12 月 29 日审计时的数量。
 
 ### 9.3 产品仓 `Yevanchen/dify-apps`（Next.js Dashboard + API）实查快照（2026-12-29）
 

@@ -1348,9 +1348,9 @@
   },
   "infrastructure": {
     "title": "Componentes da plataforma",
-    "description": "Como os contêineres de edge e e-mail nos seus servidores são mantidos atualizados",
+    "description": "Como os contêineres de edge nos seus servidores são mantidos atualizados",
     "autoUpdateLabel": "Atualizar automaticamente a infraestrutura do servidor",
-    "autoUpdateDesc": "Quando este plano de controle for atualizado, atualiza automaticamente os contêineres de edge e e-mail nos seus servidores conectados. Desativado por padrão — caso contrário, as atualizações são sinalizadas para aplicar com um clique em cada servidor.",
+    "autoUpdateDesc": "Quando este plano de controle for atualizado, atualiza automaticamente os contêineres de edge nos seus servidores conectados. Desativado por padrão — caso contrário, as atualizações são sinalizadas para aplicar com um clique em cada servidor.",
     "autoScanLabel": "Escanear a infraestrutura do servidor automaticamente",
     "autoScanDesc": "Verifica seus servidores silenciosamente quando você abre a página de Servidores ou a página inicial, para que um edge parado ou ausente seja sinalizado sem um escaneamento manual. Ativado por padrão — apenas detecta, nunca altera nada.",
     "attentionOne": "1 componente precisa de atenção",

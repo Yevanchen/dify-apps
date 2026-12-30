@@ -47,6 +47,7 @@ vi.mock("@repo/platform/engine/config/env", () => ({ env: { CLOUD_MODE: false } 
 
 import { checkPermission, checkPermissionOnResource, ORG_SINGLETON_RESOURCES } from "../../src/lib/permission";
 import { GRANTABLE_RESOURCE_TYPES } from "../../src/lib/grantable-types";
+import { validateGrants } from "@repo/platform/engine/modules/tokens/token.service";
 
 type G = { resourceType: string; resourceId: string; permissions: string[] };
 
@@ -117,17 +118,17 @@ describe("anything the mint accepts, the token can use", () => {
 });
 
 describe("the asymmetry that caused this, pinned", () => {
-  it('a non-grantable org-singleton is rejected at MINT too, so the gap cannot reopen quietly', async () => {
-    // These two are org-singletons that stay OFF the grantable surface for reasons
-    // that outlive this test: `permissions` would let a grantee widen its own
-    // access, and `terminal` has only WebSocket routes no tool can reach. If either
-    // is ever added, the satisfiability ratchet forces proof it works first.
-    //
-    // This used to name `settings`, which is now grantable — the whole point of the
-    // change was that its enforcement already worked and only the grant was missing.
-    expect(GRANTABLE_RESOURCE_TYPES).not.toContain("permissions");
-    expect(GRANTABLE_RESOURCE_TYPES).not.toContain("terminal");
-  });
+  it.each(["permissions", "terminal", "mail_server", "job", "cloud", "billing"])(
+    "rejects %s when minting a PAT or MCP grant even for an owner",
+    async (resourceType) => {
+      expect(GRANTABLE_RESOURCE_TYPES).not.toContain(resourceType);
+      const { resourceId } = grantFor(resourceType);
+      const error = await validateGrants(minterCtx(), [
+        { resourceType, resourceId, permissions: ["read"] },
+      ]);
+      expect(error).toMatchObject({ status: 400, body: { code: "INVALID_RESOURCE_TYPE" } });
+    },
+  );
 
   it("a scoped token cannot use a grant it does not hold, even for a satisfiable type", async () => {
     const ok = await checkPermission(

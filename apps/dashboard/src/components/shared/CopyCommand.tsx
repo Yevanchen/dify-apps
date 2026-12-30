@@ -7,34 +7,14 @@ import { useState } from "react";
 
 import { useI18n } from "@/components/i18n-provider";
 
-/**
- * How a self-hosted box upgrades its own control plane: the CLI reinstalls the
- * global package (CLI + bundled API + compose template), then — on a compose
- * install — repins `OPENSHIP_VERSION` and pulls the new api/dashboard/edge
- * images; on a bare install it restarts the service. One string, so every
- * surface that can't offer a working button points at the same command.
- */
-export const SELF_UPDATE_COMMAND = "openship update";
+/** Compatibility exports for legacy callers. Enterprise images have no CLI upgrade. */
+export const SELF_UPDATE_COMMAND = "";
 
 export function SelfUpdateCommand() {
-  const { t } = useI18n();
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <CopyCommand command={SELF_UPDATE_COMMAND} />
-      <span className="text-xs text-muted-foreground">{t.widgets.updates.useExternalTerminal}</span>
-    </div>
-  );
+  return null;
 }
 
-/**
- * A command the operator has to run themselves, as a click-to-copy chip.
- *
- * Some updates genuinely can't be driven from the browser: a self-hosted box
- * upgrades its own control plane through the CLI, and the API refuses a redeploy
- * of it outright (`build.service.ts`). The honest UI there is the exact command,
- * not a button that cannot work — so every surface that would otherwise offer a
- * dead "Update" action renders this instead.
- */
+/** A command the operator can copy to their terminal. */
 export default function CopyCommand({
   command,
   className = "",
@@ -44,6 +24,7 @@ export default function CopyCommand({
 }) {
   const { t } = useI18n();
   const [copied, setCopied] = useState(false);
+  if (!command) return null;
 
   const copy = async () => {
     try {

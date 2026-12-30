@@ -36,13 +36,8 @@ import { gitProviderForGrant, gitProviderDefinition } from "@repo/core";
  *     three named levels below a lossless view of the underlying arrays.
  *   - GitHub is default-deny; the grant's resourceId is the account LOGIN, not an
  *     installation id (github-access.ts:113), and ["read"] is enough to deploy.
- *   - A PLATFORM grant (job, notifications, analytics, settings, updates, cloud,
- *     audit, billing) names a whole feature and is only valid at resourceId "*".
- *     The wildcard arm of `checkPermission` authorizes it there, cumulatively by
- *     verb. This file previously claimed billing/audit "authorize NOTHING for a
- *     scoped principal in any form" and withheld them from this screen on that
- *     basis — the claim was false (see permission-grant-satisfiability.test.ts,
- *     "the billing/audit fix"), so they are offered here now, flagged sensitive.
+ *   - A platform grant names a whole feature at resourceId "*". The wildcard
+ *     arm of `checkPermission` authorizes it there, cumulatively by verb.
  *   - Every grant is re-validated ⊆ the consenting user's own access; the first
  *     one that isn't returns 403 GRANT_EXCEEDS_ACCESS naming it, which is what
  *     `dropRejectedGrant` parses.
@@ -54,7 +49,6 @@ import {
   capabilityAction,
   grantableTypesForMode,
   isCapability,
-  isSensitiveGrantType,
   type Capability,
 } from "@repo/core";
 import type { Permission, PickerGrant, ResourceType } from "@/lib/api";
@@ -76,16 +70,7 @@ export function isUnscopedTemplate(id: AccessTemplateId): boolean {
   return UNSCOPED_TEMPLATES.has(id);
 }
 
-/**
- * Resource types this screen offers, in canonical order, mode-filtered.
- *
- * Now the same set every other access surface offers. `billing`/`audit` used to be
- * withheld here on the stated grounds that a scoped grant on them "authorizes
- * NOTHING in any form" — that was false: the wildcard arm of `checkPermission`
- * authorizes them at "*", and `permission-grant-satisfiability.test.ts` proves it.
- * They are flagged sensitive in the UI instead, which is the honest control. An
- * agent that can read the audit log can review its own actions, which is the point.
- */
+/** Offer the same grant types, in the same order, as member and token editors. */
 export function grantableTypes(selfHosted: boolean): ResourceType[] {
   return grantableTypesForMode(selfHosted);
 }
@@ -94,12 +79,7 @@ export function grantableTypes(selfHosted: boolean): ResourceType[] {
  * Types kept out of the primary tab strip: infrastructure, not a project or its
  * repo. Granting one is a broader decision than scoping an agent to a project.
  *
- * These unlock FEWER MCP tools than their breadth suggests, because tool coverage
- * is a per-route opt-in and the infrastructure modules are still being annotated:
- * today `backup_destination` reaches two read tools and `server`/`mail_server`
- * reach none. The grant is still meaningful — the same bearer authorizes the
- * corresponding REST routes — so they stay available, and each new annotated
- * route widens what they reach without any change here.
+ * The same grants also authorize REST routes that are not available as MCP tools.
  */
 export const ADVANCED_TYPES: ReadonlySet<ResourceType> = new Set(INFRASTRUCTURE_GRANT_TYPES);
 
@@ -488,7 +468,7 @@ export function capabilityDigest(selection: AccessSelection): CapabilityDigest {
   const github = live.filter(
     (g) => gitProviderForGrant(g.resourceType),
   );
-  const servers = live.filter((g) => g.resourceType === "server" || g.resourceType === "mail_server");
+  const servers = live.filter((g) => g.resourceType === "server");
   const backups = live.filter((g) => g.resourceType === "backup_destination");
   const writable = (gs: PickerGrant[]) => gs.some((g) => g.permissions.some(writes));
 

@@ -1,137 +1,57 @@
 "use client";
 
-import { reportCaughtError as observeCaughtError } from "@repo/core/diagnostics";
-import { Icon as UiIcon } from "@repo/ui/icons";
-
-/**
- * Settings → Updates. Update/advisory status + user controls, for the desktop
- * app and self-hosted servers. Security posture is explicit: auto-update is OFF
- * by default, notifications can be muted, and everything is pulled from GitHub
- * only (see the disclosure) — nothing pushes to the install.
- */
-
-import { useCallback, useEffect, useState } from "react";
+import { interpolate, useI18n } from "@/components/i18n-provider";
+import { SkeletonBlock } from "@/components/ui/Skeleton";
+import { useSecurityBannerPreference } from "@/components/updates/useSecurityBannerPreference";
+import { useUpdates } from "@/components/updates/useUpdates";
+import type { Locale } from "@/i18n";
+import { DIFY_APPS_BRAND } from "@/lib/product-view";
 import { SettingsSection } from "./SettingsSection";
 import { SettingsToggleRow } from "./SettingsToggleRow";
-import { useUpdates } from "@/components/updates/useUpdates";
-import { SelfUpdateCommand } from "@/components/shared/CopyCommand";
-import { useI18n, interpolate } from "@/components/i18n-provider";
+
+const releaseNote: Record<Locale, string> = {
+  en: "Your administrator manages updates through enterprise image releases.",
+  ar: "يدير المسؤول التحديثات عبر إصدارات صور الحاويات الخاصة بالمؤسسة.",
+  es: "El administrador gestiona las actualizaciones mediante versiones de imágenes empresariales.",
+  fr: "Votre administrateur gère les mises à jour via les versions des images d’entreprise.",
+  de: "Ihr Administrator verwaltet Updates über neue Versionen der Unternehmensimages.",
+  pt: "O administrador gerencia as atualizações por meio de versões de imagens corporativas.",
+  ja: "管理者が企業向けコンテナイメージのリリースを通じて更新を管理します。",
+  zh: "管理员通过发布企业版镜像统一更新。",
+  tr: "Yöneticiniz güncellemeleri kurumsal imaj sürümleriyle yönetir.",
+  ru: "Администратор управляет обновлениями через выпуски корпоративных образов.",
+};
 
 export function UpdatesTab() {
-  const { t } = useI18n();
-  const { state, muted, desktop, mode, setMuted, startDesktopUpdate, refresh } = useUpdates();
-  const [autoUpdate, setAutoUpdate] = useState(false);
-  const [checking, setChecking] = useState(false);
-
-  useEffect(() => {
-    if (!desktop) return;
-    void window.desktop?.config
-      ?.get<boolean | undefined>("autoUpdate")
-      .then((v) => setAutoUpdate(v === true))
-      .catch((diagnosticFailure) => {
-        observeCaughtError(diagnosticFailure, "dashboard/app/(dashboard)/settings/_components/UpdatesTab");
-      });
-  }, [desktop]);
-
-  const toggleAuto = useCallback((v: boolean) => {
-    setAutoUpdate(v);
-    void window.desktop?.config?.set("autoUpdate", v);
-  }, []);
-
-  const checkNow = useCallback(() => {
-    setChecking(true);
-    refresh();
-    setTimeout(() => setChecking(false), 1200);
-  }, [refresh]);
-
-  const upToDate = state && !state.updateAvailable;
-
+  const { locale, t } = useI18n();
+  const { state } = useUpdates();
+  const banners = useSecurityBannerPreference();
+  const security = t.projectSettings.securityAdvisories;
   return (
-    <div className="space-y-6">
-      <SettingsSection
-        icon={"refresh"}
-        title={t.settings.updates.title}
-        description={t.settings.updates.description}
-      >
-        {/* Status */}
-        <div className="flex items-center justify-between gap-4 rounded-xl border border-border/50 bg-background px-4 py-3">
-          <div className="flex items-center gap-3">
-            <div className={`flex size-9 items-center justify-center rounded-xl ${upToDate ? "bg-success-bg text-success" : "bg-primary/10 text-primary"}`}>
-              {upToDate ? <UiIcon name="check-circle" className="size-[18px]" /> : <UiIcon name="download" className="size-[18px]" />}
-            </div>
-            <div>
-              <p className="text-[14px] font-medium text-foreground">
-                {!state
-                  ? t.settings.updates.checking
-                  : state.updateAvailable
-                    ? interpolate(t.settings.updates.available, { version: state.latestVersion ?? "" })
-                    : t.settings.updates.upToDate}
-              </p>
-              <p className="text-[12px] text-muted-foreground">
-                {state?.currentVersion ? interpolate(t.settings.updates.current, { version: state.currentVersion }) : ""}
-                {state?.updateAvailable && !desktop ? t.settings.updates.rerunToUpdate : ""}
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            {/* Self-hosted: the upgrade runs on the host, so hand over the exact
-                command. The line above only said "re-run your install". */}
-            {state?.updateAvailable && mode === "selfhosted" && (
-              <SelfUpdateCommand />
-            )}
-            {state?.updateAvailable && desktop && (
-              <button
-                type="button"
-                onClick={startDesktopUpdate}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-foreground px-3 py-1.5 text-[13px] font-medium text-background transition-opacity hover:opacity-90"
-              >
-                <UiIcon name="download" className="size-3.5" />
-                {t.settings.updates.updateNow}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={checkNow}
-              disabled={checking}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-border/60 bg-muted/30 px-3 py-1.5 text-[13px] font-medium text-foreground transition-colors hover:bg-muted/50 disabled:opacity-60"
-            >
-              {checking ? <UiIcon name="spinner" className="size-3.5 animate-spin" /> : <UiIcon name="refresh" className="size-3.5" />}
-              {t.settings.updates.checkNow}
-            </button>
-          </div>
-        </div>
-
-        {/* Controls */}
-        <div className="mt-5 space-y-4">
-          {desktop && (
-            <SettingsToggleRow
-              checked={autoUpdate}
-              onChange={toggleAuto}
-              label={t.settings.updates.autoUpdateLabel}
-              description={t.settings.updates.autoUpdateDesc}
-            />
-          )}
-          <SettingsToggleRow
-            checked={!muted}
-            onChange={(v) => setMuted(!v)}
-            label={t.settings.updates.notificationsLabel}
-            description={t.settings.updates.notificationsDesc}
-          />
-        </div>
-      </SettingsSection>
-
-      {/* Security disclosure */}
-      <SettingsSection
-        icon={"shield-check"}
-        title={t.settings.updates.securityTitle}
-        description={t.settings.updates.securityDescription}
-        iconBg="bg-success-bg"
-        iconColor="text-success"
-      >
-        <p className="text-[13.5px] leading-relaxed text-muted-foreground">
-          {t.settings.updates.security1} <span className="font-medium text-foreground">{t.settings.updates.securityOnlyGithub}</span> {t.settings.updates.security2}{t.settings.updates.security3} <span className="font-medium text-foreground">{t.settings.updates.securityPulls}</span> {t.settings.updates.security4}
-        </p>
-      </SettingsSection>
-    </div>
+    <SettingsSection
+      icon="refresh"
+      iconBg="bg-muted"
+      iconColor="text-muted-foreground"
+      title={t.settings.updates.title}
+      description={releaseNote[locale]}
+      action={
+        !state ? (
+          <SkeletonBlock className="h-4 w-36" />
+        ) : (
+          <span className="break-all text-sm font-medium text-foreground">
+            {interpolate(t.settings.updates.current, {
+              version: `${DIFY_APPS_BRAND} ${state.currentVersion || "—"}`,
+            })}
+          </span>
+        )
+      }
+    >
+      <SettingsToggleRow
+        checked={banners.enabled}
+        onChange={banners.setEnabled}
+        label={security.showBanners}
+        description={security.bannerDescription}
+      />
+    </SettingsSection>
   );
 }

@@ -90,7 +90,7 @@ export interface McpPrincipal {
    * from `{server,"S1"}`, and only the former satisfies a collection op — so it
    * cannot mirror the wildcard arm of `checkPermission`. Carrying the permissions
    * (not just the type) is what lets this filter answer the verb question the arm
-   * answers: a `{job,"*",[read]}` grant lists the job GETs and hides `post_jobs`.
+   * answers: a `{audit,"*",[read]}` grant lists audit GETs and hides audit writes.
    *
    * REQUIRED, unlike `sourceCapabilities`: an omitted map would silently deny
    * every collection tool, and a filter that quietly under-advertises is the same
@@ -119,12 +119,35 @@ export interface McpPrincipal {
 }
 
 /**
- * Modules that must NEVER be tools even if a route is mistakenly annotated —
- * credential/auth surfaces. `tokens` in particular would let a full-access MCP
- * token mint a fresh PAT and escape its own scope. Everything else is gated by
- * opt-in (no `mcp` block → not a tool), so this stays minimal.
+ * Never export authentication or token management, even on an annotated route.
+ * A full-access MCP token could otherwise mint a fresh PAT and escape its scope.
+ * Also exclude upstream modules outside Dify Apps, regardless of deployment mode
+ * or caller privileges. Both tools/list and tools/call use this registry.
  */
-const HARD_DENY = new Set(["tokens", "auth", "mcp"]);
+const HARD_DENY = new Set([
+  "tokens",
+  "auth",
+  "mcp",
+  "actions",
+  "actions-oidc",
+  "actions-runtime",
+  "assistant",
+  "assistant-agents",
+  "assistant-automations",
+  "billing",
+  "billing-local",
+  "billing-plans",
+  "chat-apps",
+  "cloud",
+  "cloud-local",
+  "cloud-saas",
+  "cloud-support",
+  "cloud-support-local",
+  "jobs",
+  "mail", // Both self-hosted and managed mail register as "mail".
+  "mail-server",
+  "referrals",
+]);
 
 function includeRoute(route: RegisteredRoute): boolean {
   const spec = route.spec;
@@ -232,9 +255,7 @@ export function getMcpTools(): McpToolDef[] {
   cached = routes
     .filter(includeRoute)
     .filter((route) => {
-      // Mode-specific billing routers share a method/path and handler contract.
-      // Importing public plans registers the Cloud router even on self-hosted
-      // instances. Advertise the endpoint once, never an order-dependent _2 tool.
+      // Mode-specific routers can register the same endpoint more than once.
       const key = `${route.method} ${route.path.replace(/\/+$/, "")}`;
       if (endpoints.has(key)) return false;
       endpoints.add(key);
@@ -278,7 +299,7 @@ export function getMcpTools(): McpToolDef[] {
           // in the path. GitHub repository paths are the singleton exception:
           // their shared operations authorize the named repository/account.
           // A top-level :list still requires a wildcard when its path contains
-          // a catalog/mail-server ID. Conditional singletons use the same
+          // a catalog ID. Conditional singletons use the same
           // resource-ID parameter mapping as requirePermission.
           // A `collectionProject` route is org-wide in SHAPE (no :id) but scoped
           // in EFFECT — its handler authorizes the project named in the body, so
@@ -392,11 +413,8 @@ export function filterToolsForPrincipal(
       // authority (`permitsAction`) as the wildcard arm of `checkPermission`, so
       // "is listed" and "can call" cannot drift.
       //
-      // This is verb-aware where the old org-singleton-only test was not: it
-      // advertised any singleton tool whose type had a grant, so a
-      // `{job,"*",[read]}` token was shown `post_jobs` (job:write) and got a 404
-      // on calling it. It also no longer hard-denies non-singleton collections —
-      // a `{server,"*",read}` token can genuinely enumerate servers now.
+      // A read-only audit grant cannot authorize an audit write. A server
+      // wildcard with read access can enumerate the server collection.
       //
       // A per-id grant still fails here, correctly: `wildcardGrants` holds only
       // resourceId "*" rows.

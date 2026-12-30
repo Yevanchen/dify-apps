@@ -10,7 +10,6 @@ import { parseThemeCookie, THEME_COOKIE, THEME_HEADER } from "@/lib/theme-cookie
 // case to skip the layout fetch.
 
 const PUBLIC_ROUTES = [
-  "/r/",
   "/login",
   "/two-factor",
   "/register",
@@ -33,10 +32,24 @@ const PUBLIC_ROUTES = [
   // the complete authorize query and the login handoff.
   "/mcp/authorize",
   "/accept-invite",
-  // This route validates the session itself and preserves the organization
-  // through login; the generic redirect below would discard the billing link.
-  "/cloud-billing",
 ];
+
+const RETIRED_ROUTES = [
+  ["/resources", "/backups"],
+  ["/emails", "/apps"],
+  ["/assistant", "/apps"],
+  ["/billing", "/apps"],
+  ["/referrals", "/apps"],
+  ["/support", "/apps"],
+  ["/actions", "/apps"],
+  ["/jobs", "/apps"],
+  ["/domains", "/apps"],
+  ["/scale", "/apps"],
+  ["/apps/new/mail", "/apps"],
+  ["/deploy/mail", "/apps"],
+  ["/cloud-billing", "/apps"],
+  ["/r", "/apps"],
+] as const;
 
 const SESSION_COOKIE_SUFFIX = ".session_token";
 
@@ -52,9 +65,14 @@ export function proxy(req: NextRequest) {
   // enforced by the API process, which returns 401 rather than a redirect.
   if (pathname.startsWith("/api/")) return NextResponse.next();
 
-  const isPublic = pathname === "/connections/callback" || PUBLIC_ROUTES.some((r) => pathname.startsWith(r));
   const hasCookie = req.cookies.getAll().some((c) => c.name.endsWith(SESSION_COOKIE_SUFFIX));
+  const replacement = RETIRED_ROUTES.find(
+    ([prefix]) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  )?.[1];
+  // Retired links must never become a login continuation.
+  if (replacement) return NextResponse.redirect(new URL(hasCookie ? replacement : "/login", req.url));
 
+  const isPublic = pathname === "/connections/callback" || PUBLIC_ROUTES.some((r) => pathname.startsWith(r));
   if (!hasCookie && !isPublic) {
     const url = new URL(authContinuationHref("/login", `${pathname}${search}`), req.url);
     return NextResponse.redirect(url);
@@ -81,12 +99,10 @@ export function proxy(req: NextRequest) {
   const theme = req.cookies.get(THEME_COOKIE)?.value;
   if (parseThemeCookie(theme)) requestHeaders.set(THEME_HEADER, theme!);
 
-  // Same trick for the per-user product view (full platform vs Openship Mail).
-  // The (dashboard) layout resolves the rail on the server so first paint is
-  // already correct — reading it from an unreliable cookies() would flip the
-  // whole sidebar after hydration.
+  // Override legacy mail cookies explicitly: without a header, SSR reads the cookie again.
+  requestHeaders.delete(PRODUCT_VIEW_HEADER);
   const productView = req.cookies.get(PRODUCT_VIEW_COOKIE)?.value;
-  if (productView) requestHeaders.set(PRODUCT_VIEW_HEADER, productView);
+  if (productView === "mail" || productView === "platform") requestHeaders.set(PRODUCT_VIEW_HEADER, "platform");
 
   return NextResponse.next({ request: { headers: requestHeaders } });
 }
@@ -94,5 +110,9 @@ export function proxy(req: NextRequest) {
 export const config = {
   // API routes authenticate in the API process. Matching them here makes Next
   // clone/buffer uploads, truncating the stream at its middleware body limit.
-  matcher: ["/((?!api(?:/|$)|_next/static|_next/image|favicon.ico|.*\\..*).*)"],
+  matcher: [
+    "/((?!api(?:/|$)|_next/static|_next/image|favicon.ico|.*\\..*).*)",
+    // Next requires a literal matcher. Include dotted paths like /domains/example.com.
+    "/(resources|emails|assistant|billing|referrals|support|actions|jobs|domains|scale|apps/new/mail|deploy/mail|cloud-billing|r)/:path*",
+  ],
 };

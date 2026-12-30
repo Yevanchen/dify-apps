@@ -1,4 +1,5 @@
 import { createHmac, randomUUID } from "node:crypto";
+import { Type } from "@sinclair/typebox";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { Hono } from "hono";
 
@@ -1601,7 +1602,7 @@ describe("Assistant automations: persisted events → scoped agent → approval 
     await test.worker.sweep();
     return (await repos.assistantAutomations.run(test.owner, run.id))!;
   }
-  it("offers a read-only MCP activation review, then enables the exact batch only from a user session", async () => {
+  it("excludes assistant routes from MCP tools while keeping user-session activation atomic", async () => {
     const test = await setup({ enabled: false });
     const second = await data(test.owner, "POST", "/automations", {
       ...test.config,
@@ -1610,25 +1611,10 @@ describe("Assistant automations: persisted events → scoped agent → approval 
     });
     const connection = (await repos.assistant.connection(test.owner))!;
     const token = (await repos.oauth.findClientToken(test.owner.userId, connection.clientId))!;
-    const definition = getMcpTools().find(
-      (tool) => tool.path === "/api/assistant/automation-activation-review",
-    )!;
-    expect(definition.name).toBe("post_assistant_automation_activation_review");
-    expect(definition.annotations.readOnlyHint).toBe(true);
-    expect(getMcpTools().some((tool) => tool.path === "/api/assistant/automation-activation")).toBe(
-      false,
-    );
-    const prepared = await dispatchTool(
-      definition,
-      {
-        organizationId: test.owner.organizationId,
-        body: { automationIds: [test.rule.id, second.id] },
-      },
-      token.accessToken,
-      { principalKind: "oauth", principalId: connection.clientId },
-    );
-    expect(prepared.status, JSON.stringify(prepared.data)).toBe(200);
-    const review = (prepared.data as any).data;
+    expect(getMcpTools().some((tool) => tool.path.startsWith("/api/assistant/"))).toBe(false);
+    const review = await data(test.owner, "POST", "/automation-activation-review", {
+      automationIds: [test.rule.id, second.id],
+    });
     expect(review).toMatchObject({
       kind: "automation_activation_review",
       organizationId: test.owner.organizationId,
@@ -2656,10 +2642,29 @@ describe("Scoped agents: shared API, MCP, native bots and task conversations", (
   async function tool(owner: Actor, method: string, path: string, args: Record<string, unknown>) {
     const connection = (await repos.assistant.connection(owner))!;
     const token = (await repos.oauth.findClientToken(owner.userId, connection.clientId))!;
-    const definition = getMcpTools().find(
-      (t) => t.method === method && t.path.replace(/\/$/, "") === path,
-    )!;
-    expect(definition, path).toBeTruthy();
+    // Dify Apps intentionally excludes assistant routes from getMcpTools().
+    expect(
+      getMcpTools().some((t) => t.method === method && t.path.replace(/\/$/, "") === path),
+      `${method} ${path} must stay excluded from MCP discovery`,
+    ).toBe(false);
+    const definition = {
+      name: `direct_${method.toLowerCase()}_${path.replace(/[^a-z0-9]+/gi, "_")}`,
+      description: "",
+      inputSchema: Type.Object({}, { additionalProperties: true }),
+      annotations: { readOnlyHint: method === "GET", destructiveHint: false, openWorldHint: false },
+      method,
+      path,
+      pathParams: [...path.matchAll(/:([a-zA-Z0-9_]+)/g)].map((m) => m[1]!),
+      hasBody: method !== "GET" && method !== "DELETE",
+      perm: {
+        root: "assistant",
+        leaf: "assistant",
+        action: method === "GET" ? "read" : "write",
+        wildcard: true,
+        grantRoot: "assistant",
+        projectCreate: false,
+      },
+    };
     return dispatchTool(
       definition,
       { organizationId: owner.organizationId, ...args },
@@ -2780,7 +2785,7 @@ describe("Scoped agents: shared API, MCP, native bots and task conversations", (
       instructions: test.input.instructions,
       notificationsMuted: true,
     });
-    expect(getMcpTools().some((t) => t.path === "/api/assistant/automations")).toBe(true);
+    expect(getMcpTools().some((t) => t.path === "/api/assistant/automations")).toBe(false);
     expect(
       getMcpTools().filter((t) =>
         /\/api\/assistant\/(providers|enable|custom-api|conversations)/.test(t.path),
@@ -2982,9 +2987,7 @@ describe("Scoped agents: shared API, MCP, native bots and task conversations", (
         arguments: { id: test.project.id, body: { name: "Not allowed" } },
       });
       recursive = await rpc(options, "tools/call", {
-        name: getMcpTools().find(
-          (t) => t.path.replace(/\/$/, "") === "/api/assistant/agents" && t.method === "POST",
-        )!.name,
+        name: "post_assistant_agents",
         arguments: { body: { ...test.input, requestId: randomUUID() } },
       });
       yield { type: "text", text: "Scoped evidence reviewed." };

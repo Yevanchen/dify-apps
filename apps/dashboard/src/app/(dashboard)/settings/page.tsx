@@ -46,7 +46,6 @@ import { TeamTab } from "./_components/TeamTab";
 import { NotificationsTab } from "./_components/NotificationsTab";
 import { Connections } from "./_components/Connections";
 import { DataTransferTab } from "./_components/DataTransferTab";
-import { InstanceLocation } from "@/components/instance/InstanceLocation";
 import {
   SettingsSidebar,
   SettingsMobileTabs,
@@ -169,20 +168,6 @@ function SettingsPageInner() {
 
           {activeTab === "instance" && (
             <>
-              {selfHosted && (
-                <InstanceLocation
-                  moveRequested={searchParams.get("move") === "1"}
-                  onMoveOpened={() => {
-                    const url = new URL(window.location.href);
-                    url.searchParams.delete("move");
-                    window.history.replaceState(
-                      window.history.state,
-                      "",
-                      `${url.pathname}${url.search}${url.hash}`,
-                    );
-                  }}
-                />
-              )}
               <InstanceInfo />
               {/* Updates to this install — not on the SaaS, where the managed
                   cloud has nothing for the user to update. */}

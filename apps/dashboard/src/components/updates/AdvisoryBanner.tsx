@@ -4,7 +4,6 @@ import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Icon as UiIcon } from "@repo/ui/icons";
 import { useI18n, interpolate } from "@/components/i18n-provider";
-import { SelfUpdateCommand } from "@/components/shared/CopyCommand";
 import DropdownMenu from "@/components/ui/DropdownMenu";
 import { RuntimeSecurityDialog } from "./RuntimeSecurityDialog";
 import { useSecurityBannerPreference } from "./useSecurityBannerPreference";
@@ -26,13 +25,19 @@ const SEVERITY = {
   info: { border: "border-primary/30", bg: "bg-primary/10", fg: "text-primary", Icon: "info" },
 } as const;
 
+function isUpstreamLink(url: URL | null) {
+  if (!url) return false;
+  const host = url.hostname.replace(/\.$/, "");
+  return (
+    /(^|\.)(openship\.io|oblien\.com)$/.test(host) ||
+    (/(^|\.)(github\.com|githubusercontent\.com)$/.test(host) &&
+      /^\/(?:repos\/)?oblien\/openship(\/|$)/i.test(url.pathname))
+  );
+}
+
 export function ExternalLinkBtn({ href, children }: { href: string; children: React.ReactNode }) {
   const url = URL.parse(href);
-  if (
-    !url || url.protocol !== "https:" ||
-    /(^|\.)(openship\.io|oblien\.com)$/.test(url.hostname) ||
-    (url.hostname === "github.com" && /^\/oblien\/openship(\/|$)/i.test(url.pathname))
-  ) return null;
+  if (!url || url.protocol !== "https:" || isUpstreamLink(url)) return null;
   return (
     <a
       href={href}
@@ -60,20 +65,13 @@ export function AdvisoryBanner({
   const router = useRouter();
   const securityBanners = useSecurityBannerPreference();
   const [reviewId, setReviewId] = useState<string | null>(null);
-  const {
-    state,
-    runtimeAdvisories,
-    desktop,
-    mode,
-    beginUpdate,
-    dismissAdvisory,
-    securityOverview,
-    refresh,
-  } = updates;
+  const { state, runtimeAdvisories, dismissAdvisory, securityOverview, refresh } = updates;
   const runtimeById = new Map(runtimeAdvisories.map((notice) => [notice.id, notice]));
-  const advisory = state?.advisories.find((item) =>
-    onViewSecurity ? runtimeById.has(item.id) : !runtimeById.has(item.id),
-  );
+  const advisory = state?.advisories.find((item) => {
+    if (onViewSecurity) return runtimeById.has(item.id);
+    if (runtimeById.has(item.id) || item.action?.kind === "update") return false;
+    return !item.action?.url || !isUpstreamLink(URL.parse(item.action.url));
+  });
   if (!advisory || (onViewSecurity && !securityBanners.enabled)) return children ?? null;
   const runtimeAdvisory = runtimeById.get(advisory.id);
   const manualReview = runtimeAdvisory?.manualReview === true;
@@ -163,24 +161,9 @@ export function AdvisoryBanner({
                 <UiIcon name="arrow-right" className="size-3.5" />
               </button>
             )}
-            {advisory.action?.kind === "open-url" && advisory.action.url ? (
+            {advisory.action?.kind === "open-url" && advisory.action.url && (
               <ExternalLinkBtn href={advisory.action.url}>{advisory.action.label}</ExternalLinkBtn>
-            ) : advisory.action?.kind === "update" && desktop ? (
-              <button
-                type="button"
-                onClick={beginUpdate}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-foreground px-3 py-1.5 text-[13px] font-medium text-background transition-opacity hover:opacity-90"
-              >
-                <UiIcon name="download" className="size-3.5" />
-                {advisory.action.label}
-              </button>
-            ) : advisory.action?.kind === "update" && mode === "selfhosted" ? (
-              // A server can't be updated from the browser — the control
-              // plane upgrades itself through the CLI. Show the command
-              // instead of dropping the action entirely, which left the
-              // operator with a critical banner and no way to act on it.
-              <SelfUpdateCommand />
-            ) : null}
+            )}
             {onViewSecurity && (
               <button
                 type="button"

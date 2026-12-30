@@ -154,7 +154,8 @@ export function isOrgSingletonResourceType(type: string): boolean {
  * it lets the grantee widen its own access — the same self-escalation reason the
  * MCP tool layer hard-denies the `tokens` module. `terminal` is withheld because
  * its only routes are WebSocket upgrades, so no grant can produce a usable
- * capability.
+ * capability. Dify Apps keeps mail servers, jobs, cloud and billing in the
+ * backend resource model for existing grants, but does not issue new ones.
  *
  * Grantable types in canonical DISPLAY order — resources first (most-used first),
  * then the platform features. Order is load-bearing: the picker's tab strip, the
@@ -168,17 +169,13 @@ export const GRANTABLE_RESOURCE_TYPES = [
   // Namespace and repository grants are authorized by their provider adapter.
   ...repositoryGrantTypes,
   "server",
-  "mail_server",
   "backup_destination",
   // Platform features, granted at resourceId "*".
-  "job",
   "notifications",
   "analytics",
   "updates",
   "settings",
-  "cloud",
   "audit",
-  "billing",
 ] as const satisfies readonly ResourceType[];
 
 export type GrantableResourceType = (typeof GRANTABLE_RESOURCE_TYPES)[number];
@@ -224,10 +221,10 @@ export const INFRASTRUCTURE_GRANT_TYPES: readonly GrantableResourceType[] =
 
 /**
  * Grantable types that carry more blast radius than the verb suggests, and are
- * flagged as such wherever they are offered. `billing` reaches payment state;
- * `audit` reaches every actor's history across the org.
+ * flagged as such wherever they are offered. `audit` reaches every actor's
+ * history across the org.
  */
-export const SENSITIVE_GRANT_TYPES: readonly GrantableResourceType[] = ["billing", "audit"];
+export const SENSITIVE_GRANT_TYPES: readonly GrantableResourceType[] = ["audit"];
 
 const SENSITIVE_SET: ReadonlySet<string> = new Set(SENSITIVE_GRANT_TYPES);
 
@@ -240,12 +237,10 @@ export function isSensitiveGrantType(type: string): boolean {
  * hosted control plane. Offering them there would be a catalog with nothing in it
  * and tools that always 404.
  */
-export const SELF_HOSTED_ONLY_GRANT_TYPES: readonly GrantableResourceType[] = [
-  "mail_server",
-];
+export const SELF_HOSTED_ONLY_GRANT_TYPES: readonly GrantableResourceType[] = [];
 
 /** Grantable types that exist only on the hosted control plane. */
-export const CLOUD_ONLY_GRANT_TYPES: readonly GrantableResourceType[] = ["billing"];
+export const CLOUD_ONLY_GRANT_TYPES: readonly GrantableResourceType[] = [];
 
 const SELF_HOSTED_ONLY_SET: ReadonlySet<string> = new Set(SELF_HOSTED_ONLY_GRANT_TYPES);
 const CLOUD_ONLY_SET: ReadonlySet<string> = new Set(CLOUD_ONLY_GRANT_TYPES);
@@ -280,38 +275,29 @@ function repositoryGrantLabels(plural: boolean) {
 export const RESOURCE_TYPE_LABELS: Record<GrantableResourceType, string> = {
   project: "Projects",
   server: "Servers",
-  mail_server: "Mail servers",
   backup_destination: "Backup destinations",
-  billing: "Billing",
   audit: "Audit log",
   ...repositoryGrantLabels(true),
-  job: "Jobs",
   notifications: "Notifications",
   analytics: "Analytics",
   settings: "Instance settings",
   updates: "Updates",
-  cloud: "Cloud",
 };
 
 /**
  * Singular label for a single grant chip or summary line. A feature grant has no
- * singular/plural distinction, so those repeat their plural form deliberately —
- * "one Jobs" reads wrong, and the row it labels is the whole feature.
+ * singular/plural distinction, so those repeat their plural form deliberately.
  */
 export const RESOURCE_TYPE_LABELS_SINGULAR: Record<GrantableResourceType, string> = {
   project: "Project",
   server: "Server",
-  mail_server: "Mail server",
   backup_destination: "Backup destination",
-  billing: "Billing",
   audit: "Audit log",
   ...repositoryGrantLabels(false),
-  job: "Jobs",
   notifications: "Notifications",
   analytics: "Analytics",
   settings: "Instance settings",
   updates: "Updates",
-  cloud: "Cloud",
 };
 
 /**
@@ -320,12 +306,9 @@ export const RESOURCE_TYPE_LABELS_SINGULAR: Record<GrantableResourceType, string
  * grantee reads this to decide, so vagueness here is a real cost.
  */
 export const PLATFORM_GRANT_DESCRIPTIONS: Partial<Record<GrantableResourceType, string>> = {
-  job: "Scheduled and on-demand jobs, including commands that run on your servers",
   notifications: "Alert channels and subscriptions",
   analytics: "Usage and resource metrics for projects and services",
   settings: "Instance-wide configuration: build defaults, deploy defaults, transfer",
   updates: "Platform update checks and applying updates",
-  cloud: "The cloud control-plane connection",
   audit: "Every action recorded for this organization, by any member",
-  billing: "Plan, payment method and invoices",
 };

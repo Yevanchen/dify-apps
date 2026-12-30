@@ -1,53 +1,62 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { isProductView, resolveProductView } from "./product-view";
+import {
+  brandNameFor,
+  isProductView,
+  PRODUCT_VIEW_COOKIE,
+  readProductViewCookie,
+  resolveProductView,
+  writeProductViewCookie,
+} from "./product-view";
+import { resolveRequestProductView } from "./server/product-view";
 
-/**
- * Both inputs are attacker-adjacent junk until proven otherwise: the cookie comes
- * from the browser and `instanceMode` from an unauthenticated /health/env. So what's
- * pinned here is (a) the precedence — per-user cookie over the instance default, in
- * BOTH directions — and (b) that only the two known values are ever returned.
- */
-
-const at = (input: Partial<Parameters<typeof resolveProductView>[0]>) =>
-  resolveProductView({ selfHosted: true, ...input });
-
-describe("resolveProductView", () => {
-  it("follows the instance default with no cookie", () => {
-    expect(at({})).toBe("platform");
-    expect(at({ instanceMode: "mail" })).toBe("mail");
+describe("Dify Apps product view", () => {
+  it.each([
+    {},
+    { instanceMode: "mail" },
+    { cookie: "mail" },
+    { cookie: "mail", instanceMode: "mail" },
+    { cookie: "platform", instanceMode: "mail" },
+    { cookie: "mail", instanceMode: "platform" },
+    { cookie: "webmail", instanceMode: "mail" },
+    { cookie: "", instanceMode: null },
+    { cookie: "Mail", instanceMode: "emails" },
+  ])("uses the platform shell for every deployment with %j", (input) => {
+    for (const selfHosted of [true, false]) {
+      expect(resolveProductView({ selfHosted, ...input })).toBe("platform");
+    }
   });
 
-  it("lets a user opt into the mail rail on a platform box", () => {
-    expect(at({ cookie: "mail" })).toBe("mail");
+  it("resolves server rendering without request data or a deployment lookup", async () => {
+    expect(await resolveRequestProductView()).toBe("platform");
+    expect(await resolveRequestProductView(null)).toBe("platform");
+    expect(await resolveRequestProductView({
+      selfHosted: true,
+      deployMode: "docker",
+      authMode: "local",
+      productMode: "mail",
+      cloudAuthUrl: "",
+      cloudApiUrl: "",
+    })).toBe("platform");
   });
 
-  it("lets a user pop out to the full platform on a mail box", () => {
-    // This direction is the load-bearing one: the webmail project lives in
-    // /projects and a failed webmail deploy has to be debuggable, so the mail
-    // rail can never be a trap.
-    expect(at({ cookie: "platform", instanceMode: "mail" })).toBe("platform");
+  it("keeps the same brand in metadata and the sidebar even for legacy views", () => {
+    expect(brandNameFor("OpenShip", "platform")).toBe("Dify Apps");
+    expect(brandNameFor("OpenShip", "mail")).toBe("Dify Apps");
   });
 
-  it("ignores a cookie that isn't a view and falls back to the instance", () => {
-    expect(at({ cookie: "webmail", instanceMode: "mail" })).toBe("mail");
-    expect(at({ cookie: "", instanceMode: "mail" })).toBe("mail");
-    expect(at({ cookie: "Mail" })).toBe("platform");
-  });
-
-  it("ignores an instanceMode that isn't a view", () => {
-    expect(at({ instanceMode: "emails" })).toBe("platform");
-    expect(at({ instanceMode: null })).toBe("platform");
-  });
-
-  it("pins the platform on the SaaS, whatever the cookie or the instance say", () => {
-    // /api/mail is localOnly, so a mail rail on cloud is a column of links that
-    // all 403. A stale cookie from a self-hosted box on the same host must not
-    // reach through.
-    expect(resolveProductView({ cookie: "mail", selfHosted: false })).toBe("platform");
-    expect(
-      resolveProductView({ cookie: "mail", instanceMode: "mail", selfHosted: false }),
-    ).toBe("platform");
+  it("ignores legacy overrides and prevents old settings callers from restoring them", () => {
+    vi.stubGlobal("document", { cookie: `${PRODUCT_VIEW_COOKIE}=mail` });
+    try {
+      expect(readProductViewCookie()).toBeNull();
+      writeProductViewCookie("platform");
+      expect(readProductViewCookie()).toBe("platform");
+      writeProductViewCookie("mail");
+      expect(readProductViewCookie()).toBeNull();
+      expect(document.cookie).toContain("max-age=0");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 

@@ -59,13 +59,9 @@ export function workspaceInstructions(workspace?: { organizationId: string | nul
   ].join("\n");
 }
 
-/**
- * Appended to every prompt: if the agent hits something that looks like an
- * Openship platform bug (not a user-input error), it should point the user at
- * the issue tracker rather than silently working around it.
- */
+/** Keep unexpected tool failures within the organization. */
 const BUG_REPORT =
-  "If an Openship tool fails unexpectedly, report the tool name, error code and a redacted reproduction at https://github.com/oblien/openship/issues. Remove tokens, passwords, environment values and other secrets from arguments and logs before sharing them.";
+  "If a tool fails unexpectedly, report the tool name, error code and a redacted reproduction to your organization's Dify Apps administrator. Remove tokens, passwords, environment values and other secrets from arguments and logs before sharing them.";
 
 const PROMPTS: PromptDef[] = [
   {
@@ -276,10 +272,7 @@ export function listPrompts() {
  * Build a `prompts/get` result for one prompt, or null if the name is unknown.
  * Returns a single user-role message carrying the resolved guidance.
  */
-export function getPrompt(
-  name: string,
-  args: Record<string, string>,
-): { description: string; messages: unknown[] } | null {
+export function getPrompt(name: string, args: Record<string, string>) {
   const prompt = PROMPTS.find((p) => p.name === name);
   if (!prompt || (prompt.localOnly && env.CLOUD_MODE)) return null;
   const text = `${workspaceInstructions()}\n\n${prompt.build(args ?? {}, toolRef)}\n\n${BUG_REPORT}`;

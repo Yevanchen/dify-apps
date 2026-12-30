@@ -26,6 +26,7 @@ const h = vi.hoisted(() => ({
   replace: vi.fn(),
   push: vi.fn(),
   servers: vi.fn(),
+  fleet: vi.fn(),
   probe: vi.fn(),
   capabilities: vi.fn(),
   clusters: vi.fn(),
@@ -66,11 +67,7 @@ vi.mock("@/hooks/useRunEvents", () => ({
     return { connected: !!path, reconnecting: false, error: null, reconnect: h.reconnect };
   },
 }));
-// Keep the actual page, platform context, tabs, and cluster overview. Managed
-// containers and their mutation modal are unrelated to navigation.
-vi.mock("@/hooks/useInfraFleet", () => ({
-  useInfraFleet: () => ({ summaries: new Map(), empty: true, counts: {attention: 0, updates: 0, healthy: 0} }),
-}));
+vi.mock("@/hooks/useInfraFleet", () => ({ useInfraFleet: h.fleet }));
 vi.mock("@/hooks/useSystemPrepareModal", () => ({
   useContainerApplyModal: () => vi.fn(),
 }));
@@ -93,6 +90,7 @@ beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   h.search = "";
   h.servers.mockResolvedValue([]);
+  h.fleet.mockReturnValue({ summaries: new Map(), empty: true, counts: { attention: 0, updates: 0, healthy: 0 } });
   h.probe.mockResolvedValue({ reachable: true });
   h.capabilities.mockResolvedValue(capabilities);
   h.clusters.mockResolvedValue([]);
@@ -415,6 +413,29 @@ it.each([true, false])("keeps Cloud spaces out of the connected-server inventory
   expect(host.textContent).toContain("Customer server");
   expect(host.textContent).not.toContain("Cloud plan capacity");
   expect(h.probe).toHaveBeenCalledExactlyOnceWith("customer-server");
+});
+
+it("shows only edge issues on server rows, including a missing edge", async () => {
+  h.servers.mockResolvedValue([
+    { id: "first", name: "First", sshHost: "192.0.2.1" },
+    { id: "second", name: "Second", sshHost: "192.0.2.2" },
+  ]);
+  h.fleet.mockReturnValue({
+    summaries: new Map([
+      ["first", { bucket: "attention", down: ["edge", "mail"], missing: [] }],
+      ["second", { bucket: "attention", down: [], missing: ["mail"], edgeAbsent: true }],
+    ]),
+    counts: { attention: 2, updates: 0, healthy: 0, stopped: 1, behind: 0, applying: 0 },
+    active: [],
+    applying: null,
+    empty: false,
+  });
+  await render();
+  const infra = baseDictionary.servers.list.infra;
+  expect(host.textContent).toContain(infra.chipEdgeDown);
+  expect(host.textContent).toContain(infra.chipEdgeMissing);
+  expect(host.textContent).not.toContain(infra.chipMailDown);
+  expect(host.textContent).not.toContain(infra.subtitle);
 });
 
 it("restores the existing servers when the user clears an empty search", async () => {

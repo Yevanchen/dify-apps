@@ -177,16 +177,35 @@ describe("each row offers the fix the server attached, and only that", () => {
     expect(html).toContain(">Check DNS<");
   });
 
-  it("sends a vanished mail engine to setup instead of offering a repair", () => {
-    const html = render(ISSUE_FIXTURES.outage!);
-    expect(html).toContain("Mail setup");
-    expect(html).toContain('href="/emails"');
+  it.each([
+    ["mail_down", "/emails"],
+    ["mail_certificate", "/emails?serverId=s3&tab=advanced"],
+  ] as const)("links the %s title and View action to server components", (kind, href) => {
+    const mail = ISSUE_FIXTURES.outage!.find((issue) => issue.kind === "mail_down")!;
+    const html = render([{ ...mail, kind, target: { ...mail.target, href } }]);
+    expect(html).not.toContain('href="/emails');
+    expect(html).not.toContain("Mail setup");
+    expect(html).not.toContain(">Fix<");
+    expect(html).toContain(">View<");
+    expect(html.match(/href="\/servers\/s3\?tab=components"/g)).toHaveLength(2);
   });
 
-  it("offers the CLI command for the control plane's own update", () => {
+  it.each(["/jobs/run", "/actions", "/billing#plan", "/assistant?chat=1", "/support", "/referrals"])(
+    "keeps the diagnosis without linking to a removed feed target %s",
+    (href) => {
+      const issue = ISSUE_FIXTURES.mixed!.find((row) => row.kind === "workload_unhealthy")!;
+      const html = render([{ ...issue, target: { ...issue.target, href } }]);
+      expect(html).toContain(issue.title);
+      expect(html).toContain(issue.message);
+      expect(html).not.toMatch(/<a\b/);
+      expect(html).not.toContain(">View<");
+    },
+  );
+
+  it("does not offer the upstream CLI command for control-plane updates", () => {
     const html = render(ISSUE_FIXTURES.advisory!);
-    expect(html).toContain("openship update");
-    expect(html).toContain("updates itself from the command line");
+    expect(html).not.toContain("openship update");
+    expect(html).not.toContain("updates itself from the command line");
   });
 
   it("falls back to a View link when a row carries no fix at all", () => {

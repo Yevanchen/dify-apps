@@ -102,7 +102,7 @@
     "catalog": "Interner Katalog",
     "managedResources": "Verwaltete Ressourcen",
     "domainsRouting": "Domains und Routing",
-    "cliMcp": "CLI, MCP und Tokens",
+    "cliMcp": "CLI und MCP",
     "targets": "Ziele und Knoten",
     "healthLogs": "Zustand und Logs"
   },

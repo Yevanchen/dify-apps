@@ -1348,9 +1348,9 @@
   },
   "infrastructure": {
     "title": "Plattformkomponenten",
-    "description": "Wie die Edge- und Mail-Container auf deinen Servern aktuell gehalten werden",
+    "description": "Wie die Edge-Container auf deinen Servern aktuell gehalten werden",
     "autoUpdateLabel": "Server-Infrastruktur automatisch aktualisieren",
-    "autoUpdateDesc": "Wenn diese Control Plane aktualisiert wird, werden die Edge- und Mail-Container auf deinen verbundenen Servern automatisch mit aktualisiert. Standardmäßig aus — andernfalls werden Updates markiert und lassen sich pro Server mit einem Klick anwenden.",
+    "autoUpdateDesc": "Wenn diese Control Plane aktualisiert wird, werden die Edge-Container auf deinen verbundenen Servern automatisch mit aktualisiert. Standardmäßig aus — andernfalls werden Updates markiert und lassen sich pro Server mit einem Klick anwenden.",
     "autoScanLabel": "Server-Infrastruktur automatisch prüfen",
     "autoScanDesc": "Prüft deine Server im Hintergrund erneut, wenn du die Server-Seite oder die Startseite öffnest, sodass ein gestoppter oder fehlender Edge ohne manuellen Scan auffällt. Standardmäßig aktiv – nur Erkennung, es wird nichts verändert.",
     "attentionOne": "1 Komponente benötigt Aufmerksamkeit",

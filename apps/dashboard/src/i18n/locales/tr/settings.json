@@ -1387,9 +1387,9 @@
   },
   "infrastructure": {
     "title": "Platform bileşenleri",
-    "description": "Sunucularınızdaki edge ve e-posta kapsayıcıları nasıl güncel tutulur",
+    "description": "Sunucularınızdaki edge kapsayıcıları nasıl güncel tutulur",
     "autoUpdateLabel": "Sunucu altyapısını otomatik güncelle",
-    "autoUpdateDesc": "Bu kontrol düzlemi güncellendiğinde, bağlı sunucularınızdaki edge ve mail konteynerlerini de otomatik olarak güncelle. Varsayılan olarak kapalı — aksi hâlde güncellemeler her sunucuda tek tıkla uygulanmak üzere işaretlenir.",
+    "autoUpdateDesc": "Bu kontrol düzlemi güncellendiğinde, bağlı sunucularınızdaki edge kapsayıcılarını da otomatik olarak güncelle. Varsayılan olarak kapalı — aksi hâlde güncellemeler her sunucuda tek tıkla uygulanmak üzere işaretlenir.",
     "autoScanLabel": "Sunucu altyapısını otomatik denetle",
     "autoScanDesc": "Sunucular sayfasını ya da ana sayfayı açtığınızda sunucularınızı sessizce yeniden denetler; böylece durmuş veya kurulu olmayan bir edge, elle denetim yapmadan işaretlenir. Varsayılan olarak açık — yalnızca algılar, hiçbir şeyi değiştirmez.",
     "attentionOne": "1 bileşen ilgi bekliyor",

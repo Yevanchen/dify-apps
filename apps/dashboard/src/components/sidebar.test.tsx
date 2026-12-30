@@ -14,6 +14,7 @@ import { WORKSPACE_NAME_CHANGED } from "@/lib/workspace-name";
 
 const mocks = vi.hoisted(() => ({
   pathname: "/monitoring",
+  productView: "platform" as "platform" | "mail",
   widePlans: false,
   cloudConnected: false,
   summary: vi.fn(),
@@ -44,10 +45,8 @@ vi.mock("@/context/AuthContext", () => ({
 }));
 vi.mock("@/context/CloudContext", () => ({ useCloud: () => ({ connected: mocks.cloudConnected }) }));
 vi.mock("@/context/PlatformContext", () => ({
-  usePlatform: () => ({ selfHosted: true, deployMode: "docker", productView: "platform" }),
+  usePlatform: () => ({ selfHosted: true, deployMode: "docker", productView: mocks.productView }),
 }));
-vi.mock("@/context/MailScopeContext", () => ({ useMailScope: () => ({}) }));
-vi.mock("@/components/mail-server-switcher", () => ({ MailServerSwitcher: () => null }));
 vi.mock("@/components/theme-provider", () => ({
   useTheme: () => ({ resolvedTheme: "light", toggle: vi.fn() }),
 }));
@@ -75,6 +74,7 @@ let host: HTMLDivElement;
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.pathname = "/monitoring";
+  mocks.productView = "platform";
   mocks.widePlans = false;
   mocks.cloudConnected = false;
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
@@ -112,7 +112,8 @@ it("keeps Support and Billing off the enterprise rail whether or not the account
   }
 });
 
-it("renders the Dify Apps brand, exact 5 primary rail links, and moves CLI & MCP, Settings, and Audit log to the account menu", async () => {
+it.each(["platform", "mail"] as const)("keeps Dify Apps navigation and the account menu for a %s preference", async (view) => {
+  mocks.productView = view;
   await render();
   expect(host.textContent).toContain("Dify Apps");
   expect(host.querySelector('a[href="/library"]')?.textContent).toBe("New App");
@@ -124,6 +125,7 @@ it("renders the Dify Apps brand, exact 5 primary rail links, and moves CLI & MCP
   const trigger = host.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')!;
   await act(async () => trigger.click());
   const portal = [...host.querySelectorAll("button")].find((button) => button.textContent.includes("Dify Portal"));
+  expect(host.textContent).toContain(baseDictionary.dashboard.user.logout);
   expect(portal?.disabled).toBe(true);
   expect(portal?.textContent).toContain("Coming soon");
   expect(host.querySelector('a[href="/settings?tab=mcp"]')?.textContent).toContain(baseDictionary.dashboard.nav.cliMcp);
@@ -185,7 +187,7 @@ async function render(props: ComponentProps<typeof Sidebar> = {}, payments = fal
   const content = <SidebarLayoutProvider><Sidebar {...props} /><PlanLayoutRequest /></SidebarLayoutProvider>;
   await act(async () =>
     root.render(
-      <I18nProvider>
+      <I18nProvider productView={mocks.productView}>
         {payments ? <DashboardPaymentsProvider><PendingCheckoutsProvider>{content}</PendingCheckoutsProvider></DashboardPaymentsProvider> : content}
       </I18nProvider>,
     ),
@@ -241,59 +243,42 @@ async function navigate(pathname: string) {
 }
 
 describe("Sidebar collapse", () => {
-  it.each([
-    ["/billing/plans", true],
-    ["/billing/overview", true],
-    ["/billing/usage", true],
-  ])("opens %s with sidebar expanded=%s on direct entry", async (pathname, expanded) => {
-    await navigate(pathname);
-    expect(sidebarToggle().getAttribute("aria-expanded")).toBe(String(expanded));
-  });
-
-  it("temporarily collapses when opening plans from Home and starts each visit compact", async () => {
+  it("keeps the normal preference on legacy billing routes even when a plan requests collapse", async () => {
     mocks.widePlans = true;
     await navigate("/");
-    expect(sidebarToggle().getAttribute("aria-expanded")).toBe("true");
     await navigate("/billing/plans");
-    expect(sidebarToggle().getAttribute("aria-expanded")).toBe("false");
+    expect(sidebarToggle().getAttribute("aria-expanded")).toBe("true");
     await act(async () => sidebarToggle().click());
-    await render();
-    expect(sidebarToggle().getAttribute("aria-expanded")).toBe("true");
-    await navigate("/billing/overview");
-    expect(sidebarToggle().getAttribute("aria-expanded")).toBe("true");
-    await navigate("/billing/plans");
+    await navigate("/apps");
     expect(sidebarToggle().getAttribute("aria-expanded")).toBe("false");
   });
 
-  it("restores a collapsed preference after manually expanding plans", async () => {
-    mocks.widePlans = true;
+  it("temporarily collapses on Scale and restores the desktop preference on exit", async () => {
+    await navigate("/");
+    expect(sidebarToggle().getAttribute("aria-expanded")).toBe("true");
+    await navigate("/scale");
+    expect(sidebarToggle().getAttribute("aria-expanded")).toBe("false");
+    await act(async () => sidebarToggle().click());
+    await navigate("/scale/details");
+    expect(sidebarToggle().getAttribute("aria-expanded")).toBe("true");
+    await navigate("/apps");
+    expect(sidebarToggle().getAttribute("aria-expanded")).toBe("true");
+    await navigate("/scale");
+    expect(sidebarToggle().getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("restores a collapsed preference after manually expanding Scale", async () => {
     await navigate("/");
     await act(async () => sidebarToggle().click());
-    expect(sidebarToggle().getAttribute("aria-expanded")).toBe("false");
-    await navigate("/billing/plans");
+    await navigate("/scale");
     await act(async () => sidebarToggle().click());
     expect(sidebarToggle().getAttribute("aria-expanded")).toBe("true");
     await navigate("/projects");
     expect(sidebarToggle().getAttribute("aria-expanded")).toBe("false");
   });
 
-  it("keeps temporary expansion separate between Scale and plans", async () => {
-    mocks.widePlans = true;
-    await navigate("/scale");
-    await act(async () => sidebarToggle().click());
-    expect(sidebarToggle().getAttribute("aria-expanded")).toBe("true");
-    await navigate("/billing/plans");
-    expect(sidebarToggle().getAttribute("aria-expanded")).toBe("false");
-    await act(async () => sidebarToggle().click());
-    await navigate("/scale");
-    expect(sidebarToggle().getAttribute("aria-expanded")).toBe("false");
-    await navigate("/");
-    expect(sidebarToggle().getAttribute("aria-expanded")).toBe("true");
-  });
-
   it("opens the mobile drawer fully without changing the desktop preference", async () => {
-    mocks.widePlans = true;
-    await navigate("/billing/plans");
+    await navigate("/scale");
     const onCloseMobile = vi.fn();
     await render({ mobileOpen: true, onCloseMobile });
     expect(sidebarToggle().getAttribute("aria-expanded")).toBe("true");
@@ -302,21 +287,6 @@ describe("Sidebar collapse", () => {
     await render();
     expect(sidebarToggle().getAttribute("aria-expanded")).toBe("false");
     await navigate("/");
-    expect(sidebarToggle().getAttribute("aria-expanded")).toBe("true");
-  });
-
-  it("waits for a wide comparison and preserves manual expansion when its layout changes", async () => {
-    await navigate("/billing/plans");
-    expect(sidebarToggle().getAttribute("aria-expanded")).toBe("true");
-    mocks.widePlans = true;
-    await render();
-    expect(sidebarToggle().getAttribute("aria-expanded")).toBe("false");
-    await act(async () => sidebarToggle().click());
-    mocks.widePlans = false;
-    await render();
-    expect(sidebarToggle().getAttribute("aria-expanded")).toBe("true");
-    mocks.widePlans = true;
-    await render();
     expect(sidebarToggle().getAttribute("aria-expanded")).toBe("true");
   });
 });

@@ -35,6 +35,9 @@ vi.mock("@/lib/api/updates", () => ({
   },
 }));
 const fetcher = vi.fn();
+const nativeCheck = vi.fn();
+const operatorNotices = (...advisories: unknown[]) =>
+  fetcher.mockImplementation(async () => Response.json({ advisories }));
 const persist = vi.fn();
 const critical = {
   id: "critical-notice",
@@ -74,13 +77,10 @@ beforeEach(async () => {
   feed.overview = { projects: [], pendingProjects: 0, unknownProjects: 0 };
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("fetch", fetcher);
-  fetcher.mockReset().mockImplementation(async (url) => {
-    if (String(url).endsWith("/latest"))
-      return new Response(JSON.stringify({ tag_name: "v99.0.0" }));
-    if (String(url).endsWith("CHANGELOG.md")) return new Response("## 99.0.0\n\nProduct notes.");
-    return new Response(JSON.stringify({ advisories: [] }));
-  });
-  check.mockReset().mockResolvedValue({ available: false, ...snapshot });
+  fetcher.mockReset();
+  operatorNotices();
+  nativeCheck.mockReset();
+  check.mockReset().mockResolvedValue({ latest: null, manifest: null });
   feed.project.mockReset();
   feed.security = null;
   persist.mockReset().mockResolvedValue(true);
@@ -88,10 +88,10 @@ beforeEach(async () => {
     isDesktop: true,
     app: { version: async () => "0.1.0" },
     config: {
-      get: async (key: string) => (key === "lastSeenVersion" ? "0.1.0" : undefined),
+      get: async () => undefined,
       set: persist,
     },
-    updates: { check },
+    updates: { check: nativeCheck },
   } as unknown as DesktopBridge;
   localStorage.clear();
   ({ useUpdates, refreshSecurityAfterDeployment } = await import("./useUpdates"));
@@ -102,7 +102,7 @@ beforeEach(async () => {
 
 describe("advisory dismissal within an app session", () => {
   beforeEach(() => {
-    check.mockResolvedValue({ ...snapshot, manifest: { advisories: [critical] } });
+    operatorNotices(critical);
   });
 
   it("dismisses a critical notice in every consumer and keeps it dismissed after navigation and refresh", async () => {
@@ -135,7 +135,7 @@ describe("advisory dismissal within an app session", () => {
     );
     await act(async () => state[1].refresh());
     await act(async () => state[0].dismissAdvisory(critical.id));
-    await act(async () => finish({ ...snapshot, manifest: { advisories: [critical] } }));
+    await act(async () => finish(snapshot));
     expect(state[0].state?.advisories).toEqual([]);
     expect(state[1].state?.advisories).toEqual([]);
   });
@@ -144,7 +144,7 @@ describe("advisory dismissal within an app session", () => {
     await mount();
     await act(async () => state[0].dismissAdvisory(critical.id));
     const next = { ...critical, id: "new-critical-notice" };
-    check.mockResolvedValue({ ...snapshot, manifest: { advisories: [critical, next] } });
+    operatorNotices(critical, next);
     await act(async () => state[0].refresh());
     expect(state[0].state?.advisories).toEqual([next]);
 
@@ -174,7 +174,7 @@ describe("advisory dismissal within an app session", () => {
 
   it("keeps a noncritical dismissal for this session even if saving the preference fails", async () => {
     const recommended = { ...critical, severity: "recommended" as const };
-    check.mockResolvedValue({ ...snapshot, manifest: { advisories: [recommended] } });
+    operatorNotices(recommended);
     persist.mockRejectedValue(new Error("Configuration store unavailable"));
     await mount();
     await act(async () => state[0].dismissAdvisory(recommended.id));
@@ -192,7 +192,7 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
-describe("release check requests (#661)", () => {
+describe("Dify Apps release isolation", () => {
   it.each([false, true])("only loads verified security for a new Cloud session (affected=%s)", async (affected) => {
     delete window.desktop;
     deployment.selfHosted = false;
@@ -202,7 +202,7 @@ describe("release check requests (#661)", () => {
       action: { kind: "open-url", label: "View release notes", url: "https://github.com/oblien/openship/releases/tag/v0.9.0" },
     };
     check.mockResolvedValue({ ...snapshot, manifest: { advisories: [release] } });
-    fetcher.mockImplementation(async () => new Response(JSON.stringify({ advisories: [release, critical] })));
+    operatorNotices(release, critical);
     if (affected) feed.overview = affectedOverview;
     await mount();
     expect(noticeRequests()).toHaveLength(0);
@@ -214,21 +214,36 @@ describe("release check requests (#661)", () => {
     expect(localStorage.length).toBe(0);
   });
 
-  it.each(["desktop", "selfhosted"])("keeps release and operator announcements for %s", async (mode) => {
+  it.each(["desktop", "selfhosted"])("keeps only operator announcements for %s", async (mode) => {
     if (mode === "selfhosted") delete window.desktop;
-    const release = { ...critical, id: "release-notice", severity: "recommended" as const };
+    const release = {
+      ...critical,
+      id: "release-notice",
+      title: "OpenShip release",
+      message: "Run openship update",
+      action: { kind: "update", label: "Update now" },
+    };
     check.mockResolvedValue({ ...snapshot, manifest: { advisories: [release] } });
-    fetcher.mockImplementation(async () => new Response(JSON.stringify({ advisories: [critical] })));
+    operatorNotices({ ...release, id: "legacy-update" }, critical);
     await mount();
     expect(noticeRequests().length).toBeGreaterThan(0);
-    expect(state[0].state?.advisories.map((notice) => notice.id)).toEqual([critical.id, release.id]);
+    expect(state[0].state?.advisories).toEqual([critical]);
+    expect(state[0].state).toMatchObject({
+      currentVersion: "0.1.0",
+      updateAvailable: false,
+      latestVersion: null,
+    });
+    expect(state[0].latest).toBeNull();
+    expect(JSON.stringify(state[0].state)).not.toMatch(/openship update|oblien\/openship/i);
+    expect(nativeCheck).not.toHaveBeenCalled();
   });
 
   it.each(["desktop", "selfhosted", "cloud"])(
-    "scopes signed control-plane advisories correctly in %s",
+    "ignores signed upstream platform notices but keeps workload findings in %s",
     async (mode) => {
       if (mode !== "desktop") delete window.desktop;
       deployment.selfHosted = mode !== "cloud";
+      feed.overview = affectedOverview;
       feed.security = {
         advisories: [
           {
@@ -243,16 +258,12 @@ describe("release check requests (#661)", () => {
         ],
       };
       await mount();
-      if (mode === "cloud") {
-        expect(check).toHaveBeenCalledOnce();
-        expect(state[0].state?.updateAvailable).toBe(false);
-        expect(state[0].state?.advisories).toEqual([]);
-      } else {
-        expect(check).toHaveBeenCalledOnce();
-        expect(state[0].state?.advisories).toEqual([
-          expect.objectContaining({ id: "security:control-plane-patch:1" }),
-        ]);
-      }
+      expect(check).toHaveBeenCalledOnce();
+      expect(state[0].state?.updateAvailable).toBe(false);
+      expect(state[0].latest).toBeNull();
+      expect(state[0].securityOverview).toEqual(affectedOverview);
+      expect(state[0].runtimeAdvisories).toHaveLength(1);
+      expect(state[0].state?.advisories).toEqual(state[0].runtimeAdvisories);
     },
   );
 
@@ -260,12 +271,14 @@ describe("release check requests (#661)", () => {
     await mount();
     expect(check).toHaveBeenCalledOnce();
     expect(releaseRequests()).toHaveLength(0);
-    expect(state[0].latest).toEqual(snapshot.latest);
-    expect(state[1].latest).toEqual(snapshot.latest);
+    expect(state[0].latest).toBeNull();
+    expect(state[1].latest).toBeNull();
+    expect(nativeCheck).not.toHaveBeenCalled();
   });
 
-  it("refreshes through the shared backend check and uses that result", async () => {
+  it("refreshes security without accepting an upstream release from an older API", async () => {
     await mount();
+    feed.overview = affectedOverview;
     check.mockResolvedValueOnce({
       available: false,
       ...snapshot,
@@ -278,7 +291,12 @@ describe("release check requests (#661)", () => {
     expect(check).toHaveBeenCalledTimes(2);
     expect(check).toHaveBeenLastCalledWith();
     expect(releaseRequests()).toHaveLength(0);
-    expect(state[0].latest?.version).toBe("100.0.0");
+    expect(nativeCheck).not.toHaveBeenCalled();
+    for (const consumer of state) {
+      expect(consumer.latest).toBeNull();
+      expect(consumer.state?.updateAvailable).toBe(false);
+      expect(consumer.securityOverview).toEqual(affectedOverview);
+    }
   });
 
   it("also coalesces overlapping manual refreshes in the web dashboard", async () => {

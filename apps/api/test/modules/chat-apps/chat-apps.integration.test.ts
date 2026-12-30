@@ -490,9 +490,9 @@ describe("Chat commands through normal OAuth and deployment routes", () => {
     await repos.chatApps.update(c.id, c.revision, { enabled: false });
     await expect(commands.handle(c, event("help"))).rejects.toThrow("disabled or changed");
   });
-  it("exposes only read-only connector discovery as MCP tools and never accepts bearer setup", async () => {
+  it("excludes chat-apps routes from MCP tools and never accepts bearer setup", async () => {
     const { getMcpTools } = await import("../../../src/modules/mcp/mcp-tools");
-    expect(getMcpTools().filter((t) => t.path.includes("chat-apps")).map((t) => `${t.method} ${t.path}`).sort()).toEqual(["GET /api/chat-apps/", "GET /api/chat-apps/setup"]);
+    expect(getMcpTools().filter((t) => t.path.includes("chat-apps"))).toEqual([]);
     const { owner, c, clientId } = await linked();
     const token = await repos.oauth.findClientToken(owner.userId, clientId);
     const r = await app.request(`${origin}/api/chat-apps/${c.id}`, {

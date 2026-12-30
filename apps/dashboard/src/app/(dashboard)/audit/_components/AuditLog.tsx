@@ -53,6 +53,7 @@ import { CustomSelect } from "@/components/ui/CustomSelect";
 import { PillSwitcher, type PillOption } from "@/components/ui/PillSwitcher";
 
 const PER_PAGE = 50;
+const VISIBLE_AUDIT_CATEGORIES = AUDIT_CATEGORIES.filter((c) => c.id !== "billing");
 
 /** Must match RETENTION_CHOICES in apps/api/src/modules/audit/audit.routes.ts. */
 const RETENTION_CHOICES = [7, 30, 90, 180, 365];
@@ -475,7 +476,7 @@ export function AuditLog() {
 
   const categoryParam = searchParams.get("category");
   const category: CategoryKey = useMemo(() => {
-    const hit = AUDIT_CATEGORIES.find((c) => c.id === categoryParam);
+    const hit = VISIBLE_AUDIT_CATEGORIES.find((c) => c.id === categoryParam);
     return hit ? hit.id : "all";
   }, [categoryParam]);
 
@@ -724,7 +725,7 @@ export function AuditLog() {
         count: facets?.total,
         href: hrefWith({ category: undefined }),
       },
-      ...AUDIT_CATEGORIES.map((cat) => ({
+      ...VISIBLE_AUDIT_CATEGORIES.map((cat) => ({
         key: cat.id as CategoryKey,
         label: ((t.settings.audit as any)?.categories as Record<string, string>)?.[cat.id] ?? cat.label,
         icon: CATEGORY_ICONS[cat.id],

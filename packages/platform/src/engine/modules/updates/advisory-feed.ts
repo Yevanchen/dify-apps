@@ -172,7 +172,10 @@ export async function getAdvisoryFeed(ctx?: ExecutionContext): Promise<AdvisoryF
         return null;
       })
     : null;
-  const release = await poll("release", token?.token ?? null);
+  // Upstream releases describe OpenShip, not the installed enterprise images.
+  // Skip even cached releases unless the operator explicitly opts in.
+  const checkUpstream = process.env.OPENSHIP_UPSTREAM_RELEASE_CHECK === "true";
+  const release = checkUpstream ? await poll("release", token?.token ?? null) : undefined;
   const security = await poll(SECURITY_CACHE_ID, token?.token ?? null);
   // An offline upgrade may keep old warnings visible, but cannot authorize
   // changes until this client has fetched and verified its own feed version.
@@ -190,17 +193,19 @@ export async function getAdvisoryFeed(ctx?: ExecutionContext): Promise<AdvisoryF
     /* Invalid cache never authorizes updates. */
   }
   const stale = !security?.body || !manifest || Date.parse(manifest.expiresAt) <= Date.now();
+  const mode = env.CLOUD_MODE ? "cloud" : env.DEPLOY_MODE === "desktop" ? "desktop" : "selfhosted";
   return {
     release: (release?.body as ReleaseFeedSnapshot | null) ?? { latest: null, manifest: null },
     security: manifest
       ? {
           ...manifest,
-          advisories: manifest.advisories.filter((a) =>
-            securityAdvisoryAppliesToMode(
-              a,
-              env.CLOUD_MODE ? "cloud" : env.DEPLOY_MODE === "desktop" ? "desktop" : "selfhosted",
-            ),
-          ),
+          // Filter only the verified view. A mixed notice can still affect workloads.
+          advisories: manifest.advisories.flatMap((advisory) => {
+            if (!securityAdvisoryAppliesToMode(advisory, mode)) return [];
+            if (checkUpstream) return [advisory];
+            const targets = advisory.targets.filter((target) => target.kind !== "platform");
+            return targets.length ? [{ ...advisory, targets }] : [];
+          }),
         }
       : null,
     stale,

@@ -1,7 +1,7 @@
 import { generateKeyPairSync, sign } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db, schema, seedOwner } from "../jobs/_harness";
-import { securitySigningBytes } from "@repo/core";
+import { SECURITY_FEED_API, securitySigningBytes } from "@repo/core";
 import { getAdvisoryFeed } from "@repo/platform/engine/modules/updates/advisory-feed";
 import { buildBackgroundContext } from "@repo/platform/engine/lib/background-context";
 import { env } from "@repo/platform/engine/config/env";
@@ -36,6 +36,7 @@ const signed = (advisories: unknown[] = [], feedRevision = revision) => {
 };
 const fetcher = vi.fn();
 beforeEach(async () => {
+  vi.stubEnv("OPENSHIP_UPSTREAM_RELEASE_CHECK", undefined);
   await db.delete(schema.advisoryFeed);
   h.token.mockReset().mockResolvedValue(null);
   const proof = signed();
@@ -52,13 +53,16 @@ beforeEach(async () => {
   });
   vi.stubGlobal("fetch", fetcher);
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
 const due = () =>
   db.update(schema.advisoryFeed).set({ nextCheckAt: new Date(0), checkedAt: new Date(0) });
 
 describe("shared GitHub advisory transport", () => {
   const notice = {
-    id: "upgrade-notice",
+    id: "node-notice",
     revision: 1,
     title: "Fixture",
     message: "Fixture",
@@ -67,8 +71,32 @@ describe("shared GitHub advisory transport", () => {
     publishedAt: "2026-01-01T00:00:00Z",
     action: "manual",
     modes: ["selfhosted"],
-    targets: [{ kind: "platform", affected: "*" }],
+    targets: [{ kind: "runtime", runtime: "node", affected: "<22.23.4", fixed: ">=22.23.4" }],
   };
+  it("polls only signed workload advisories by default, even with an old release in cache", async () => {
+    const platform = { ...notice, id: "platform", targets: [{ kind: "platform", affected: "*" }] };
+    const mixed = { ...notice, targets: [...platform.targets, ...notice.targets] };
+    const proof = signed([platform, mixed]);
+    fetcher.mockResolvedValueOnce(Response.json(proof));
+    await db.insert(schema.advisoryFeed).values({
+      id: "release",
+      body: { latest: { version: "99.0.0" }, manifest: { advisories: [platform] } },
+      nextCheckAt: new Date(0),
+      error: "Stale release error",
+    });
+    const result = await getAdvisoryFeed();
+    expect(fetcher).toHaveBeenCalledExactlyOnceWith(SECURITY_FEED_API, expect.anything());
+    expect(result.release).toEqual({ latest: null, manifest: null });
+    expect(result.error).toBeNull();
+    expect(result.security?.advisories).toEqual([notice]);
+    expect(result.stale).toBe(false);
+    const cached = await db.select().from(schema.advisoryFeed);
+    expect(cached.find((row) => row.id === "security:v2")?.body).toEqual(proof);
+    vi.stubEnv("OPENSHIP_UPSTREAM_RELEASE_CHECK", "true");
+    const enabled = await getAdvisoryFeed();
+    expect(enabled.release.latest?.version).toBe("0.9.3");
+    expect(enabled.security?.advisories).toEqual([platform, mixed]);
+  });
   it("adopts a different v2 payload at the legacy revision without reusing its ETag or poll delay", async () => {
     const legacy = signed();
     await db.insert(schema.advisoryFeed).values({
@@ -174,6 +202,7 @@ describe("shared GitHub advisory transport", () => {
     }
   });
   it("coalesces browsers and scheduler reads and sends no credential to raw content", async () => {
+    vi.stubEnv("OPENSHIP_UPSTREAM_RELEASE_CHECK", "true");
     const owner = await seedOwner();
     const ctx = buildBackgroundContext({ userId: owner.userId, organizationId: owner.orgId });
     h.token.mockResolvedValue({ token: "test-github-secret", source: "user-oauth" });
@@ -207,7 +236,7 @@ describe("shared GitHub advisory transport", () => {
     await due();
     fetcher.mockClear().mockResolvedValue(new Response(null, { status: 304 }));
     expect((await getAdvisoryFeed()).security?.revision).toBe(revision);
-    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(fetcher).toHaveBeenCalledExactlyOnceWith(SECURITY_FEED_API, expect.anything());
     expect(
       fetcher.mock.calls.every(([, options]) => new Headers(options.headers).has("if-none-match")),
     ).toBe(true);
@@ -225,7 +254,7 @@ describe("shared GitHub advisory transport", () => {
     expect(value.error).toContain("429");
     expect(Date.parse(value.nextCheckAt!) - Date.now()).toBeGreaterThan(7_100_000);
     await getAdvisoryFeed();
-    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(fetcher).toHaveBeenCalledExactlyOnceWith(SECURITY_FEED_API, expect.anything());
   });
   it("honors GitHub polling intervals even when a credential is connected later", async () => {
     const normal = fetcher.getMockImplementation()!;

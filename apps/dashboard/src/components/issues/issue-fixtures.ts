@@ -187,7 +187,7 @@ const PORT_ADVISORY = mk({
   target: { scope: "project", id: "p1", name: "storefront", href: "/projects/p1/deployments" },
 });
 
-/** Gone rather than stopped: no one-click fix exists, so setup owns the recreate. */
+/** A missing mail container has no one-click fix. Show its server's components. */
 const MAIL_GONE = mk({
   kind: "mail_down",
   severity: "outage",
@@ -195,7 +195,7 @@ const MAIL_GONE = mk({
   source: "component",
   title: "mail-01",
   message: "Container not found on the host",
-  target: { scope: "server", id: "s3", name: "mail-01", href: "/emails" },
+  target: { scope: "server", id: "s3", name: "mail-01", href: "/servers/s3?tab=components" },
 });
 
 export const ISSUE_FIXTURES: Record<string, SystemIssue[]> = {

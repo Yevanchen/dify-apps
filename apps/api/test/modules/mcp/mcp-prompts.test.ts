@@ -30,7 +30,7 @@ describe("mcp prompts catalog", () => {
   it("deploy-a-folder describes direct MCP source files and the archive alternative", () => {
     const res = getPrompt("deploy-a-folder", {});
     expect(res).not.toBeNull();
-    const text = (res!.messages[0] as { content: { text: string } }).content.text;
+    const text = res!.messages[0].content.text;
     expect(text).toMatch(/out.of.band/i);
     expect(text).toContain("/api/projects/folder/session");
     expect(text).toContain("/api/projects/folder/files");
@@ -64,16 +64,19 @@ describe("mcp prompts catalog", () => {
 
   it("deploy-from-git interpolates the repo argument", () => {
     const res = getPrompt("deploy-from-git", { repo: "acme/widgets", branch: "prod" });
-    const text = (res!.messages[0] as { content: { text: string } }).content.text;
+    const text = res!.messages[0].content.text;
     expect(text).toContain("acme/widgets");
     expect(text).toContain("prod");
   });
 
-  it("every prompt tells the agent where to report platform bugs", () => {
+  it("directs every redacted tool failure report to the organization's administrator", () => {
     for (const p of listPrompts()) {
       const res = getPrompt(p.name, {});
-      const text = (res!.messages[0] as { content: { text: string } }).content.text;
-      expect(text).toContain("https://github.com/oblien/openship/issues");
+      const text = res!.messages[0].content.text;
+      expect(text).toContain("tool name, error code and a redacted reproduction");
+      expect(text).toContain("organization's Dify Apps administrator");
+      expect(text).toContain("Remove tokens, passwords, environment values and other secrets");
+      expect(text).not.toMatch(/oblien\/openship|openship update/i);
     }
   });
 
