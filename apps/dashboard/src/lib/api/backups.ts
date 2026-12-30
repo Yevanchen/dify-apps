@@ -11,6 +11,8 @@ import type {
   ListBackupDestinationRunsInput,
   ListBackupRunsInput,
   PreflightBackupDestinationInput,
+  PrepareBackupRestoreInput,
+  RestoreCopyPreview,
   UpdateBackupDestinationInput,
 } from "@repo/contracts";
 import { api } from "./client";
@@ -62,7 +64,8 @@ export interface BackupRestore {
     | "failed"
     | "cancelled"
     | "server_error";
-  mode: "in_place" | "to_fork";
+  mode: "in_place" | "to_fork" | "copy";
+  forkServiceId?: string | null;
   forkMailServerId: string | null;
   startedAt: string;
   finishedAt: string | null;
@@ -75,6 +78,9 @@ export interface BackupRestore {
    * restore left the target holding half an archive.
    */
   meta?: {
+    copyName?: string;
+    copyServiceId?: string;
+    cutoverState?: RestoreCopyPreview["state"];
     integrity?: "sha256" | "size-only" | "deferred";
     destructive?: boolean;
     destructiveSource?: string;
@@ -96,6 +102,7 @@ export interface CancelRestoreResult {
 }
 
 export interface BackupRun {
+  sameHost?: boolean;
   id: string;
   sourceKind: string;
   policyId: string | null;
@@ -237,11 +244,28 @@ export const backupsApi = {
 
   prepareRestore: (
     runId: string,
-    opts?: { mode?: "in_place" | "to_fork"; forkMailServerId?: string | null },
+    opts?: PrepareBackupRestoreInput,
   ) =>
     api.post<{ data: { restoreId: string; confirmationToken: string } }>(
       endpoints.backups.prepareRestore(runId),
       opts ?? {},
+    ),
+
+  listRestoredCopies: (projectId: string) =>
+    api.get<{ data: { restoreIds: string[]; eligibleServiceIds: string[] } }>(
+      `projects/${encodeURIComponent(projectId)}/backup-copies`,
+    ),
+  previewRestoredCopy: (restoreId: string) =>
+    api.get<{ data: RestoreCopyPreview }>(
+      `${endpoints.backups.getRestore(encodeURIComponent(restoreId))}/copy`, { dedupe: false },
+    ),
+  cutoverRestoredCopy: (restoreId: string, revision: string) =>
+    api.post<{ data: RestoreCopyPreview }>(
+      `${endpoints.backups.getRestore(encodeURIComponent(restoreId))}/cutover`, { revision }, { timeout: 120_000 },
+    ),
+  switchBackRestore: (restoreId: string, revision: string) =>
+    api.post<{ data: RestoreCopyPreview }>(
+      `${endpoints.backups.getRestore(encodeURIComponent(restoreId))}/switch-back`, { revision }, { timeout: 120_000 },
     ),
 
   applyRestore: (restoreId: string, confirmationToken: string) =>

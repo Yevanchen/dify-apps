@@ -14,6 +14,7 @@ import {
   ProtectBackupRunSchema,
   PrepareBackupRestoreSchema,
   ApplyBackupRestoreSchema,
+  SwitchRestoreCopySchema,
 } from "@repo/contracts";
 import { secureRouter } from "../../lib/secure-router";
 import * as ctrl from "./backup.controller";
@@ -48,5 +49,10 @@ r.post("/backup-restores/:restoreId/apply", { tag: "backup_destination:backup_re
 r.post("/backup-restores/:restoreId/cancel", { tag: "backup_destination:backup_restore:admin", auditHandledByOperation: true, mcp: { description: "Request cancellation of this backup restore. Poll the restore’s returned status; accepted cancellation does not undo data already written during apply." } }, ctrl.cancelRestore);
 r.get("/backup-restores/:restoreId", { tag: "backup_destination:backup_restore:read", mcp: { description: "Get one backup restore's status." } }, ctrl.getOneRestore);
 r.get("/backup-restores/:restoreId/stream", { tag: "backup_destination:backup_restore:read", mcpExcluded: "SSE transport for live progress. Use the resource’s JSON status/log tools over MCP, or an authenticated HTTP client for streaming." }, ctrl.streamRestore);
+
+r.get("/projects/:projectId/backup-copies", { tag: "project:write", ids: { project: "projectId" }, mcp: { description: "List restored copy IDs and services eligible for a separate copy in this project." } }, ctrl.listRestoredCopies);
+r.get("/backup-restores/:restoreId/copy", { tag: "backup_destination:backup_restore:admin", mcp: { description: "Preview a restored copy switch, affected services, variable names and the revision to review. Values are never returned." } }, ctrl.previewRestoredCopy);
+r.post("/backup-restores/:restoreId/cutover", { tag: "backup_destination:backup_restore:admin", body: SwitchRestoreCopySchema, auditHandledByOperation: true, mcp: { description: "Cut over the reviewed dependent services to the restored copy. Recreates affected services. Pass the preview revision and confirm the returned state." } }, ctrl.cutoverRestoredCopy);
+r.post("/backup-restores/:restoreId/switch-back", { tag: "backup_destination:backup_restore:admin", body: SwitchRestoreCopySchema, auditHandledByOperation: true, mcp: { description: "Switch the recorded dependent services back to the original. Pass the reviewed preview revision. Data written to the copy is not merged." } }, ctrl.switchBackRestore);
 
 export const backupRoutes = r.hono;

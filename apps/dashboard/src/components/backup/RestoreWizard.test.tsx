@@ -10,6 +10,9 @@ import { RestoreWizard } from "./RestoreWizard";
 
 const api = vi.hoisted(() => ({
   protect: vi.fn(),
+  preview: vi.fn(),
+  cutover: vi.fn(),
+  back: vi.fn(),
   prepare: vi.fn(),
   apply: vi.fn(),
   cancel: vi.fn(),
@@ -25,6 +28,9 @@ vi.mock("@/lib/api", async (importOriginal) => {
       ...actual.backupsApi,
       protectRun: api.protect,
       prepareRestore: api.prepare,
+      previewRestoredCopy: api.preview,
+      cutoverRestoredCopy: api.cutover,
+      switchBackRestore: api.back,
       applyRestore: api.apply,
       cancelRestore: api.cancel,
     },
@@ -200,5 +206,99 @@ describe("restore workflow", () => {
     expect(api.reconnect).toHaveBeenCalledOnce();
     expect(api.prepare).toHaveBeenCalledOnce();
     expect(api.apply).not.toHaveBeenCalled();
+  });
+});
+
+describe("restore to a separate service", () => {
+  const run = {
+    ...source,
+    sourceKind: "service",
+    projectId: "project",
+    sameHost: true,
+    artifacts: [{ sizeBytes: 4096, payloadKind: "volume" }],
+  };
+  const preview = {
+    restoreId: "restore-one",
+    sourceName: "Database",
+    copyName: "database-restored-12341234",
+    state: "ready",
+    affected: [{ name: "web", envKeys: ["DATABASE_URL"], dependency: true }],
+    revision: "v1",
+  };
+
+  it("defaults to copy, confirms the actual target, previews keys and uses each returned revision", async () => {
+    api.preview.mockResolvedValue({ data: preview });
+    api.cutover.mockResolvedValue({ data: { ...preview, state: "cut_over", revision: "v2" } });
+    api.back.mockResolvedValue({ data: { ...preview, state: "switched_back", revision: "v3" } });
+    await render(run);
+    expect(host.querySelector<HTMLInputElement>('input[value="copy"]')?.checked).toBe(true);
+    expect(host.querySelectorAll("ol.list-decimal li")).toHaveLength(4);
+    expect(host.textContent).toContain(baseDictionary.misc.backups.sameHostWarning);
+    expect(host.textContent).not.toContain(m.overwriteWarning);
+    await click(m.continuePrepare);
+    expect(api.prepare).toHaveBeenCalledWith(run.id, { targetMode: "copy" });
+    await status("prepared", { mode: "copy", meta: { copyName: preview.copyName } });
+    expect(host.textContent).toContain(preview.copyName);
+    expect(button(m.applyCopy).disabled).toBe(true);
+    await typeName("Database");
+    await click(m.applyCopy);
+    expect(api.apply).toHaveBeenCalledWith(preview.restoreId, "one-time-confirmation");
+    await status("succeeded", { mode: "copy" });
+    expect(api.preview).toHaveBeenCalledWith(preview.restoreId);
+    expect(host.querySelector("code")?.textContent).toBe("DATABASE_URL");
+    expect(host.textContent).toContain("web");
+    await click(m.cutover);
+    expect(api.cutover).toHaveBeenCalledWith(preview.restoreId, "v1");
+    expect(host.textContent).toContain(m.onCopy);
+    await click(m.switchBack);
+    expect(api.back).toHaveBeenCalledWith(preview.restoreId, "v2");
+    expect(button(m.cutover).disabled).toBe(false);
+  });
+
+  it("requires explicit overwrite with a destructive review", async () => {
+    await render({ ...run, sameHost: false });
+    expect(host.textContent).not.toContain(baseDictionary.misc.backups.sameHostWarning);
+    await act(async () => host.querySelector<HTMLInputElement>('input[value="in_place"]')!.click());
+    expect(host.querySelectorAll("ol.list-decimal li")).toHaveLength(3);
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain(m.overwriteWarning);
+    await click(m.continuePrepare);
+    expect(api.prepare).toHaveBeenCalledWith(run.id, { targetMode: "in_place" });
+  });
+
+  it("never confirms an in-place response to a copy request", async () => {
+    await render(run);
+    await click(m.continuePrepare);
+    await status("prepared", { mode: "in_place" });
+    expect(host.textContent).toContain(m.targetMismatch);
+    expect(host.textContent).not.toContain(m.applyRestore);
+    expect(api.apply).not.toHaveBeenCalled();
+  });
+
+  it("reports an incomplete cutover and reloads its state before offering either recovery", async () => {
+    api.preview
+      .mockResolvedValueOnce({ data: preview })
+      .mockResolvedValueOnce({ data: { ...preview, state: "cutting_over", revision: "pending" } });
+    api.cutover.mockRejectedValueOnce(new Error("Check the connection"));
+    await render(run);
+    await click(m.continuePrepare);
+    await status("succeeded", { mode: "copy" });
+    await click(m.cutover);
+    expect(host.textContent).toContain(m.switchUnconfirmed);
+    expect(host.textContent).not.toContain(m.onCopy);
+    await click(baseDictionary.projectSettings.backup.services.refresh);
+    expect(button(m.switchBack).disabled).toBe(false);
+    expect(button(m.cutover).disabled).toBe(false);
+  });
+
+  it("does not offer cutover or claim a live-service outage after an incomplete copy", async () => {
+    await render(run);
+    await click(m.continuePrepare);
+    await status("failed", {
+      mode: "copy",
+      meta: { partialWrite: true, serviceLeftStopped: true },
+    });
+    expect(host.textContent).toContain(m.copyIncomplete);
+    expect(host.textContent).not.toContain(m.serviceDownNotice);
+    expect(api.preview).not.toHaveBeenCalled();
   });
 });

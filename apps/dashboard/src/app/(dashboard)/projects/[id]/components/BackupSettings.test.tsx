@@ -9,6 +9,10 @@ import { BackupSettings } from "./BackupSettings";
 
 const mocks = vi.hoisted(() => ({
   context: vi.fn(),
+  copies: vi.fn(),
+  preview: vi.fn(),
+  back: vi.fn(),
+  server: vi.fn(),
   runs: vi.fn(),
   policies: vi.fn(),
   destinations: vi.fn(),
@@ -20,12 +24,15 @@ vi.mock("@/components/backup/CreateDestinationModal", () => ({
   CreateDestinationModal: () => null,
 }));
 vi.mock("@/components/backup/PolicyEditor", () => ({ PolicyEditor: () => null }));
-vi.mock("@/components/backup/RestoreWizard", () => ({ RestoreWizard: () => null }));
 vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
   return {
     ...actual,
-    backupsApi: { ...actual.backupsApi, listRuns: mocks.runs, listPolicies: mocks.policies },
+    systemApi: { ...actual.systemApi, getServerById: mocks.server },
+    backupsApi: {
+      ...actual.backupsApi, listRuns: mocks.runs, listPolicies: mocks.policies,
+      listRestoredCopies: mocks.copies, previewRestoredCopy: mocks.preview, switchBackRestore: mocks.back,
+    },
     backupDestinationsApi: { ...actual.backupDestinationsApi, list: mocks.destinations },
   };
 });
@@ -104,6 +111,7 @@ beforeEach(() => {
     reconnect: () => {},
   }));
   mocks.destinations.mockResolvedValue({ data: [] });
+  mocks.copies.mockResolvedValue({ data: { restoreIds: [], eligibleServiceIds: ["postgres"] } });
   mocks.policies.mockResolvedValue({
     data: [
       {
@@ -262,4 +270,52 @@ it("tracks an active run outside the first history page, even while its details 
   await click(b.recent.loadOlder);
   expect(rows().length).toBe(23);
   expect(rows()[20].textContent).toContain(baseDictionary.widgets.backup.runCard.status.succeeded);
+});
+
+it("warns only on the matching destination and passes that warning into review", async () => {
+  mocks.context.mockReturnValue({
+    projectData: { id: project, serverId: "server" },
+    servicesData: { services: [{ id: "postgres", name: "Postgres", image: "postgres:17" }] },
+  });
+  mocks.server.mockResolvedValue({ id: "server", sshHost: "db.example.test" });
+  mocks.destinations.mockResolvedValue({
+    data: [
+      { id: "here", name: "Disk", kind: "sftp", sshHost: "DB.example.test" },
+      { id: "there", name: "Remote", kind: "sftp", sshHost: "backup.example.test" },
+      { id: "other", name: "Unknown", kind: "s3_compatible" },
+    ],
+  });
+  saved = [
+    { ...row(1), destinationId: "here", artifacts: [{ payloadKind: "volume", sizeBytes: 42 }] },
+  ];
+  await render();
+  const warning = baseDictionary.misc.backups.sameHostWarning;
+  expect(host.textContent!.split(warning)).toHaveLength(2);
+  await click(b.recent.restore);
+  expect(host.textContent!.split(warning)).toHaveLength(3);
+  expect(host.querySelector<HTMLInputElement>('input[value="copy"]')?.checked).toBe(true);
+});
+
+it("shows a previous cutover outside the wizard and switches back from its persisted preview", async () => {
+  const m = baseDictionary.misc.restoreWizard;
+  const preview = {
+    restoreId: "copy",
+    sourceName: "postgres",
+    copyName: "postgres-restored-0123abcd",
+    state: "cut_over",
+    affected: [{ name: "api", envKeys: ["DB_HOST"], dependency: true }],
+    revision: "rev",
+  };
+  mocks.copies.mockResolvedValue({
+    data: { restoreIds: ["copy"], eligibleServiceIds: ["postgres"] },
+  });
+  mocks.preview.mockResolvedValue({ data: preview });
+  mocks.back.mockResolvedValue({ data: { ...preview, state: "switched_back" } });
+  await render();
+  expect(mocks.preview).toHaveBeenCalledWith("copy");
+  expect(host.textContent).toContain(preview.copyName);
+  expect(host.textContent).toContain("DB_HOST");
+  await click(m.switchBack);
+  expect(mocks.back).toHaveBeenCalledWith("copy", "rev");
+  expect(button(m.cutover).disabled).toBe(false);
 });

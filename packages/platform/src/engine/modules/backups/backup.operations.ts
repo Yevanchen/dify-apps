@@ -1,8 +1,10 @@
 import crypto from "node:crypto";
-import { AppError, NotFoundError, OperationError, ValidationError } from "@repo/contracts";
+import { isSameHostDestination, RestoreCopyProjectSchemas, RestoreCopySchemas, AppError, NotFoundError, OperationError, ValidationError } from "@repo/contracts";
 import { safeErrorMessage } from "@repo/core";
+import { reportCaughtError } from "@repo/core/diagnostics";
 import { repos } from "@repo/db";
 import type { ExecutionContext } from "../../../context";
+import { createResourceOperations } from "../../../resource-operations";
 import type { BackupDependencies } from "../../../backups";
 import { runEvents } from "../../lib/run-events";
 import { audit, operationAuditContext } from "../../lib/audit-emitter";
@@ -13,7 +15,7 @@ import { restoreRunBus, type RestoreRunEvent } from "./restore.sse";
 import { restoreOrchestrator } from "./restore.orchestrator";
 import { triggerManualBackup } from "./triggers/manual";
 import { withBackupRunLock } from "./backup-lock";
-import { presentBackupRun, presentBackupRestore, presentBackupArtifacts } from "./backup.presenters";
+import { publicRestoreMeta, presentBackupRun, presentBackupRestore, presentBackupArtifacts } from "./backup.presenters";
 import * as service from "./backup.service";
 
 async function result<T>(work: () => Promise<T>, status = 400): Promise<T> {
@@ -92,7 +94,23 @@ export const backupDependencies: BackupDependencies = {
     },
   },
   runs: {
-    getRun: async (ctx, id) => presentBackupRun(await result(() => service.getRun(ctx, id), 404)),
+    async getRun(ctx, id) {
+      const row = await result(() => service.getRun(ctx, id), 404);
+      const view = presentBackupRun(row);
+      if (!row.projectId || !row.destinationId) return view;
+      try {
+        const [destination, project] = await Promise.all([
+          repos.backupDestination.findById(row.destinationId), repos.project.findById(row.projectId),
+        ]);
+        if (destination?.organizationId !== ctx.organizationId || project?.organizationId !== ctx.organizationId) return view;
+        const server = project.serverId ? await repos.server.getInOrganization(project.serverId, ctx.organizationId) : null;
+        return { ...view, sameHost: isSameHostDestination(destination, server ?? { id: project.serverId }) };
+      } catch (error) {
+        // Losing optional host information must not hide the backup itself.
+        reportCaughtError(error, "platform/engine/modules/backups/backup.operations");
+        return view;
+      }
+    },
     async protectRun(ctx, id, input = {}) {
       return withBackupRunLock(id, async () => {
         const source = await run(ctx, id);
@@ -107,6 +125,8 @@ export const backupDependencies: BackupDependencies = {
     },
     async prepareRestore(ctx, id, input = {}) {
       const source = await run(ctx, id);
+      if (input.targetMode && (input.forkMailServerId || (input.mode && input.mode !== input.targetMode)))
+        throw new ValidationError("Choose a single restore target.");
       const mode = input.mode ?? "in_place";
       let forkMailServerId: string | null = null;
       if (mode === "to_fork") {
@@ -121,9 +141,10 @@ export const backupDependencies: BackupDependencies = {
       await targetAccess(ctx, source, forkMailServerId);
       const output = await result(() => restoreOrchestrator.beginPrepare({
         runId: id, trigger: { source: "manual", userId: ctx.userId, clientIp: ctx.clientIp ?? undefined },
-        confirmationToken: crypto.randomBytes(8).toString("hex"), mode, forkMailServerId,
+        confirmationToken: crypto.randomBytes(8).toString("hex"), mode: input.targetMode ? undefined : mode,
+        targetMode: input.targetMode, forkMailServerId,
       }));
-      record(ctx, "backup_run", id, "prepareRestore", { restoreId: output.restoreId, mode, forkMailServerId });
+      record(ctx, "backup_run", id, "prepareRestore", { restoreId: output.restoreId, mode: input.targetMode ?? mode, forkMailServerId });
       return output;
     },
   },
@@ -157,7 +178,43 @@ export const backupDependencies: BackupDependencies = {
       reconcile: { everyMs: 5_000, isTransient: event => event.type === "warning" },
       snapshot: row => ({ type: "snapshot", restore: row }),
       complete: row => terminal.has(row.status) ? { type: "complete", status: row.status as "succeeded" | "failed" | "cancelled" | "server_error", errorMessage: row.errorMessage } : null,
-      present: event => event.type === "snapshot" ? { ...event, restore: presentBackupRestore(event.restore) } : event,
+      present: event => event.type === "snapshot" ? { ...event, restore: presentBackupRestore(event.restore) }
+        : event.type === "transition" && event.meta ? { ...event, meta: publicRestoreMeta(event.meta) } : event,
     });
   },
+};
+
+async function copyAction(ctx: ExecutionContext, id: string, action?: { back: boolean; revision: string }) {
+  const row = await restore(ctx, id);
+  const source = await run(ctx, row.runId);
+  if (!row.projectId || source.projectId !== row.projectId || source.serviceId !== row.serviceId ||
+      source.sourceKind !== "service") throw new NotFoundError("Restore", id);
+  await targetAccess(ctx, source);
+  const { switchRestoreCopy } = await import("./restore-switch");
+  if (!action) return switchRestoreCopy(ctx, row);
+  const operation = action.back ? "switchBackRestore" : "cutoverRestoredCopy";
+  try {
+    const output = await switchRestoreCopy(ctx, row, action);
+    record(ctx, "backup_restore", id, operation, { state: output.state, affected: output.affected });
+    return output;
+  } catch (error) {
+    record(ctx, "backup_restore", id, operation, { outcome: "unconfirmed" });
+    throw error;
+  }
+}
+
+// Use the same authorization, input validation and output boundary as the
+// kernel. These HTTP operations have no legacy SDK transport mapping.
+export const backupCopyOperations = {
+  ...createResourceOperations(RestoreCopyProjectSchemas, authorization, "project", {
+    async listRestoredCopies(ctx, projectId) {
+      const { listRestoredCopies } = await import("./restore-switch");
+      return listRestoredCopies(ctx, projectId);
+    },
+  }),
+  ...createResourceOperations(RestoreCopySchemas, authorization, "backup_restore", {
+    previewRestoredCopy: (ctx, id) => copyAction(ctx, id),
+    cutoverRestoredCopy: (ctx, id, input) => copyAction(ctx, id, { back: false, revision: input.revision }),
+    switchBackRestore: (ctx, id, input) => copyAction(ctx, id, { back: true, revision: input.revision }),
+  }),
 };
