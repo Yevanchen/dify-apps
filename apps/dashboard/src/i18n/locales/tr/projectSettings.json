@@ -1,4 +1,22 @@
 {
+  "composeSecurity": {
+    "blocked": "Compose içe aktarımı engellendi",
+    "fix": "Engellenen seçenekleri Compose dosyasından kaldırıp yeniden deneyin.",
+    "missing": "Ayarlanmamış Compose değişkenleri",
+    "missingHint": "Dağıtımdan önce bu değişkenleri Ortam bölümünde ayarlayın. İsteğe bağlı değerler boş kalır.",
+    "required": "Zorunlu",
+    "emptyDefault": "Varsayılan değer boş"
+  },
+  "dataStore": {
+    "badge": "Veri deposu",
+    "noVolume": "Veri deposunun kalıcı bir birimi yok. Yeniden derlemede veriler kaybolacak."
+  },
+  "deleteGuard": {
+    "checking": "Servis başvuruları kontrol ediliyor",
+    "referenced": "{services} hâlâ bu servise başvuruyor",
+    "failed": "Diğer servislerin bu servise başvurup başvurmadığı kontrol edilemedi",
+    "anyway": "Yine de {name} servisini sil"
+  },
   "hostingDomains": {
     "validationCname": "HTTPS için {hostname} alan adını doğrulamak üzere bu CNAME kaydını yalnızca DNS modunda ekleyin. Sertifika yenilemesi için kaydı koruyun.",
     "verification": {

@@ -168,6 +168,13 @@ export interface ServiceEnvVar {
   environment: string;
 }
 
+export interface ServiceReference {
+  referencingServiceId: string;
+  referencingServiceName: string;
+  via: ("depends_on" | "env_key")[];
+  envKeys: string[];
+}
+
 export type ServiceInput = {
   name: string;
   /**
@@ -240,6 +247,12 @@ export const servicesApi = {
   /** Get a single service */
   get: (projectId: string | number, serviceId: string) =>
     api.get<{ success: boolean; service: Service }>(endpoints.services.get(projectId, serviceId)),
+
+  getReferences: (projectId: string | number, serviceId: string) =>
+    api.get<{ success: boolean; references: ServiceReference[] }>(
+      `${endpoints.services.get(projectId, serviceId)}/references`,
+      { dedupe: false },
+    ),
 
   /** Measure the on-disk size of a service's volumes (runs `du` on the host —
    *  loaded lazily from the Overview tab, not polled). Aligned by index to

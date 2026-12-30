@@ -23,6 +23,8 @@ import { useCloudResourceKey } from "@/context/CloudResourceContext";
 import { defaultDomainType } from "@/lib/default-domain-type";
 import { getApiErrorMessage } from "@/lib/api";
 import EnvironmentVariables from "@/components/import-project/EnvironmentVariables";
+import { dataStorePreview } from "@/components/import-project/compose-environment-preview";
+import { DataStoreNotice } from "@/components/import-project/ConfigDiagnostics";
 import { RoutingSettingsCard } from "@/components/routing/RoutingSettingsCard";
 import { LOCAL_SERVICE_CATALOG } from "./local-service-catalog";
 import { ProjectConnectionForm } from "../UseInProjectModal";
@@ -982,6 +984,7 @@ function ConfigureStep({
   const { t } = useI18n();
   const m = t.projectDetail.services.addModal;
   const [pendingText, setPendingText] = useState(false);
+  const store = !repositoryFields && dataStorePreview(image, volumeStringsFromRows(volumeRows));
   const portList = useMemo(
     () =>
       ports
@@ -1052,6 +1055,8 @@ function ConfigureStep({
               />
             </Field>
           )}
+
+          {store && <DataStoreNotice store={store} />}
 
           {/* Volumes - structured name/path pairs instead of raw compose syntax */}
           <div>

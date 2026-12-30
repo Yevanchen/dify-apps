@@ -17,13 +17,101 @@
 import React from "react";
 import WarningCallout from "@/components/shared/WarningCallout";
 import { useOptionalDeployment } from "@/context/DeploymentContext";
+import { hasTaskEnvironment } from "@/context/deployment/aws/compose";
 import { useI18n } from "@/components/i18n-provider";
+import { composeEnvironmentPreview, type dataStorePreview } from "./compose-environment-preview";
 
 export const ConfigDiagnostics: React.FC = () => {
-  const deployment = useOptionalDeployment();
+  const config = useOptionalDeployment()?.config;
   const { t } = useI18n();
+  const security = t.projectSettings.composeSecurity;
+  const { services, serviceDeploymentMode, envVars, rootEnvVars, awsRelease } = config ?? {};
+  const previews = React.useMemo(() => {
+    if (serviceDeploymentMode === "single" || !services) return [];
+    const choices = awsRelease?.kind === "compose" ? awsRelease.compose?.services : undefined;
+    return services.map((service) => {
+      const { name } = service;
+      const { dataStore, unresolvedVars } = composeEnvironmentPreview(
+        service,
+        envVars ?? [],
+        rootEnvVars,
+      );
+      // A managed database or an existing endpoint owns its storage outside the container.
+      const choice = choices && Object.hasOwn(choices, name) ? choices[name] : undefined;
+      const managed = choice && (!hasTaskEnvironment(choice) || choice.efs);
+      return {
+        name,
+        unresolvedVars,
+        dataStore: dataStore && managed ? { ...dataStore, missingVolume: false } : dataStore,
+      };
+    });
+  }, [services, serviceDeploymentMode, envVars, rootEnvVars, awsRelease]);
+  const missing = previews.flatMap((preview) => preview.unresolvedVars);
+  const required = missing.some((row) => row.required);
 
-  const diag = deployment?.config?.configDiagnostics;
+  return (
+    <>
+      {missing.length > 0 && (
+        <div role="alert">
+          <WarningCallout
+            tone={required ? "danger" : "warning"}
+            title={security.missing}
+            description={security.missingHint}
+          >
+            <ul className="mt-2 space-y-1 text-xs">
+              {missing.map((row) => (
+                <li
+                  key={`${row.service}:${row.name}`}
+                  className="flex flex-wrap items-center gap-2 break-all"
+                >
+                  <bdi>{row.service}</bdi>
+                  <code dir="ltr" className="font-semibold">{`\${${row.name}}`}</code>
+                  {row.required && <span className="text-danger">{security.required}</span>}
+                  {row.hasDefault && (
+                    <span className="text-muted-foreground">{security.emptyDefault}</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </WarningCallout>
+        </div>
+      )}
+      {previews.map(
+        ({ name, dataStore }) =>
+          dataStore && <DataStoreNotice key={name} serviceName={name} store={dataStore} />,
+      )}
+      <FileDiagnostics />
+    </>
+  );
+};
+
+export function DataStoreNotice({
+  serviceName,
+  store,
+}: {
+  serviceName?: string;
+  store: NonNullable<ReturnType<typeof dataStorePreview>>;
+}) {
+  const { t } = useI18n();
+  const copy = t.projectSettings.dataStore;
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-xs">
+      {serviceName && <bdi className="break-all font-mono font-medium">{serviceName}</bdi>}
+      <span className="rounded-md bg-muted px-2 py-1 font-medium text-muted-foreground">
+        {copy.badge} · {store.displayName}
+      </span>
+      {store.missingVolume && (
+        <span role="status" className="rounded-md bg-warning-bg px-2 py-1 text-warning">
+          {copy.noVolume}
+        </span>
+      )}
+    </div>
+  );
+}
+
+const FileDiagnostics: React.FC = () => {
+  const { t } = useI18n();
+  const diag = useOptionalDeployment()?.config?.configDiagnostics;
   const errors = diag?.errors ?? [];
   const warnings = diag?.warnings ?? [];
   if (errors.length === 0 && warnings.length === 0) return null;

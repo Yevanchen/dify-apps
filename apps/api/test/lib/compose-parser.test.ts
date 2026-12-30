@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { publicScanService } from "@repo/platform/engine/lib/secret-env";
 import { resolveComposeCommandTemplate, serializeEnvFile } from "@repo/core";
 import { toDockerHealthcheck, toStopConfig } from "../../../../packages/adapters/src/runtime/docker";
 import {
@@ -9,6 +10,24 @@ import {
 } from "@repo/platform/engine/lib/compose-parser";
 
 describe("parseComposeFile", () => {
+  it("retains missing names through the masked scan boundary without forwarding source expressions", () => {
+    const result = parseComposeFile(
+      JSON.stringify({
+        services: {
+          api: {
+            environment: { URL: "redis://user:private-value@${HOST}" },
+            command: ["run", "${MODE:-}"],
+          },
+        },
+      }),
+    );
+    const projected = publicScanService(result.services[0]!);
+    expect(projected.unresolvedVars?.map((row) => row.name)).toEqual(["HOST", "MODE"]);
+    expect(projected.environmentTemplates).toBeUndefined();
+    expect(projected.advanced?.commandTemplate).toBeUndefined();
+    expect(JSON.stringify(projected)).not.toContain("private-value");
+  });
+
   it("keeps the container ports a compose file declares with `expose`", () => {
     const parsed = parseComposeFile(
       "services:\n  web:\n    image: app:test\n    expose:\n      - 3000\n      - \"8080/udp\"\n",
@@ -1660,7 +1679,7 @@ describe("parseComposeFile — entrypoint (#575)", () => {
 describe("parseComposeFile — dropped-key reporting", () => {
   const svc = (body: string) => `services:\n  app:\n    image: nginx\n${body}`;
 
-  it("names each host-level key it can't honor, as a warning", () => {
+  it("blocks dangerous host access while keeping ordinary dropped fields advisory", () => {
     const parsed = parseComposeFile(
       svc(
         "    privileged: true\n    cap_add:\n      - NET_ADMIN\n    sysctls:\n      net.ipv4.ip_forward: '1'\n",
@@ -1671,8 +1690,9 @@ describe("parseComposeFile — dropped-key reporting", () => {
       "privileged",
       "sysctls",
     ]);
-    // Warnings, not refusals: the service still runs, just without the extra.
-    expect(blockingComposeFields(parsed.unsupported)).toEqual([]);
+    expect(blockingComposeFields(parsed.unsupported).map(u => u.field).sort()).toEqual([
+      "cap_add", "privileged",
+    ]);
   });
 
   it("ignores an empty declaration — nothing was actually requested", () => {

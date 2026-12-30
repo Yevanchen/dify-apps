@@ -599,3 +599,91 @@ describe("service overview and volumes", () => {
     expect(host.textContent).not.toContain("2 KB");
   });
 });
+
+describe("service deletion from Settings", () => {
+  it("checks the current service before allowing an explicit delete with readers", async () => {
+    const pending = Promise.withResolvers<Response>();
+    const request = vi
+      .fn()
+      .mockReturnValueOnce(pending.promise)
+      .mockResolvedValueOnce(Response.json({ success: true }));
+    vi.stubGlobal("fetch", request);
+    await render("settings");
+    await click(copy.delete);
+    expect(request.mock.calls[0][0].pathname).toBe(
+      "/api/projects/project-stack/services/svc-api/references",
+    );
+    expect(request.mock.calls[0][1].method).toBe("GET");
+    expect(button(copy.deleteConfirm).disabled).toBe(true);
+    await act(async () =>
+      pending.resolve(
+        Response.json({
+          success: true,
+          references: [
+            {
+              referencingServiceId: "1",
+              referencingServiceName: "web",
+              via: ["env_key"],
+              envKeys: ["DATABASE_URL"],
+            },
+            {
+              referencingServiceId: "2",
+              referencingServiceName: "worker",
+              via: ["depends_on"],
+              envKeys: [],
+            },
+          ],
+        }),
+      ),
+    );
+    expect(host.querySelector('[role="alertdialog"] [role="alert"]')?.textContent).toContain(
+      "Still referenced by web (DATABASE_URL) and worker (depends_on)",
+    );
+    expect(request).toHaveBeenCalledTimes(1);
+    await click("Delete api anyway");
+    expect(request.mock.calls[1][0].pathname).toBe("/api/projects/project-stack/services/svc-api");
+    expect(request.mock.calls[1][1].method).toBe("DELETE");
+    expect(mocks.refresh).toHaveBeenCalledOnce();
+  });
+
+  it.each([200, 503])(
+    "distinguishes a failed check (%i) from no readers and checks again on reopen",
+    async (status) => {
+      const request = vi
+        .fn()
+        .mockResolvedValueOnce(Response.json({ success: false }, { status }))
+        .mockResolvedValueOnce(Response.json({ success: true, references: [] }));
+      vi.stubGlobal("fetch", request);
+      await render("settings");
+      await click(copy.delete);
+      expect(host.textContent).toContain(baseDictionary.projectSettings.deleteGuard.failed);
+      expect(button("Delete api anyway").disabled).toBe(false);
+      await act(async () =>
+        host.querySelector<HTMLButtonElement>('[role="alertdialog"] button')!.click(),
+      );
+      await click(copy.delete);
+      expect(request).toHaveBeenCalledTimes(2);
+      expect(host.textContent).not.toContain(baseDictionary.projectSettings.deleteGuard.failed);
+      expect(button(copy.deleteConfirm).disabled).toBe(false);
+      expect(mocks.refresh).not.toHaveBeenCalled();
+    },
+  );
+
+  it("ignores a stale empty response when the dialog is reopened while loading", async () => {
+    const stale = Promise.withResolvers<Response>();
+    const fresh = Promise.withResolvers<Response>();
+    const request = vi.fn().mockReturnValueOnce(stale.promise).mockReturnValueOnce(fresh.promise);
+    vi.stubGlobal("fetch", request);
+    await render("settings");
+    await click(copy.delete);
+    await act(async () =>
+      host.querySelector<HTMLButtonElement>('[role="alertdialog"] button')!.click(),
+    );
+    await click(copy.delete);
+    expect(request).toHaveBeenCalledTimes(2);
+    await act(async () => stale.resolve(Response.json({ success: true, references: [] })));
+    expect(button(copy.deleteConfirm).disabled).toBe(true);
+    await act(async () => fresh.resolve(Response.json({ success: false })));
+    expect(host.textContent).toContain(baseDictionary.projectSettings.deleteGuard.failed);
+  });
+});

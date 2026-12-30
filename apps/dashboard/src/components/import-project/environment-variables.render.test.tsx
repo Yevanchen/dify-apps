@@ -206,3 +206,15 @@ it("shows all three scope tabs immediately, including on an empty or collapsed c
   const scoped = render({ envVars: [{ ...ROWS[0]!, phase: "runtime" }], showPhase: true });
   expect(text(scoped)).toContain("Runtime only 1");
 });
+
+it("opens a folded editor to show the field that needs a value", () => {
+  const envVars = [...ROWS, { key: "USER", value: "", visible: false, phase: "runtime" as const }];
+  expect(render({ envVars, collapsible: true, showPhase: true })).not.toContain("data-env-index");
+  const html = render({
+    envVars, collapsible: true, showPhase: true,
+    envMeta: { USER: { source: "missing", required: true, variable: "USER", resolvedValue: "" } },
+  });
+  expect(html).toContain('aria-expanded="true"');
+  expect(html).toContain('value="USER"');
+  expect(text(html)).toContain("Needs value");
+});

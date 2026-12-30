@@ -39,6 +39,7 @@ import { ServiceEnvironmentPanel } from "./ServiceEnvironmentPanel";
 import { TerminalLogs } from "../logs/TerminalLogs";
 import { endpoints } from "@/lib/api/endpoints";
 import { useI18n, interpolate } from "@/components/i18n-provider";
+import { DeleteConfirmationDialog } from "../DeleteConfirmationDialog";
 import { UseInProjectModal } from "../UseInProjectModal";
 import { ServiceOverview } from "./ServiceOverview";
 import { ServiceTerminalPanel } from "./ServiceTerminalPanel";
@@ -923,41 +924,13 @@ export function ServiceDetailPanel({
         />
       )}
 
-      {confirmDelete && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-4 backdrop-blur-sm"
-          onClick={() => setConfirmDelete(false)}
-        >
-          <div
-            className="w-full max-w-md rounded-2xl border border-border/60 bg-card p-5 shadow-xl"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <h3 className="text-base font-semibold text-foreground">
-              {t.projectDetail.services.detail.deleteTitle}
-            </h3>
-            <p className="mt-2 text-sm text-muted-foreground">
-              {interpolate(t.projectDetail.services.detail.deleteBody, { name: service.name })}
-            </p>
-            <div className="mt-5 flex justify-end gap-2">
-              <button
-                onClick={() => setConfirmDelete(false)}
-                disabled={deleting}
-                className="inline-flex h-10 items-center rounded-xl bg-foreground/[0.06] px-4 text-sm font-medium text-foreground transition-colors hover:bg-foreground/[0.1] disabled:opacity-50"
-              >
-                {t.projectDetail.services.detail.deleteCancel}
-              </button>
-              <button
-                onClick={handleDeleteService}
-                disabled={deleting}
-                className="inline-flex h-10 items-center gap-2 rounded-xl bg-danger-solid px-4 text-sm font-medium text-white transition-colors hover:bg-danger-solid/90 disabled:opacity-50"
-              >
-                {deleting && <UiIcon name="spinner" className="size-4 animate-spin" />}
-                {t.projectDetail.services.detail.deleteConfirm}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <DeleteConfirmationDialog
+        isOpen={confirmDelete}
+        onClose={() => setConfirmDelete(false)}
+        onConfirm={handleDeleteService}
+        service={{ projectId, id: service.id, name: service.name }}
+        deleting={deleting}
+      />
     </div>
   );
 }

@@ -1,4 +1,22 @@
 {
+  "composeSecurity": {
+    "blocked": "Compose のインポートがブロックされました",
+    "fix": "Compose ファイルからブロックされた設定を削除して、もう一度お試しください。",
+    "missing": "未設定の Compose 変数",
+    "missingHint": "デプロイ前に「環境変数」で設定してください。任意の変数は未設定の場合、空になります。",
+    "required": "必須",
+    "emptyDefault": "デフォルト値は空です"
+  },
+  "dataStore": {
+    "badge": "データストア",
+    "noVolume": "データストアに永続ボリュームが設定されていないため、再ビルド時にデータが失われます"
+  },
+  "deleteGuard": {
+    "checking": "サービスの参照を確認中",
+    "referenced": "{services} がまだこのサービスを参照しています",
+    "failed": "他のサービスがこのサービスを参照しているか確認できませんでした",
+    "anyway": "それでも {name} を削除"
+  },
   "hostingDomains": {
     "validationCname": "HTTPS 用に {hostname} を検証するには、この CNAME を DNS のみの設定で追加してください。証明書の更新に必要なため、削除しないでください。",
     "verification": {

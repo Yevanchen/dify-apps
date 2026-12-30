@@ -1,5 +1,4 @@
-// No DOM: renderToStaticMarkup runs no effects. The component reads only
-// `config.configDiagnostics` off the deployment context, so a cast stub is enough.
+// No DOM: renderToStaticMarkup runs no effects. Supply the relevant configuration only.
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { I18nProvider } from "@/components/i18n-provider";
@@ -9,8 +8,8 @@ import { ConfigDiagnostics } from "./ConfigDiagnostics";
 
 type Diagnostics = { errors: string[]; warnings: string[]; wholeFile?: true };
 
-function render(configDiagnostics?: Diagnostics) {
-  const value = { config: { configDiagnostics } } as unknown as DeploymentContextType;
+function render(configDiagnostics?: Diagnostics, config: Record<string, unknown> = {}) {
+  const value = { config: { configDiagnostics, ...config } } as unknown as DeploymentContextType;
   return renderToStaticMarkup(
     <I18nProvider>
       <DeploymentContext.Provider value={value}>
@@ -72,4 +71,39 @@ describe("ConfigDiagnostics (#641)", () => {
     const html = render({ errors: [dup, dup], warnings: [] });
     expect(text(html).match(/requires a `name`/g)).toHaveLength(2);
   });
+});
+
+it("shows only the names of unset service inputs and flags unprotected data stores", () => {
+  const html = render(undefined, {
+    services: [
+      {
+        name: "pg",
+        image: "postgres:16",
+        volumes: ["config:/config:ro"],
+        environment: { PASSWORD: "hidden-literal" },
+        unresolvedVars: [
+          { service: "pg", name: "TAG", required: false, hasDefault: false },
+          { service: "pg", name: "TOKEN", required: true, hasDefault: false },
+          { service: "pg", name: "USER", required: false, hasDefault: true },
+        ],
+      },
+    ],
+    envVars: [{ key: "TAG", value: "private-tag", visible: false }],
+  });
+  expect(text(html)).toContain("${TOKEN} Required");
+  expect(text(html)).toContain("${USER} Empty default");
+  expect(html).not.toContain("${TAG}");
+  expect(html).not.toContain("hidden-literal");
+  expect(html).not.toContain("private-tag");
+  expect(text(html)).toContain("Data Store · PostgreSQL");
+  expect(text(html)).toContain("Data store has no persistent volume");
+});
+
+it("keeps the badge without claiming managed storage will be lost", () => {
+  const html = render(undefined, {
+    services: [{ name: "pg", image: "postgres", volumes: [], environment: {} }],
+    awsRelease: { kind: "compose", compose: { services: { pg: { target: "postgres" } } } },
+  });
+  expect(text(html)).toContain("Data Store · PostgreSQL");
+  expect(text(html)).not.toContain("Data store has no persistent volume");
 });

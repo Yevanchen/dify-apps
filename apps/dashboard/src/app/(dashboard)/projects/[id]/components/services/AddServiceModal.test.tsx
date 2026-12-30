@@ -825,3 +825,27 @@ it("handles malformed optional ports metadata from the Cloud image catalog witho
   await pick("postgres:16-alpine");
   expect(host.querySelector("form")).not.toBeNull();
 });
+
+it("updates the data store hint as a custom image and writable mount are edited", async () => {
+  await render();
+  await pick(copy.customImage);
+  const store = baseDictionary.projectSettings.dataStore;
+  await edit("postgres:16-alpine", "registry.test:5000/team/pgvector/pgvector:pg16@sha256:abc");
+  expect(host.textContent).toContain(store.badge);
+  expect(host.textContent).toContain(store.noVolume);
+  await pick(copy.addVolume);
+  await edit("volume_name", "data");
+  expect(host.textContent).toContain(store.noVolume);
+  await edit("/path/in/container", "/var/lib/postgresql/data");
+  expect(host.textContent).not.toContain(store.noVolume);
+  expect(host.textContent).toContain(store.badge);
+  await edit("postgres:16-alpine", "registry.test/postgres-exporter");
+  expect(host.textContent).not.toContain(store.badge);
+});
+
+it("shows the data store badge without warning for a catalog volume", async () => {
+  await render();
+  await pick("redis:7");
+  expect(host.textContent).toContain(baseDictionary.projectSettings.dataStore.badge);
+  expect(host.textContent).not.toContain(baseDictionary.projectSettings.dataStore.noVolume);
+});

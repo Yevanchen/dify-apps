@@ -1,4 +1,22 @@
 {
+  "composeSecurity": {
+    "blocked": "Compose-Import blockiert",
+    "fix": "Entferne die blockierten Optionen aus der Compose-Datei und versuche es erneut.",
+    "missing": "Nicht gesetzte Compose-Variablen",
+    "missingHint": "Lege diese Variablen vor dem Deployment unter „Umgebung“ fest. Optionale Werte bleiben leer.",
+    "required": "Erforderlich",
+    "emptyDefault": "Leerer Standardwert"
+  },
+  "dataStore": {
+    "badge": "Datenspeicher",
+    "noVolume": "Der Datenspeicher hat kein persistentes Volume. Beim nächsten Build gehen die Daten verloren."
+  },
+  "deleteGuard": {
+    "checking": "Dienstverweise werden geprüft",
+    "referenced": "{services} verweisen weiterhin auf diesen Dienst",
+    "failed": "Es konnte nicht geprüft werden, ob andere Dienste auf diesen Dienst verweisen",
+    "anyway": "{name} trotzdem löschen"
+  },
   "hostingDomains": {
     "validationCname": "Lege diesen CNAME-Eintrag ohne Proxy an, um {hostname} für HTTPS zu bestätigen. Behalte ihn für die Zertifikatserneuerung bei.",
     "verification": {
