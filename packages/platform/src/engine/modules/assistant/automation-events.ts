@@ -1,10 +1,12 @@
 import { randomUUID } from "node:crypto";
+import { isDifyModuleEnabled } from "@repo/core";
 import { repos } from "@repo/db";
 import type { NotificationEmitInput } from "../../lib/notification-dispatcher";
 
 const healthEvents = new Set(["service.down", "service.unhealthy", "service.crash_loop"]);
 /** An incident/deployment is the durable identity; alert retries and escalation cannot duplicate it. */
 export async function captureAssistantAutomationEvent(input: NotificationEmitInput) {
+  if (!isDifyModuleEnabled("assistant")) return;
   const health = healthEvents.has(input.eventType);
   if (!health && input.eventType !== "deployment.failed") return;
   const incidentId =

@@ -10,7 +10,7 @@ import { managedReleaseUrls } from "../../lib/managed-release-urls";
 import { findProjectDeployment } from "../../lib/active-deployment";
 import { withProjectRuntimeLock } from "../../lib/project-runtime-lock";
 import { existsSync, readFileSync } from "node:fs";
-import { repos, type Deployment } from "@repo/db";
+import { db, repos, type Deployment } from "@repo/db";
 import { envForPhase, type EnvPhases, NotFoundError, ForbiddenError, deploymentBelongsToProject, type DeploymentHistoryQuery } from "@repo/core";
 import type { LogEntry } from "@repo/adapters";
 import type { ExecutionContext as RequestContext } from "@repo/platform";
@@ -90,6 +90,7 @@ export async function listDeployments(
         ...d,
         isActive: d.id === activeId,
         projectName: project.name,
+        projectEnvironmentType: project.environmentType,
         iconUrl: project.iconUrl ?? null,
       })),
     };
@@ -100,14 +101,25 @@ export async function listDeployments(
   // ensures it's set before this is reached).
   const result = await repos.deployment.listByOrganization(organizationId, opts);
 
-  const projects = await repos.deployment.listHistoryProjects(organizationId);
+  // The project filter omits environment type. Read just the current page's
+  // types in one tenant-scoped batch, independently of deployment variables.
+  const ids = [...new Set(result.rows.map((row) => row.projectId))];
+  const [projects, environments] = await Promise.all([
+    repos.deployment.listHistoryProjects(organizationId),
+    ids.length ? db.query.project.findMany({
+      columns: { id: true, environmentType: true },
+      where: (p, { and, eq, inArray }) => and(eq(p.organizationId, organizationId), inArray(p.id, ids)),
+    }) : [],
+  ]);
   const projectMap = new Map(projects.map((project) => [project.id, project]));
+  const environmentTypes = new Map(environments.map((project) => [project.id, project.environmentType]));
 
   const enriched = result.rows.map((d) => {
     const proj = projectMap.get(d.projectId);
     return {
       ...d,
       projectName: proj?.name ?? "Unknown",
+      projectEnvironmentType: environmentTypes.get(d.projectId),
       isActive: proj?.activeDeploymentId === d.id,
       iconUrl: proj?.iconUrl ?? null,
     };

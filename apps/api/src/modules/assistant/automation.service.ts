@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { DEFAULT_GIT_PROVIDER, AppError } from "@repo/core";
+import { DEFAULT_GIT_PROVIDER, AppError, isDifyModuleEnabled } from "@repo/core";
 import { repos, type AssistantAutomationRow, type AssistantAutomationRunRow } from "@repo/db";
 import type {
   AssistantAutomationConfig,
@@ -121,6 +121,8 @@ export function createAssistantAutomations(
     if (input.enabled && input.mode === "automatic" && !input.automaticConsent)
       throw fail("Explicitly approve automatic actions for this app.", 400);
     if (input.enabled) {
+      if (!isDifyModuleEnabled("assistant"))
+        throw fail("Assistant automations are disabled in this profile.", 409);
       const { ensureSystemJob } = await import("@repo/platform/engine/modules/jobs/job.service");
       if (!nativeJobsEnabled() || !(await ensureSystemJob("assistant:automations")).enabled)
         throw fail("Enable the Assistant automations job in Jobs before enabling this flow.");
@@ -757,7 +759,11 @@ export function createAssistantAutomations(
       return rowView(saved!, project.name);
     },
     async pause(ctx: RequestContext, paused: boolean) {
-      if (!paused) requireAssistantSession(ctx);
+      if (!paused) {
+        if (!isDifyModuleEnabled("assistant"))
+          throw fail("Assistant automations are disabled in this profile.", 409);
+        requireAssistantSession(ctx);
+      }
 
       for (const rule of await store.list(ctx)) await requireProject(ctx, rule.projectId);
       await store.pause(ctx, paused);
@@ -788,7 +794,11 @@ export function createAssistantAutomations(
       }
     },
     async decide(ctx: RequestContext, id: string, decision: "approve" | "cancel") {
-      if (decision === "approve") requireAssistantSession(ctx);
+      if (decision === "approve") {
+        if (!isDifyModuleEnabled("assistant"))
+          throw fail("Assistant automations are disabled in this profile.", 409);
+        requireAssistantSession(ctx);
+      }
 
       const run = await store.run(ctx, id);
       if (!run) throw fail("Run not found.", 404);

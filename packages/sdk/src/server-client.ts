@@ -1,3 +1,4 @@
+import { isDifyContainerComponentEnabled } from "@repo/core";
 import {
   ResourceIdSchema,
   ServerMonitorFormatSchema,
@@ -13,6 +14,10 @@ import {
 } from "@repo/contracts";
 import type { HttpClient } from "./http";
 import { createRemoteResourceOperations, createRemoteScopedOperations } from "./resource-client";
+
+const ENABLED_CONTAINER_COMPONENTS = (["edge", "mail"] as const).filter(
+  isDifyContainerComponentEnabled,
+);
 
 export function createRemoteServerOperations(http: HttpClient): ServerOperations {
   const path = (id: string) => `/system/servers/${encodeURIComponent(id)}`;
@@ -208,7 +213,20 @@ export function createRemoteServerOperations(http: HttpClient): ServerOperations
       containersBehind: { method: "GET", path: () => "/system/containers/behind" },
       containerIssues: { method: "GET", path: () => "/system/containers/issues" },
       applyingContainers: { method: "GET", path: () => "/system/containers/applying" },
-      applyAllContainers: { method: "POST", path: () => "/system/containers/apply-all" },
+      applyAllContainers: {
+        method: "POST",
+        path: () => "/system/containers/apply-all",
+        body: (input) => {
+          const payload = (input ?? {}) as {
+            intents?: Array<"update" | "repair">;
+            components?: Array<"edge" | "mail">;
+          };
+          return {
+            ...payload,
+            components: payload.components ?? [...ENABLED_CONTAINER_COMPONENTS],
+          };
+        },
+      },
       list: { method: "GET", path: () => "/system/servers" },
       destinations: { method: "GET", path: () => "/system/servers/destinations" },
       create: { method: "POST", path: () => "/system/servers" },

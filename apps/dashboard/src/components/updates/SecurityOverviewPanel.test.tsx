@@ -119,6 +119,8 @@ describe("security overview domain exposure", () => {
       const text = container.textContent!;
       expect(text).toContain(copy.title);
       expect(text).toContain(checksEnabled ? checks.noMatches : checks.checksDisabled);
+      expect(container.querySelector('a[href="/settings?tab=notifications"]')).not.toBeNull();
+      expect(container.querySelector('a:not([href^="/"])')).toBeNull();
       expect(text.indexOf(copy.title)).toBeLessThan(
         text.indexOf(baseDictionary.projectSettings.hostSecurity.scanTask),
       );

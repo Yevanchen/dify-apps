@@ -1,3 +1,4 @@
+import { DIFY_RETIRED_DASHBOARD_ROUTES } from "@repo/core";
 import { NextRequest, NextResponse } from "next/server";
 import { acceptsDashboardHost } from "@/lib/local-host";
 import { PRODUCT_VIEW_COOKIE, PRODUCT_VIEW_HEADER } from "@/lib/product-view";
@@ -34,23 +35,6 @@ const PUBLIC_ROUTES = [
   "/accept-invite",
 ];
 
-const RETIRED_ROUTES = [
-  ["/resources", "/backups"],
-  ["/emails", "/apps"],
-  ["/assistant", "/apps"],
-  ["/billing", "/apps"],
-  ["/referrals", "/apps"],
-  ["/support", "/apps"],
-  ["/actions", "/apps"],
-  ["/jobs", "/apps"],
-  ["/domains", "/apps"],
-  ["/scale", "/apps"],
-  ["/apps/new/mail", "/apps"],
-  ["/deploy/mail", "/apps"],
-  ["/cloud-billing", "/apps"],
-  ["/r", "/apps"],
-] as const;
-
 const SESSION_COOKIE_SUFFIX = ".session_token";
 
 export function proxy(req: NextRequest) {
@@ -66,7 +50,7 @@ export function proxy(req: NextRequest) {
   if (pathname.startsWith("/api/")) return NextResponse.next();
 
   const hasCookie = req.cookies.getAll().some((c) => c.name.endsWith(SESSION_COOKIE_SUFFIX));
-  const replacement = RETIRED_ROUTES.find(
+  const replacement = DIFY_RETIRED_DASHBOARD_ROUTES.find(
     ([prefix]) => pathname === prefix || pathname.startsWith(`${prefix}/`),
   )?.[1];
   // Retired links must never become a login continuation.
@@ -112,7 +96,7 @@ export const config = {
   // clone/buffer uploads, truncating the stream at its middleware body limit.
   matcher: [
     "/((?!api(?:/|$)|_next/static|_next/image|favicon.ico|.*\\..*).*)",
-    // Next requires a literal matcher. Include dotted paths like /domains/example.com.
-    "/(resources|emails|assistant|billing|referrals|support|actions|jobs|domains|scale|apps/new/mail|deploy/mail|cloud-billing|r)/:path*",
+    // Next requires a literal matcher. proxy.test.ts checks dotted paths for every profile entry.
+    "/(resources|emails|assistant|billing|referrals|support|actions|jobs|domains|scale|apps/new/mail|deploy/mail|cloud-billing|cloud-authorize|cloud-connect-callback|r)/:path*",
   ],
 };

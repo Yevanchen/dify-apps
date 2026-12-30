@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { Value } from "@sinclair/typebox/value";
+import { ApplyAllServerContainersInputSchema } from "@repo/contracts";
 import { Hono } from "hono";
 import { handleApiError } from "../../../src/middleware/error-handler";
 
@@ -49,5 +51,22 @@ describe("POST /api/system/containers/apply-all", () => {
       { userId: "user_1", organizationId: "org_1" },
       {},
     );
+  });
+
+  it("forwards explicit component scope in the apply request body", async () => {
+    const response = await app().request("/api/system/containers/apply-all", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ intents: ["update"], components: ["edge"] }),
+    });
+
+    expect(response.status).toBe(200);
+    expect(h.applyAllContainers).toHaveBeenCalledWith(
+      { userId: "user_1", organizationId: "org_1" },
+      { intents: ["update"], components: ["edge"] },
+    );
+    expect(Value.Check(ApplyAllServerContainersInputSchema, { intents: ["update"], components: ["edge"] })).toBe(true);
+    expect(Value.Check(ApplyAllServerContainersInputSchema, { intents: ["update"], components: ["unknown"] })).toBe(false);
+    expect(Value.Check(ApplyAllServerContainersInputSchema, { intents: ["update"], components: [] })).toBe(false);
   });
 });

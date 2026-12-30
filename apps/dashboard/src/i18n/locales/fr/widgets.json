@@ -534,7 +534,10 @@
       "unlockConfirm": "Toute personne disposant de cette URL pourra ouvrir le site. Retirer le mot de passe ?",
       "unlock": "Rendre public",
       "cancel": "Annuler",
-      "scope": "Seul ce nom d’hôte est protégé. Les autres domaines et les ports directs des services conservent leurs propres règles d’accès. Purgez tout contenu déjà mis en cache sur un CDN externe."
+      "scope": "Seul ce nom d’hôte est protégé. Les autres domaines et les ports directs des services conservent leurs propres règles d’accès. Purgez tout contenu déjà mis en cache sur un CDN externe.",
+      "forwardAuthTitle": "Protection par ForwardAuth",
+      "responseHeaders": "En-têtes de réponse",
+      "forwardAuthUnlockConfirm": "Retirer la protection ForwardAuth ? Toute personne disposant de cette URL pourra ouvrir le site."
     },
     "pages": {
       "tabs": {

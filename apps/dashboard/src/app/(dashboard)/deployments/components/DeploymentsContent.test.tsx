@@ -76,6 +76,54 @@ function button(label: string) {
 }
 const click = async (label: string) => act(async () => button(label).click());
 
+it("promotes a preview deployment in a development project without relabeling its variables", async () => {
+  const page = pageResponse(1, 1);
+  h.project.mockResolvedValueOnce({ ...page, data: [{ ...page.data[0], environment: "preview" }] });
+  await act(async () => root.render(
+    <DeploymentsContent projectId="project" projectEnvironmentType="development" hideHeader hideSidebar />,
+  ));
+  expect(button(baseDictionary.dashboard.controlPlane.promote.action).disabled).toBe(false);
+  await click("commit-");
+  expect(container.textContent).toContain("preview");
+  expect(container.textContent).not.toContain("development");
+});
+
+it("offers Promote in global history only for ready rows with a preview project or variable set", async () => {
+  const page = pageResponse(1, 4);
+  h.all.mockResolvedValueOnce({
+    ...page,
+    data: [
+      { ...page.data[0], environment: "production", projectEnvironmentType: "preview" },
+      { ...page.data[1], environment: "preview", projectEnvironmentType: "development" },
+      { ...page.data[2], environment: "production", projectEnvironmentType: "development" },
+      { ...page.data[3], environment: "production", projectEnvironmentType: "preview", status: "failed" },
+    ],
+  });
+  await act(async () => root.render(<DeploymentsContent monitoring hideHeader hideSidebar />));
+  const promotedRows = [...container.querySelectorAll("button")]
+    .filter(node => node.textContent === baseDictionary.dashboard.controlPlane.promote.action)
+    .map(node => node.closest(".group")?.querySelector('a[href^="/build/"]')?.getAttribute("href"));
+  expect(promotedRows).toEqual(["/build/dep-project-4", "/build/dep-project-3"]);
+});
+
+it("hides Promote for ready preview deployments without a commit SHA", async () => {
+  const page = pageResponse(1, 2);
+  h.project.mockResolvedValueOnce({
+    ...page,
+    data: [
+      { ...page.data[0], environment: "preview", commitSha: "" },
+      { ...page.data[1], environment: "preview", commitSha: "abc1234567890" },
+    ],
+  });
+  await act(async () => root.render(
+    <DeploymentsContent projectId="project" projectEnvironmentType="preview" hideHeader hideSidebar />,
+  ));
+  const promotedRows = [...container.querySelectorAll("button")]
+    .filter(node => node.textContent === baseDictionary.dashboard.controlPlane.promote.action)
+    .map(node => node.closest(".group")?.querySelector('a[href^="/build/"]')?.getAttribute("href"));
+  expect(promotedRows).toEqual(["/build/dep-project-1"]);
+});
+
 it("opens the actual build from the deployment row and arrow, respecting modifiers and selection", async () => {
   h.project.mockResolvedValueOnce(pageResponse(1, 1));
   await render();

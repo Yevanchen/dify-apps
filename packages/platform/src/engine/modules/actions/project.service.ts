@@ -1,5 +1,5 @@
 import { requireGitCapability, projectRepository, projectGitProvider, projectRepositoryRef } from "../git/provider";
-import { DEFAULT_GIT_PROVIDER, matchesProjectRepository, AppError, NotFoundError, ValidationError } from "@repo/core";
+import { DEFAULT_GIT_PROVIDER, matchesProjectRepository, AppError, NotFoundError, ValidationError, isDifyModuleEnabled } from "@repo/core";
 import { repos, type Project } from "@repo/db";
 import type { ActionOperations } from "@repo/contracts";
 import type { ExecutionContext } from "../../../context";
@@ -89,6 +89,17 @@ export async function updateActionProjectPolicy(
   input: Parameters<ActionOperations["updateProjectPolicy"]>[0],
 ) {
   const project = await requireActionProject(ctx, input.projectId, true);
+  if (
+    !isDifyModuleEnabled("actions") &&
+    (input.mode !== "manual" ||
+      input.workflowIds.length > 0 ||
+      input.requiredWorkflowIds.length > 0)
+  )
+    throw new AppError(
+      "Actions policies can only be cleared to manual while the Actions module is disabled.",
+      409,
+      "ACTIONS_DISABLED",
+    );
   const linked = new Set(input.workflowIds);
   if (input.requiredWorkflowIds.some((id) => !linked.has(id)))
     throw new ValidationError("Required workflows must be linked to this project");

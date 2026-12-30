@@ -72,7 +72,7 @@
     "updating": "Updating…",
     "updateFailed": "Update failed",
     "toastTitle": "Source",
-    "cliManaged": "This is the Dify Apps control plane — it updates itself. Run \"openship update\" on the host to upgrade it; there's nothing to change here."
+    "cliManaged": "The CLI manages the Dify Apps control plane. You can’t change its source here."
   },
   "releaseImageSource": {
     "validationInvalid": "Invalid release image source.",

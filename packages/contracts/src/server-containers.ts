@@ -11,6 +11,7 @@ export type ServerContainerInput = Static<typeof ServerContainerInputSchema>;
 export type ApplyServerContainerInput = Static<typeof ApplyServerContainerInputSchema>;
 export const ApplyAllServerContainersInputSchema = Type.Object({
   intents: Type.Optional(Type.Array(ServerContainerIntentSchema, { minItems: 1 })),
+  components: Type.Optional(Type.Array(ServerContainerComponentSchema, { minItems: 1 })),
 }, { additionalProperties: false });
 
 export const ServerContainerViewSchema = Type.Object({

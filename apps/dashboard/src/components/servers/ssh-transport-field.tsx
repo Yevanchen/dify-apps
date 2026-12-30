@@ -5,6 +5,25 @@ import { Icon } from "@repo/ui/icons";
 import type { SshTransport } from "@repo/core";
 import { useI18n } from "@/components/i18n-provider";
 import { CustomSelect } from "@/components/ui/CustomSelect";
+import type { Dictionary } from "@/i18n";
+
+export function parseSshPort(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return 22;
+  if (!/^\d+$/.test(trimmed)) return null;
+  const port = Number(trimmed);
+  return Number.isSafeInteger(port) && port >= 1 && port <= 65535 ? port : null;
+}
+
+export function sshHostField(
+  transport: SshTransport,
+  copy: Dictionary["servers"]["sshTransport"],
+  directLabel: string,
+) {
+  if (transport === "cloudflare") return { label: copy.hostname, placeholder: "ssh.example.com" };
+  if (transport === "tunnel") return { label: copy.tunnelHost, placeholder: "server.internal" };
+  return { label: directLabel, placeholder: "123.45.67.89" };
+}
 
 export function SshTransportField({ value, onChange, disabled }: {
   value: SshTransport;
@@ -32,6 +51,9 @@ export function SshTransportField({ value, onChange, disabled }: {
       />
       {value === "cloudflare" && (
         <p className="mt-2 text-xs text-muted-foreground">{copy.help}</p>
+      )}
+      {value === "tunnel" && (
+        <p className="mt-2 break-words text-xs text-muted-foreground">{copy.tunnelHint}</p>
       )}
     </div>
   );

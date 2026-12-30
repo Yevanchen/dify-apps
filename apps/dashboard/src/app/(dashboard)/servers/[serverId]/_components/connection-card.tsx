@@ -71,9 +71,18 @@ export function ServerConnectionCard({ server }: { server: ConnectionServer }) {
             {server.sshAuthMethod === "agent" ? t.servers.form.agent : server.sshAuthMethod === "key" ? d.authSshKey : d.authPassword}
           </span>
         </Row>
-        {isCloudflare && <Row icon={<UiIcon name="cloud" className="size-4 text-warning" />} label={t.servers.sshTransport.label}>
-          <span className="text-sm font-medium text-foreground">Cloudflare Access</span>
-        </Row>}
+        {(isCloudflare || server.sshTransport === "tunnel") && (
+          <Row
+            icon={isCloudflare
+              ? <UiIcon name="cloud" className="size-4 text-warning" />
+              : <UiIcon name="network" className="size-4 text-muted-foreground" />}
+            label={t.servers.sshTransport.label}
+          >
+            <span className="text-sm font-medium text-foreground">
+              {isCloudflare ? "Cloudflare Access" : t.servers.sshTransport.tunnel}
+            </span>
+          </Row>
+        )}
         {accessUrl && <a href={accessUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
           {t.servers.sshTransport.openAccess}
           <UiIcon name="external-link" className="size-3.5" />

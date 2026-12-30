@@ -82,7 +82,7 @@ describe("app installation post-auth return", () => {
     "https://evil.test/apps/new/minio", "//evil.test/apps/new/minio", "/\\evil.test/apps/new/minio",
     "/apps/new", "/apps/new/", "/apps/new/minio/extra", "/apps/new/minio/../../settings",
     "/apps/new/minio\\..\\settings", "/apps/new/%2e%2e", "/apps/new/%2f%2fevil.test",
-    "/apps/new/minio\n", "/settings", "/apps/new/minio" + "?x=" + "x".repeat(512),
+    "/apps/new/minio\n", "/settings/billing", "/apps/new/minio" + "?x=" + "x".repeat(512),
   ])("rejects an unsafe or unrelated continuation: %s", (input) => {
     expect(validateReturnTo(input)).toBeNull();
     expect(authContinuationHref("/login", input)).toBe("/login");
@@ -211,4 +211,11 @@ it("preserves a signed MCP query through login and MFA without accepting oversiz
   }
   expect(validateReturnTo(`/cloud-authorize?${query}`)).toBeNull();
   expect(validateReturnTo(`/mcp/authorize?state=${"s".repeat(8192)}`)).toBeNull();
+});
+
+it("allows exact /settings for CLI SSO return while rejecting query or nested overrides", () => {
+  expect(validateReturnTo("/settings")).toBe("/settings");
+  expect(validateReturnTo("/settings?next=https://evil.test")).toBeNull();
+  expect(validateReturnTo("/settings/extra")).toBeNull();
+  expect(validateReturnTo("/settings/../admin")).toBeNull();
 });

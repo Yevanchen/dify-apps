@@ -2,8 +2,10 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { baseDictionary } from "@/i18n";
 import { RouteProtectionButton, RouteProtectionPanel } from "./RouteProtectionButton";
 const api = vi.hoisted(() => ({ listRouteProtection: vi.fn(), changeRouteProtection: vi.fn() }));
+const { protection, pages } = baseDictionary.widgets.routing;
 vi.mock("@/lib/api", () => ({
   projectsApi: api,
   getApiErrorMessage: (_: unknown, fallback: string) => fallback,
@@ -38,6 +40,7 @@ it("does not call a failed status read public, and supports retry in Access", as
   );
   expect(document.body.textContent).toContain("Protection status could not be checked");
   expect(document.body.textContent).not.toContain("Anyone can");
+  expect(container.querySelector("form")).toBeNull();
   api.listRouteProtection.mockResolvedValue({
     data: [{ hostname: "private.test", enabled: true, status: "applied" }],
   });
@@ -183,4 +186,79 @@ it.each([false, true])("keeps Portal SSO read-only and preserves existing Forwar
   section.click();
   expect(!!container.querySelector('input[type="password"]')).toBe(!configured);
   expect(api.changeRouteProtection).not.toHaveBeenCalled();
+});
+
+it("retries pending ForwardAuth with only the hostname and action and keeps the policy read-only", async () => {
+  const policy = {
+    hostname: "private.test",
+    enabled: true,
+    options: { mode: "forward_auth", responseHeaders: ["X-Auth-User", "X-Auth-Email"] },
+  };
+  api.listRouteProtection.mockResolvedValue({ data: [{ ...policy, status: "pending" }] });
+  api.changeRouteProtection.mockResolvedValue({ data: { ...policy, status: "applied" } });
+  await act(async () => root.render(<RouteProtectionPanel hostname="private.test" projectId="proj" />));
+
+  expect(container.querySelector('[role="status"]')?.textContent).toContain(protection.pending);
+  expect(container.textContent).toContain(protection.forwardAuthTitle);
+  expect(container.querySelector("dt")?.textContent).toBe(protection.responseHeaders);
+  expect(container.querySelector("dd")?.textContent).toBe("X-Auth-User, X-Auth-Email");
+  expect(container.querySelector("form, input")).toBeNull();
+  expect(container.textContent).not.toContain(protection.revoke);
+  await click(protection.retry);
+  expect(api.changeRouteProtection).toHaveBeenCalledExactlyOnceWith("proj", {
+    hostname: "private.test",
+    action: "retry",
+  });
+  expect(container.querySelector('[role="status"]')?.textContent).toContain(pages.applied);
+  expect(container.textContent).not.toContain(protection.protected);
+  expect(container.textContent).not.toContain(protection.retry);
+  expect(container.querySelector("form, input")).toBeNull();
+});
+
+it.each(["applied", "pending"])("confirms removal of %s ForwardAuth without offering password edits", async (status) => {
+  api.listRouteProtection.mockResolvedValue({
+    data: [{ hostname: "private.test", enabled: true, status, options: { mode: "forward_auth" } }],
+  });
+  api.changeRouteProtection.mockResolvedValue({
+    data: { hostname: "private.test", enabled: false, status: "applied" },
+  });
+  await act(async () => root.render(<RouteProtectionPanel hostname="private.test" projectId="proj" />));
+  expect(container.textContent).not.toContain(protection.responseHeaders);
+  await click(protection.remove);
+  expect(container.textContent).toContain(protection.forwardAuthUnlockConfirm);
+  expect(container.textContent).not.toContain(protection.unlockConfirm);
+  await click(protection.cancel);
+  expect(container.textContent).not.toContain(protection.forwardAuthUnlockConfirm);
+  await click(protection.remove);
+  expect(container.querySelector("form, input")).toBeNull();
+  expect(api.changeRouteProtection).not.toHaveBeenCalled();
+  await click(protection.unlock);
+  expect(api.changeRouteProtection).toHaveBeenCalledExactlyOnceWith("proj", {
+    hostname: "private.test",
+    action: "unlock",
+  });
+  expect(container.querySelector('[role="status"]')?.textContent).toContain(protection.public);
+  expect(container.querySelector('input[type="password"]')).not.toBeNull();
+});
+
+it.each([false, true])("clears unlock confirmation after reload recovers a failed unlock (enabled=%s)", async (enabled) => {
+  api.listRouteProtection
+    .mockResolvedValueOnce({
+      data: [{ hostname: "private.test", enabled: true, status: "applied", options: { mode: "forward_auth" } }],
+    })
+    .mockResolvedValueOnce({
+      data: [{
+        hostname: "private.test",
+        enabled,
+        status: "pending",
+        ...(enabled ? { options: { mode: "forward_auth" } } : {}),
+      }],
+    });
+  api.changeRouteProtection.mockRejectedValueOnce(new Error("edge apply failed"));
+  await act(async () => root.render(<RouteProtectionPanel hostname="private.test" projectId="proj" />));
+  await click(protection.remove);
+  expect(container.textContent).toContain(protection.forwardAuthUnlockConfirm);
+  await click(protection.unlock);
+  expect(container.textContent).not.toContain(protection.forwardAuthUnlockConfirm);
+  expect(container.querySelector('[role="status"]')?.textContent).toContain(protection.pending);
 });

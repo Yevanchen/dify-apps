@@ -2,14 +2,14 @@
 
 import { Icon as UiIcon } from "@repo/ui/icons";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getApiOrigin } from "@/lib/api/urls";
 import { useI18n } from "@/components/i18n-provider";
 import { getApiErrorMessage, systemApi, type SshProbeInput } from "@/lib/api";
 import { validateSshPayload } from "@repo/onboarding";
 import type { SshPayload } from "@repo/onboarding";
 import type { StepProps } from "./step-props";
-import { SshTransportField } from "@/components/servers/ssh-transport-field";
+import { parseSshPort, sshHostField, SshTransportField } from "@/components/servers/ssh-transport-field";
 
 /* ── Inline SVGs matching old design ── */
 
@@ -27,11 +27,26 @@ export function SshStep({ state, onUpdate, onNext, onBack }: StepProps) {
   const [passphrase, setPassphrase] = useState(state.ssh?.passphrase ?? "");
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [port, setPort] = useState(String(state.ssh?.port ?? ""));
-  const [jumpHost, setJumpHost] = useState(state.ssh?.jumpHost ?? "");
+  const [jumpHost, setJumpHost] = useState(sshTransport === "direct" ? state.ssh?.jumpHost ?? "" : "");
   const [sshArgs, setSshArgs] = useState(state.ssh?.sshArgs ?? "");
   const [error, setError] = useState<string | null>(null);
   const [testing, setTesting] = useState(false);
   const [testOk, setTestOk] = useState(false);
+  const mounted = useRef(true);
+  const testSeq = useRef(0);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const invalidateTest = () => {
+    testSeq.current += 1;
+    setTestOk(false);
+    setTesting(false);
+    setError(null);
+  };
+  const hostField = sshHostField(sshTransport, t.servers.sshTransport, t.onboarding.ssh.serverIpLabel);
   // Native SSH-key file picker is Electron-only (no filesystem access on web).
   // Detect the bridge after mount to avoid an SSR/hydration mismatch.
   const [canBrowseKey, setCanBrowseKey] = useState(false);
@@ -48,7 +63,7 @@ export function SshStep({ state, onUpdate, onNext, onBack }: StepProps) {
     const picked = await bridge?.();
     if (picked) {
       setKeyPath(picked);
-      setError(null);
+      invalidateTest();
     }
   }
 
@@ -58,13 +73,19 @@ export function SshStep({ state, onUpdate, onNext, onBack }: StepProps) {
       setError(t.onboarding.ssh.testFailed);
       return;
     }
+    const parsedPort = sshTransport === "cloudflare" ? 22 : parseSshPort(port);
+    if (parsedPort === null) {
+      setError(t.servers.form.toastInvalidPort);
+      return;
+    }
+    const reqSeq = ++testSeq.current;
     setTesting(true);
     setTestOk(false);
     setError(null);
     try {
       const payload: SshProbeInput = {
         sshHost: trimmedHost,
-        sshPort: parseInt(port, 10) || 22,
+        sshPort: parsedPort,
         sshUser: user.trim() || "root",
         sshAuthMethod: method,
         sshTransport,
@@ -78,18 +99,25 @@ export function SshStep({ state, onUpdate, onNext, onBack }: StepProps) {
       if (sshArgs.trim()) payload.sshArgs = sshArgs.trim();
 
       const res = await systemApi.onboardingTestConnection(payload);
+      if (!mounted.current || testSeq.current !== reqSeq) return;
       if (res.ok) setTestOk(true);
       else setError(res.message || t.onboarding.ssh.testFailed);
     } catch (err) {
+      if (!mounted.current || testSeq.current !== reqSeq) return;
       // Non-2xx (auth failure 400 / unreachable 502) surface as thrown ApiErrors.
       setError(getApiErrorMessage(err, t.onboarding.ssh.testFailed));
     } finally {
-      setTesting(false);
+      if (mounted.current && testSeq.current === reqSeq) setTesting(false);
     }
   }
 
   function handleSubmit() {
     const trimmedHost = host.trim();
+    const parsedPort = sshTransport === "cloudflare" ? 22 : parseSshPort(port);
+    if (parsedPort === null) {
+      setError(t.servers.form.toastInvalidPort);
+      return;
+    }
 
     const payload: SshPayload = {
       host: trimmedHost,
@@ -103,8 +131,7 @@ export function SshStep({ state, onUpdate, onNext, onBack }: StepProps) {
       payload.keyPath = keyPath.trim();
       if (passphrase) payload.passphrase = passphrase;
     }
-    const p = parseInt(port, 10);
-    if (p && p !== 22) payload.port = p;
+    if (sshTransport !== "cloudflare" && parsedPort !== 22) payload.port = parsedPort;
     if (jumpHost.trim()) payload.jumpHost = jumpHost.trim();
     if (sshArgs.trim()) payload.sshArgs = sshArgs.trim();
 
@@ -158,21 +185,20 @@ export function SshStep({ state, onUpdate, onNext, onBack }: StepProps) {
         <div className="ob-form-group">
           <SshTransportField value={sshTransport} disabled={testing} onChange={(value) => {
             setSshTransport(value);
-            if (value === "cloudflare") setJumpHost("");
-            setTestOk(false);
-            setError(null);
+            if (value !== "direct") setJumpHost("");
+            invalidateTest();
           }} />
         </div>
 
         <div className="ob-form-group">
-          <label htmlFor="ob-server-ip">{sshTransport === "cloudflare" ? t.servers.sshTransport.hostname : t.onboarding.ssh.serverIpLabel}</label>
+          <label htmlFor="ob-server-ip">{hostField.label}</label>
           <input
             id="ob-server-ip"
             type="text"
             value={host}
-            onChange={(e) => { setHost(e.target.value); setError(null); setTestOk(false); }}
+            onChange={(e) => { setHost(e.target.value); invalidateTest(); }}
             onKeyDown={(e) => e.key === "Enter" && handleSubmit()}
-            placeholder={sshTransport === "cloudflare" ? "ssh.example.com" : "123.45.67.89"}
+            placeholder={hostField.placeholder}
             spellCheck={false}
             autoComplete="off"
           />
@@ -184,7 +210,7 @@ export function SshStep({ state, onUpdate, onNext, onBack }: StepProps) {
             id="ob-server-user"
             type="text"
             value={user}
-            onChange={(e) => setUser(e.target.value)}
+            onChange={(e) => { setUser(e.target.value); invalidateTest(); }}
             placeholder="root"
             spellCheck={false}
             autoComplete="off"
@@ -196,21 +222,21 @@ export function SshStep({ state, onUpdate, onNext, onBack }: StepProps) {
           <button
             type="button"
             className={`ob-auth-tab${method === "password" ? " active" : ""}`}
-            onClick={() => { setMethod("password"); setError(null); setTestOk(false); }}
+            onClick={() => { setMethod("password"); invalidateTest(); }}
           >
             {t.onboarding.ssh.methodPassword}
           </button>
           <button
             type="button"
             className={`ob-auth-tab${method === "key" ? " active" : ""}`}
-            onClick={() => { setMethod("key"); setError(null); setTestOk(false); }}
+            onClick={() => { setMethod("key"); invalidateTest(); }}
           >
             {t.onboarding.ssh.methodKey}
           </button>
           <button
             type="button"
             className={`ob-auth-tab${method === "agent" ? " active" : ""}`}
-            onClick={() => { setMethod("agent"); setError(null); setTestOk(false); }}
+            onClick={() => { setMethod("agent"); invalidateTest(); }}
           >
             {t.onboarding.ssh.methodAgent}
           </button>
@@ -231,7 +257,7 @@ export function SshStep({ state, onUpdate, onNext, onBack }: StepProps) {
               id="ob-server-password"
               type="password"
               value={password}
-              onChange={(e) => { setPassword(e.target.value); setError(null); setTestOk(false); }}
+              onChange={(e) => { setPassword(e.target.value); invalidateTest(); }}
               onKeyDown={(e) => e.key === "Enter" && handleSubmit()}
               placeholder={t.onboarding.ssh.passwordPlaceholder}
               autoComplete="off"
@@ -249,7 +275,7 @@ export function SshStep({ state, onUpdate, onNext, onBack }: StepProps) {
                   id="ob-key-path"
                   type="text"
                   value={keyPath}
-                  onChange={(e) => { setKeyPath(e.target.value); setError(null); setTestOk(false); }}
+                  onChange={(e) => { setKeyPath(e.target.value); invalidateTest(); }}
                   placeholder="~/.ssh/id_rsa"
                   spellCheck={false}
                   autoComplete="off"
@@ -269,7 +295,7 @@ export function SshStep({ state, onUpdate, onNext, onBack }: StepProps) {
                 id="ob-key-passphrase"
                 type="password"
                 value={passphrase}
-                onChange={(e) => setPassphrase(e.target.value)}
+                onChange={(e) => { setPassphrase(e.target.value); invalidateTest(); }}
                 placeholder={t.onboarding.ssh.passphrasePlaceholder}
                 autoComplete="off"
               />
@@ -288,20 +314,20 @@ export function SshStep({ state, onUpdate, onNext, onBack }: StepProps) {
         </button>
 
         <div className={`ob-advanced-panel${showAdvanced ? " open" : ""}`}>
-          {sshTransport === "direct" && <div className="ob-advanced-grid">
+          {sshTransport !== "cloudflare" && <div className={sshTransport === "direct" ? "ob-advanced-grid" : undefined}>
             <div className="ob-form-group">
               <label htmlFor="ob-ssh-port">{t.onboarding.ssh.sshPortLabel}</label>
               <input
                 id="ob-ssh-port"
                 type="text"
                 value={port}
-                onChange={(e) => setPort(e.target.value)}
+                onChange={(e) => { setPort(e.target.value); invalidateTest(); }}
                 placeholder="22"
                 spellCheck={false}
                 autoComplete="off"
               />
             </div>
-            <div className="ob-form-group">
+            {sshTransport === "direct" && <div className="ob-form-group">
               <label htmlFor="ob-jump-host">
                 {t.onboarding.ssh.jumpHostLabel} <span className="ob-label-hint">{t.onboarding.common.optional}</span>
               </label>
@@ -309,12 +335,12 @@ export function SshStep({ state, onUpdate, onNext, onBack }: StepProps) {
                 id="ob-jump-host"
                 type="text"
                 value={jumpHost}
-                onChange={(e) => setJumpHost(e.target.value)}
+                onChange={(e) => { setJumpHost(e.target.value); invalidateTest(); }}
                 placeholder="user@bastion.example.com"
                 spellCheck={false}
                 autoComplete="off"
               />
-            </div>
+            </div>}
           </div>}
           <div className="ob-form-group">
             <label htmlFor="ob-ssh-args">
@@ -324,7 +350,7 @@ export function SshStep({ state, onUpdate, onNext, onBack }: StepProps) {
               id="ob-ssh-args"
               type="text"
               value={sshArgs}
-              onChange={(e) => setSshArgs(e.target.value)}
+              onChange={(e) => { setSshArgs(e.target.value); invalidateTest(); }}
               placeholder="-o ConnectTimeout=30"
               spellCheck={false}
               autoComplete="off"

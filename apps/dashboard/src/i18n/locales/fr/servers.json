@@ -436,7 +436,8 @@
     "keyStoredKeep": "Une clé est enregistrée — collez-en une nouvelle pour la remplacer ou laissez vide pour la conserver.",
     "keyUploadFile": "Téléverser le fichier de clé",
     "keyPasteInvalid": "Ce fichier ne semble pas être une clé privée valide.",
-    "toastKeyRequired": "Une clé privée est requise"
+    "toastKeyRequired": "Une clé privée est requise",
+    "toastInvalidPort": "Le port doit être un entier compris entre 1 et 65535"
   },
   "detail": {
     "tabs": {
@@ -1290,7 +1291,9 @@
     "hostname": "Nom d’hôte Access",
     "help": "Utilisez votre nom d’hôte Cloudflare Access et les identifiants SSH du serveur. Connectez-vous à Cloudflare sur la machine exécutant Dify Apps. L’application Windows inclut le client requis ; les autres installations nécessitent cloudflared.",
     "openAccess": "Ouvrir Cloudflare Access",
-    "tunnel": "Tunnel sortant"
+    "tunnel": "Tunnel sortant",
+    "tunnelHost": "Nom d’hôte ou adresse IP de destination",
+    "tunnelHint": "Définissez OPENSHIP_TUNNEL_PROXY_COMMAND sur le plan de contrôle. Utilisez %h pour l’hôte et %p pour le port."
   },
   "acquire": {
     "connected": {

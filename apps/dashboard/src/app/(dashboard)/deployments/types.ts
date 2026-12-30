@@ -51,7 +51,9 @@ export interface Deployment {
   buildTime: number | null;
   createdAt: string;
   type: string;
+  /** Variable set used for this deployment, independent of the project runtime. */
   environment: string;
+  projectEnvironmentType?: string;
   gitProvider?: string;
   owner?: string;
   repo?: string;

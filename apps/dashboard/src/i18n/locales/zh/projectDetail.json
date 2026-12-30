@@ -151,7 +151,8 @@
         "invalidPath": "请输入不含“..”、反斜杠或开头斜杠的仓库相对路径。",
         "outsideContext": "Dockerfile 必须位于构建上下文内。请选择包含它的上级文件夹。",
         "noMatches": "尝试其他搜索或分类，或选择自定义镜像。"
-      }
+      },
+      "catalogFallbackNotice": "无法加载工作区镜像目录，当前展示内置回退模板。"
     },
     "detail": {
       "tabs": {

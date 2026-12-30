@@ -16,8 +16,6 @@ import { getApiErrorMessage } from "@/lib/api/client";
 import { Modal } from "@/components/ui/Modal";
 import { Toggle } from "@/components/project-settings/ServerSideSwitch";
 import { GitHubChecksSettings } from "@/components/project-settings/GitHubChecksSettings";
-import { InstanceMoveLink } from "@/components/instance/InstanceMoveLink";
-import { usePlatform } from "@/context/PlatformContext";
 import { GitProviderSelect } from "@/components/git/GitProviderSelect";
 import { RepositoryList } from "../../../library/components/RepositoryList";
 import { AppSource } from "./AppSource";
@@ -119,7 +117,6 @@ const GitProjectSettingsBody = ({ onUseReleaseImage }: { onUseReleaseImage?: () 
   const git = useGit(hasProjectRepository(projectData) ? projectData.gitProvider ?? DEFAULT_GIT_PROVIDER : undefined);
   const { showToast } = useToast();
   const { t } = useI18n();
-  const { selfHosted } = usePlatform();
   const [isLinking, setIsLinking] = useState(false);
   const [showPicker, setShowPicker] = useState(false);
   const [togglingAuto, setTogglingAuto] = useState(false);
@@ -506,19 +503,14 @@ const GitProjectSettingsBody = ({ onUseReleaseImage }: { onUseReleaseImage?: () 
                         />
                       </div>
                       {cannotReceive && (
-                        <div className="max-w-72 space-y-2 text-end">
-                          <details className="text-xs text-muted-foreground">
-                            <DisclosureSummary className="justify-end gap-1.5">
-                              {t.projectSettings.git.webhookBanner.summary}
-                            </DisclosureSummary>
-                            <p className="mt-2 text-start leading-relaxed">
-                              {selfHosted
-                                ? t.settings.instance.location.webhookAccessHint
-                                : t.projectSettings.git.webhookBanner.description}
-                            </p>
-                          </details>
-                          {selfHosted && <InstanceMoveLink />}
-                        </div>
+                        <details className="max-w-72 text-end text-xs text-muted-foreground">
+                          <DisclosureSummary className="justify-end gap-1.5">
+                            {t.projectSettings.git.webhookBanner.summary}
+                          </DisclosureSummary>
+                          <p className="mt-2 text-start leading-relaxed">
+                            {t.projectSettings.git.webhookBanner.description}
+                          </p>
+                        </details>
                       )}
                     </div>
                   );

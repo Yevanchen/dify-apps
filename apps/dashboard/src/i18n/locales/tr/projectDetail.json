@@ -151,7 +151,8 @@
         "invalidPath": "“..”, ters eğik çizgi veya başında eğik çizgi olmayan göreli bir depo yolu girin.",
         "outsideContext": "Dockerfile, derleme bağlamının içinde olmalıdır. Üst klasörü seçin.",
         "noMatches": "Başka bir arama veya kategori deneyin ya da özel imaj seçin."
-      }
+      },
+      "catalogFallbackNotice": "Çalışma alanı imaj kataloğu yüklenemedi. Yerleşik yedek şablonlar gösteriliyor."
     },
     "detail": {
       "tabs": {

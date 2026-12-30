@@ -191,6 +191,9 @@ describe("ForwardAuth publication", () => {
     await expect(changeRouteProtection(ctx, "proj", {
       hostname: route.domain, action: "configure", options: { mode: "page", sessionSeconds: 3600 },
     })).rejects.toMatchObject({ statusCode: 400, code: "INVALID_ROUTE_PROTECTION_OPTIONS" });
+    await expect(changeRouteProtection(ctx, "proj", {
+      hostname: route.domain, action: "protect", password: "a-valid-long-password",
+    })).rejects.toMatchObject({ statusCode: 409, code: "FORWARD_AUTH_ACTIVE" });
     expect(state.save).toHaveBeenCalledTimes(2);
   });
 
@@ -399,6 +402,47 @@ describe("route protection admission and publication", () => {
     ).rejects.toMatchObject({ code: "ROUTE_PROTECTION_SECRET_INVALID" });
     expect(state.setProtection).not.toHaveBeenCalled();
     expect(state.register).not.toHaveBeenCalled();
+  });
+
+  it.each([null, "{corrupt"])("allows recovery from a stored secret=%j while keeping retry failing", async (secret) => {
+    state.row!.enabled = true;
+    state.row!.secret = secret;
+    await expect(
+      changeRouteProtection(ctx, "proj", { hostname: route.domain, action: "retry" }),
+    ).rejects.toMatchObject({
+      statusCode: 409,
+      code: secret ? "ROUTE_PROTECTION_SECRET_INVALID" : "ROUTE_PROTECTION_SECRET_MISSING",
+    });
+
+    const recoveredPassword = await changeRouteProtection(ctx, "proj", {
+      hostname: route.domain,
+      action: "protect",
+      password: "a-valid-long-password",
+    });
+    expect(recoveredPassword).toMatchObject({ enabled: true });
+
+    state.row!.enabled = true;
+    state.row!.secret = secret;
+    vi.stubEnv("OPENSHIP_FORWARD_AUTH_URL", forwardAuth.authUrl);
+    vi.stubEnv("OPENSHIP_FORWARD_AUTH_SIGNIN_URL", forwardAuth.signInUrl);
+    try {
+      const recoveredForwardAuth = await changeRouteProtection(ctx, "proj", {
+        hostname: route.domain,
+        action: "protect_forward_auth",
+      });
+      expect(recoveredForwardAuth).toMatchObject({ enabled: true, options: { mode: "forward_auth" } });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+
+    state.row!.enabled = true;
+    state.row!.secret = secret;
+    const unlocked = await changeRouteProtection(ctx, "proj", {
+      hostname: route.domain,
+      action: "unlock",
+    });
+    expect(unlocked).toMatchObject({ enabled: false });
+    expect(state.save.mock.calls.at(-1)?.[3]).toBeNull();
   });
 
   it("does not inherit a former project's edge password when the current project has no policy", async () => {

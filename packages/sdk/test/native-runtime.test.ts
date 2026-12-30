@@ -674,7 +674,7 @@ describe("owned native platform on Node", () => {
       expect(await servers.listContainers(server.id)).toEqual([]);
       expect(await servers.containerApplySession(server.id, { component: "edge" })).toEqual({ active: false });
       expect(await servers.applyAllContainers()).toEqual({ started: [], skipped: [] });
-      await expect(servers.applyContainer(server.id, { component: "mail" })[Symbol.asyncIterator]().next()).rejects.toMatchObject({ code: "MAIL_SERVER_NOT_PROVISIONED" });
+      await expect(servers.applyContainer(server.id, { component: "mail" })[Symbol.asyncIterator]().next()).rejects.toMatchObject({ code: "NOT_FOUND" });
       await expect(servers.containerApplyEvents(server.id, { component: "edge" })[Symbol.asyncIterator]().next()).rejects.toMatchObject({ code: "NOT_FOUND" });
       await expect(servers.respondToInstall({ sessionId: "missing-session", action: "cancel" })).rejects.toMatchObject({ code: "NOT_FOUND" });
       await expect(servers.installEvents({ sessionId: "missing-session" })[Symbol.asyncIterator]().next()).rejects.toMatchObject({ code: "NOT_FOUND" });

@@ -14,7 +14,7 @@ import {
   type CheckedResourceType,
 } from "../../lib/permission";
 import type { Permission } from "@repo/db";
-import { GIT_PROVIDERS, gitProviderForRoot } from "@repo/core";
+import { DIFY_DISABLED_MODULES, GIT_PROVIDERS, gitProviderForRoot } from "@repo/core";
 import { capabilityFor, type Capability, type GrantPermission } from "@repo/core";
 import { Type, type TSchema } from "@sinclair/typebox";
 import { Value } from "@sinclair/typebox/value";
@@ -125,28 +125,12 @@ export interface McpPrincipal {
  * or caller privileges. Both tools/list and tools/call use this registry.
  */
 const HARD_DENY = new Set([
-  "tokens",
   "auth",
+  "oauth",
+  "tokens",
+  "system-tokens",
   "mcp",
-  "actions",
-  "actions-oidc",
-  "actions-runtime",
-  "assistant",
-  "assistant-agents",
-  "assistant-automations",
-  "billing",
-  "billing-local",
-  "billing-plans",
-  "chat-apps",
-  "cloud",
-  "cloud-local",
-  "cloud-saas",
-  "cloud-support",
-  "cloud-support-local",
-  "jobs",
-  "mail", // Both self-hosted and managed mail register as "mail".
-  "mail-server",
-  "referrals",
+  ...DIFY_DISABLED_MODULES,
 ]);
 
 function includeRoute(route: RegisteredRoute): boolean {

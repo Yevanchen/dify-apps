@@ -8,6 +8,7 @@ import { issuesApi, type IssueCounts } from "@/lib/api/issues";
 import { getActiveOrganizationId, setActiveOrganizationId } from "@/lib/api/client";
 import { useIssueCounts } from "@/hooks/useIssueCounts";
 import { Sidebar } from "./sidebar";
+import { DashboardShell } from "./dashboard-shell";
 import { SidebarLayoutProvider, useSidebarCollapseRequest } from "@/context/SidebarLayoutContext";
 import { DashboardPaymentsProvider, PendingCheckoutsProvider } from "./billing/PendingCheckoutsContext";
 import { WORKSPACE_NAME_CHANGED } from "@/lib/workspace-name";
@@ -24,7 +25,10 @@ const mocks = vi.hoisted(() => ({
   projects: vi.fn(),
   payments: vi.fn(),
   management: vi.fn(),
+  updates: vi.fn(),
 }));
+vi.mock("./updates/useUpdates", () => ({ useUpdates: mocks.updates }));
+vi.mock("./updates/UpdateCenter", () => ({ UpdateCenter: () => null }));
 vi.mock("next/navigation", () => ({
   usePathname: () => mocks.pathname,
   useSearchParams: () => new URLSearchParams(),
@@ -292,6 +296,14 @@ describe("Sidebar collapse", () => {
 });
 
 describe("Monitoring sidebar count", () => {
+  it("adds affected resources and domain exposure to actionable issues in DashboardShell", async () => {
+    mocks.updates.mockReturnValue({ affectedResourceCount: 2, exposureAttentionCount: 4 });
+    await act(async () => root.render(<DashboardShell>Overview</DashboardShell>));
+    expect(badge()?.textContent).toBe("9");
+    await act(async () => sidebarToggle().click());
+    expect(monitoring().getAttribute("aria-label")).toBe("Monitoring: 9 issues");
+  });
+
   it("keeps the unified distinct Apps count alongside actionable issues, excluding updates", async () => {
     mocks.projects.mockResolvedValue({
       success: true,

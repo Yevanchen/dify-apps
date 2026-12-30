@@ -189,6 +189,28 @@ beforeEach(() => {
   root = createRoot(container);
 });
 
+it("filters stale mail outages, certificate alerts and drift before computing visible counts", async () => {
+  const row = {
+    scope: "server", source: "component", severity: "outage", title: "stale mail", message: "stale mail",
+    target: { id: "one", scope: "server", name: "stale mail", href: "/emails" }, resolveWith: [],
+  };
+  mocks.list.mockResolvedValue({
+    data: [
+      { ...row, id: "down", kind: "mail_down" },
+      { ...row, id: "cert", kind: "mail_certificate" },
+      { ...row, id: "drift", kind: "component_behind", details: { component: "mail" } },
+      { ...row, id: "repair", kind: "component_behind", infraFix: { component: "mail" } },
+      { ...row, id: "edge", kind: "edge_down", title: "edge host", message: "Edge stopped",
+        target: { ...row.target, name: "edge host", href: "/servers/one" } },
+    ],
+    counts: { total: 5, outage: 5, actionRequired: 0, advisory: 0 },
+  });
+  await render();
+  expect(container.textContent).toContain("Edge stopped");
+  expect(container.textContent).not.toMatch(/stale mail|1 \/ 5/);
+  expect(container.querySelector('a[href="/emails"]')).toBeNull();
+});
+
 describe("Monitoring health navigation", () => {
   function historyFeed(canClearHistory = true): IssueFeed {
     return { status: "resolved", canClearHistory, counts: { total: 1, outage: 0, actionRequired: 1, advisory: 0 },

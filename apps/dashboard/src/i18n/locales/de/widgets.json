@@ -534,7 +534,10 @@
       "unlockConfirm": "Jeder mit dieser URL kann die Website öffnen. Passwort entfernen?",
       "unlock": "Öffentlich machen",
       "cancel": "Abbrechen",
-      "scope": "Dies schützt nur diesen Hostnamen. Andere Domains und direkte Dienstports behalten ihre eigenen Zugriffsregeln. Bereits zwischengespeicherte Inhalte müssen aus externen CDNs gelöscht werden."
+      "scope": "Dies schützt nur diesen Hostnamen. Andere Domains und direkte Dienstports behalten ihre eigenen Zugriffsregeln. Bereits zwischengespeicherte Inhalte müssen aus externen CDNs gelöscht werden.",
+      "forwardAuthTitle": "Schutz durch ForwardAuth",
+      "responseHeaders": "Antwort-Header",
+      "forwardAuthUnlockConfirm": "ForwardAuth-Schutz entfernen? Alle mit dieser URL können dann die Website öffnen."
     },
     "pages": {
       "tabs": {

@@ -448,7 +448,8 @@
     "keyStoredKeep": "Bir anahtar saklandı — değiştirmek için yenisini yapıştırın veya saklamak için boş bırakın.",
     "keyUploadFile": "Anahtar dosyasını yükle",
     "keyPasteInvalid": "Bu dosya geçerli bir özel anahtar gibi görünmüyor.",
-    "toastKeyRequired": "Özel bir anahtar gereklidir"
+    "toastKeyRequired": "Özel bir anahtar gereklidir",
+    "toastInvalidPort": "Bağlantı noktası 1 ile 65535 arasında bir tam sayı olmalıdır"
   },
   "detail": {
     "tabs": {
@@ -1290,7 +1291,9 @@
     "hostname": "Access ana makine adı",
     "help": "Cloudflare Access ana makine adını ve sunucunuzun SSH kimlik bilgilerini kullanın. Dify Apps’i çalıştıran makinede Cloudflare oturumunu açın. Windows uygulaması gerekli istemciyi içerir; diğer kurulumlar cloudflared gerektirir.",
     "openAccess": "Cloudflare Access’i aç",
-    "tunnel": "Giden tünel"
+    "tunnel": "Giden tünel",
+    "tunnelHost": "Hedef ana bilgisayar adı veya IP adresi",
+    "tunnelHint": "Kontrol düzleminde OPENSHIP_TUNNEL_PROXY_COMMAND değişkenini ayarlayın. Ana bilgisayar için %h, bağlantı noktası için %p kullanın."
   },
   "acquire": {
     "connected": {

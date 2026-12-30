@@ -988,11 +988,16 @@ export const systemApi = {
    * larger fleet. An abort here wouldn't cancel the applies — it would just report
    * a failure for work that's already running.
    */
-  applyAllContainers: (intents?: ContainerApplyIntent[]) =>
+  applyAllContainers: (intents?: ContainerApplyIntent[], components?: Array<"edge" | "mail">) =>
     checkedResponse(ServerCollectionSchemas.applyAllContainers,
-      api.post(endpoints.system.allContainersApply(), intents ? { intents } : {}, {
-      timeout: 120_000,
-    })),
+      api.post(
+        endpoints.system.allContainersApply(),
+        {
+          ...(intents ? { intents } : {}),
+          ...(components ? { components } : {}),
+        },
+        { timeout: 120_000 },
+      )),
 
   /**
    * Live progress for every apply the org has in flight, plus the ones that settled

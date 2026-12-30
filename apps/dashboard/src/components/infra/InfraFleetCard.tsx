@@ -1,5 +1,6 @@
 "use client";
 
+import { isDifyContainerComponentEnabled } from "@repo/core";
 import { Icon as UiIcon } from "@repo/ui/icons";
 
 import Link from "next/link";
@@ -30,6 +31,7 @@ const TARGET_LINES = 3;
  */
 export function InfraFleetCard({
   counts,
+  blocked,
   scanning,
   applying,
   active,
@@ -45,8 +47,8 @@ export function InfraFleetCard({
     stopped: number;
     behind: number;
     applying: number;
-    blocked?: ReadonlySet<ContainerApplyIntent>;
   };
+  blocked?: { update?: boolean; repair?: boolean };
   scanning: boolean;
   applying: ContainerApplyIntent | null;
   /** Components mid-apply, queued ones included. Empty when the fleet is idle. */
@@ -60,15 +62,18 @@ export function InfraFleetCard({
 }) {
   const { t } = useI18n();
   const c = t.servers.list.infra;
-  const edges = active.filter((target) => target.component === "edge");
-  const inFlight = edges.length > 0;
+  const visible = active.filter((target) => isDifyContainerComponentEnabled(target.component));
+  const inFlight = visible.length > 0;
   // Counts exclude in-flight work, so "nothing left to report" can be true while a
   // swap is still running — the progress block is what speaks then.
-  const clean = counts.attention === 0 && counts.updates === 0;
-  const canUpdate = counts.behind > 0 && !counts.blocked?.has("update");
-  const canRestart = counts.stopped > 0 && !counts.blocked?.has("repair");
-  const needsServer = (counts.attention > 0 && !canRestart) || (counts.behind > 0 && !canUpdate);
-  const busy = applying !== null || inFlight;
+  const clean = counts.attention === 0 && counts.updates === 0 && counts.applying === 0;
+  const canUpdate = counts.behind > 0 && !blocked?.update;
+  const canRestart = counts.stopped > 0 && !blocked?.repair;
+  const blockedBulk =
+    (counts.behind > 0 && Boolean(blocked?.update)) ||
+    (counts.stopped > 0 && Boolean(blocked?.repair));
+  const needsServer = counts.attention > counts.stopped || blockedBulk;
+  const busy = scanning || applying !== null || inFlight || counts.applying > 0;
 
   return (
     <div className="rounded-2xl border border-border/50 bg-card">
@@ -127,7 +132,7 @@ export function InfraFleetCard({
           </div>
         )}
 
-        {inFlight && <ApplyingBlock active={edges} onViewLogs={onViewLogs} />}
+        {inFlight && <ApplyingBlock active={visible} onViewLogs={onViewLogs} />}
 
         {/* The settled beat, once nothing is left running. */}
         {!inFlight && outcome && (
@@ -199,8 +204,8 @@ export function InfraFleetCard({
           </div>
         )}
 
-        {/* Unsafe bulk actions can still be handled on each server. */}
-        {needsServer && !inFlight && (
+        {/* Missing containers need setup on the individual server. */}
+        {((needsServer && !busy) || (blockedBulk && !inFlight && counts.applying === 0)) && (
           <p className="text-[12px] leading-relaxed text-muted-foreground">{c.openServerHint}</p>
         )}
       </div>

@@ -89,6 +89,7 @@ function ProtectionEditor({
     let active = true;
     setStatus(undefined);
     setKnown(!projectId);
+    setConfirmUnlock(false);
     setError("");
     if (!projectId || unsupported) {
       setOptions(draft?.options ?? defaults);
@@ -123,9 +124,11 @@ function ProtectionEditor({
   }, [projectId, hostname, unsupported, w.loadFailed, refresh, open, draft]);
 
   const enabled = !!draft || status?.enabled === true;
-  const forwardAuth = status?.options?.mode === "forward_auth";
-  async function save(action: RouteProtectionInput["action"]) {
-    if (forwardAuth || loading || !known || busy) return;
+  const forwardAuth = status?.options?.mode === "forward_auth" ? status.options : undefined;
+  const title = forwardAuth ? w.forwardAuthTitle : w.title;
+  async function save(action: Exclude<RouteProtectionInput["action"], "protect_forward_auth">) {
+    if (loading || !known || busy) return;
+    if (forwardAuth && action !== "retry" && action !== "unlock") return;
     setBusy(true);
     setError("");
     try {
@@ -164,7 +167,13 @@ function ProtectionEditor({
         setKnown(false);
         try {
           const current = await projectsApi.listRouteProtection(projectId);
-          setStatus(current.data.find((row) => row.hostname === hostname));
+          const reloaded = current.data.find((row) => row.hostname === hostname);
+          setStatus(reloaded);
+          const loaded = reloaded?.options;
+          const next = loaded && loaded.mode !== "forward_auth" ? loaded : defaults;
+          setOptions(next);
+          setCustomPage(!!next.loginHtml);
+          setConfirmUnlock(false);
           setKnown(true);
         } catch (statusError) {
           reportCaughtError(statusError, "dashboard/route-protection");
@@ -175,6 +184,7 @@ function ProtectionEditor({
     }
   }
   const applied = known && status?.enabled && status.status === "applied";
+  const appliedLabel = forwardAuth ? p.applied : w.protected;
   const showHtml = options.mode !== "basic" && customPage;
   const lockClass = applied
     ? "text-success bg-success-bg hover:text-success hover:bg-success-bg"
@@ -193,14 +203,80 @@ function ProtectionEditor({
         <Link
           href={routeProtectionHref(projectId, hostname)}
           prefetch={false}
-          title={w.title}
-          aria-label={`${w.title}: ${hostname}`}
+          title={title}
+          aria-label={`${title}: ${hostname}`}
         >
           {lockIcon}
         </Link>
       </Button>
     );
   }
+
+  const protectionActions = (
+    <>
+      {status?.status === "pending" && (
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={busy}
+          onClick={() => void save("retry")}
+        >
+          {w.retry}
+        </Button>
+      )}
+      {enabled && (
+        <div className="flex flex-wrap gap-2">
+          {projectId && !forwardAuth && options.mode !== "basic" && (
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              disabled={busy}
+              onClick={() => void save("revoke")}
+            >
+              {w.revoke}
+            </Button>
+          )}
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            disabled={busy}
+            onClick={() => setConfirmUnlock(true)}
+          >
+            {w.remove}
+          </Button>
+        </div>
+      )}
+      {confirmUnlock && (
+        <div className="space-y-3 rounded-xl bg-muted/40 p-4">
+          <p className="text-sm">{forwardAuth ? w.forwardAuthUnlockConfirm : w.unlockConfirm}</p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={busy}
+              onClick={() => void save("unlock")}
+            >
+              {w.unlock}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={busy}
+              onClick={() => setConfirmUnlock(false)}
+            >
+              {w.cancel}
+            </Button>
+          </div>
+        </div>
+      )}
+      <details className="text-xs text-muted-foreground">
+        <DisclosureSummary className="cursor-pointer">{p.scope}</DisclosureSummary>
+        <p className="mt-2 leading-relaxed">{w.scope}</p>
+      </details>
+    </>
+  );
 
   const passwordControls = (
     <section className="min-w-0 space-y-4 rounded-2xl bg-card p-5">
@@ -236,67 +312,7 @@ function ProtectionEditor({
         {busy ? <Icon name="spinner" className="animate-spin" /> : <Icon name="lock" />}
         {p.saveAccess}
       </Button>
-      {status?.status === "pending" && (
-        <Button
-          type="button"
-          variant="secondary"
-          disabled={busy}
-          onClick={() => void save("retry")}
-        >
-          {w.retry}
-        </Button>
-      )}
-      {enabled && (
-        <div className="flex flex-wrap gap-2">
-          {projectId && options.mode !== "basic" && (
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              disabled={busy}
-              onClick={() => void save("revoke")}
-            >
-              {w.revoke}
-            </Button>
-          )}
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            disabled={busy}
-            onClick={() => setConfirmUnlock(true)}
-          >
-            {w.remove}
-          </Button>
-        </div>
-      )}
-      {confirmUnlock && (
-        <div className="space-y-3 rounded-xl bg-muted/40 p-4">
-          <p className="text-sm">{w.unlockConfirm}</p>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="destructive"
-              disabled={busy}
-              onClick={() => void save("unlock")}
-            >
-              {w.unlock}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={busy}
-              onClick={() => setConfirmUnlock(false)}
-            >
-              {w.cancel}
-            </Button>
-          </div>
-        </div>
-      )}
-      <details className="text-xs text-muted-foreground">
-        <DisclosureSummary className="cursor-pointer">{p.scope}</DisclosureSummary>
-        <p className="mt-2 leading-relaxed">{w.scope}</p>
-      </details>
+      {protectionActions}
     </section>
   );
 
@@ -313,12 +329,12 @@ function ProtectionEditor({
           ? w.loading
           : !known
             ? w.unknown
-            : draft
+            : draft && !forwardAuth
               ? w.staged
               : status?.status === "pending"
                 ? w.pending
                 : applied
-                  ? w.protected
+                  ? appliedLabel
                   : w.public}
       </p>
       {error && (
@@ -336,6 +352,18 @@ function ProtectionEditor({
           {w.retry}
         </Button>
       )}
+      {known && forwardAuth && (
+        <section className="min-w-0 space-y-4 rounded-2xl bg-card p-5" aria-busy={busy}>
+          {inline && <h3 className="text-sm font-medium">{w.forwardAuthTitle}</h3>}
+          {!!forwardAuth.responseHeaders?.length && (
+            <dl className="space-y-1 text-sm">
+              <dt className="text-muted-foreground">{w.responseHeaders}</dt>
+              <dd className="break-all font-mono" dir="ltr">{forwardAuth.responseHeaders.join(", ")}</dd>
+            </dl>
+          )}
+          {protectionActions}
+        </section>
+      )}
       <section aria-disabled="true" className="space-y-1 rounded-2xl bg-muted/40 p-4 text-muted-foreground">
         <h3 className="flex flex-wrap items-center gap-2 text-sm font-medium">
           <Icon name="shield-check" className="size-4 shrink-0" />
@@ -346,7 +374,7 @@ function ProtectionEditor({
         </h3>
         <p className="text-xs leading-relaxed">{t.dashboard.controlPlane.forwardAuthHint}</p>
       </section>
-      {!forwardAuth && <form
+      {known && !forwardAuth && <form
         className={`grid items-start gap-5 ${showHtml ? "@3xl/protection:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]" : inline ? "@3xl/protection:grid-cols-2" : ""}`}
         aria-busy={busy}
         onSubmit={(event) => {
@@ -461,8 +489,8 @@ function ProtectionEditor({
         type="button"
         variant="ghost"
         size="icon"
-        title={w.title}
-        aria-label={`${w.title}: ${hostname}`}
+        title={title}
+        aria-label={`${title}: ${hostname}`}
         className={lockClass}
         onClick={() => setOpen(true)}
       >
@@ -486,7 +514,7 @@ function ProtectionEditor({
         >
           <div className="pe-8">
             <h2 id={titleId} className="text-lg font-semibold">
-              {w.title}
+              {title}
             </h2>
             <p className="mt-1 break-all text-sm text-muted-foreground">
               {hostname || w.chooseHostname}

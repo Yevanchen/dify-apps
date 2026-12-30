@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getCredentialProvider, type CredentialProvider } from "@repo/core";
+import { getCredentialProvider, isDifyCloudProviderEnabled, type CredentialProvider } from "@repo/core";
 import { Icon, isIconName } from "@repo/ui/icons";
 import { ConnectionStatus } from "@/components/credentials/ConnectionStatus";
 import { AppLogo } from "@/components/AppLogo";
@@ -45,7 +45,7 @@ export function integrationCatalog(
     // Older controllers advertise the same credentials without the catalog metadata.
     const descriptor = provider.integration ?? getCredentialProvider(provider.id)?.integration;
     const id = descriptor?.id ?? provider.id;
-    if (id === "oblien" || provider.id === "oblien") continue;
+    if (!isDifyCloudProviderEnabled(id) || !isDifyCloudProviderEnabled(provider.id)) continue;
     const group = groups.get(id);
     if (group) {
       group.providers.push(provider);
@@ -59,6 +59,7 @@ export function integrationCatalog(
     }
   }
   for (const ssh of sshServerProviders) {
+    if (!isDifyCloudProviderEnabled(ssh.id)) continue;
     const group = groups.get(ssh.id);
     if (group) group.ssh = ssh;
     else groups.set(ssh.id, { id: ssh.id, label: ssh.name, section: "cloud", providers: [], ssh });

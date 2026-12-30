@@ -5,8 +5,12 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { I18nProvider } from "@/components/i18n-provider";
 import { baseDictionary } from "@/i18n";
 import { AddServiceModal } from "./AddServiceModal";
+import { CreateServiceBody } from "@repo/contracts";
+import { Value } from "@sinclair/typebox/value";
 import { getAppTemplate } from "@repo/core";
 import { setApiResourceScope } from "@/lib/api/client";
+import { imagesApi } from "@/lib/api/images";
+import { LOCAL_SERVICE_CATALOG } from "./local-service-catalog";
 import type { ServiceRepositorySource } from "./repository-source";
 import type { RoutingSettingsCardProps } from "@/components/routing/RoutingSettingsCard";
 
@@ -45,11 +49,13 @@ vi.mock("@/components/routing/RoutingSettingsCard", () => ({
 
 let host: HTMLDivElement;
 let root: Root;
+const request = vi.fn();
 const copy = baseDictionary.projectDetail.services.addModal;
 const envCopy = baseDictionary.projectSettings.envVars;
 beforeEach(() => {
   vi.resetAllMocks();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("fetch", request.mockImplementation(async () => Response.json({ success: true, images: LOCAL_SERVICE_CATALOG })));
   h.mode = "cloud";
   h.connected = true;
   h.tree.mockResolvedValue({
@@ -64,7 +70,9 @@ beforeEach(() => {
 });
 afterEach(async () => {
   await act(async () => root.unmount());
+  setApiResourceScope("");
   host.remove();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 const render = (linkedCloud = false, open = true, repository?: ServiceRepositorySource | null) =>
@@ -115,6 +123,209 @@ function envRow(key: string) {
 const sentEnv = (call: number): Record<string, string> => h.submit.mock.calls[call]![0].environment;
 // Same shape as MinIO's generated root password: 24 random bytes as hex.
 const GENERATED = /^[a-f0-9]{48}$/;
+
+it("requests the catalog only on open and submits the server's mirrored image and defaults", async () => {
+  const list = vi.spyOn(imagesApi, "list");
+  const pending = Promise.withResolvers<Response>();
+  request.mockReturnValueOnce(pending.promise);
+  await render(false, false);
+  expect(list).not.toHaveBeenCalled();
+  await render();
+  expect(list).toHaveBeenCalledOnce();
+  expect(request.mock.calls[0][0].pathname).toMatch(/\/api\/images$/);
+  expect(request.mock.calls[0][1].method).toBe("GET");
+  expect(host.querySelector('[aria-busy="true"]')).not.toBeNull();
+  expect(host.textContent).not.toContain("redis:7-alpine");
+
+  const image = "mirror.example.test:5000/team/cache:v3";
+  await act(async () => pending.resolve(Response.json({
+    success: true, source: "local", cloudConnected: false,
+    images: [{ name: "Team cache", image, ports: [6380], defaultEnv: [{ key: "MODE", value: "team" }] }],
+  })));
+  expect(host.textContent).not.toContain("redis:7-alpine");
+  expect(host.querySelector("img")).toBeNull();
+  expect(host.querySelector('[data-icon="bolt"]')).not.toBeNull();
+  await pick("Team cache");
+  await act(async () => { submit(); });
+  expect(h.submit).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+    name: "team-cache", image, ports: ["6380"], environment: { MODE: "team" },
+  }));
+  await render(false, false);
+  await render();
+  expect(list).toHaveBeenCalledTimes(2);
+  expect(host.textContent).not.toContain(image);
+});
+
+it("selects distinct custom images that have no id or name", async () => {
+  const images = [{ image: "registry.test/team/one:v1" }, { image: "registry.test/team/two:v2" }];
+  request.mockResolvedValueOnce(Response.json({ success: true, images }));
+  await render();
+  await pick("one:v1");
+  await act(async () =>
+    host.querySelector<HTMLButtonElement>(`button[aria-label="${copy.backToCatalog}"]`)!.click(),
+  );
+  await pick("two:v2");
+  await act(async () => { submit(); });
+  expect(h.submit).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+    name: "two", image: "registry.test/team/two:v2",
+  }));
+});
+
+it("sanitizes malformed scalar and nested fields from stale catalog responses without crashing", async () => {
+  request.mockResolvedValueOnce(Response.json({
+    success: true,
+    images: [{
+      image: "postgres:16-alpine",
+      name: { en: "Postgres" },
+      description: { text: "db" },
+      ports: "5432",
+      gpus: "all",
+      defaultEnv: [{ key: "FOO", value: { bad: 1 } }],
+    }],
+  }));
+  await render();
+  expect(host.textContent).toContain("postgres");
+  expect(host.textContent).toContain("postgres:16-alpine");
+  await pick("postgres:16-alpine");
+  await act(async () => { submit(); });
+  expect(h.submit).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+    image: "postgres:16-alpine",
+    environment: { FOO: "" },
+  }));
+  expect(h.submit.mock.calls[0]![0].advanced).toBeUndefined();
+});
+
+it("enforces CreateServiceBody contract limits and GPU normalization on malformed catalog entries", async () => {
+  h.mode = "local";
+  const longId = "a".repeat(121);
+  const malformedImages = [
+    { id: "bad-gpu-count", image: "team/gpu-count:v1", gpus: { count: { value: 2 } } },
+    { id: "bad-gpu-device", image: "team/gpu-device:v1", gpus: [{ deviceIds: [{}] }] },
+    { id: "bad-argv", image: "team/argv:v1", commandArgv: ["x".repeat(2001)] },
+    { id: "bad-ports", image: "team/ports:v1", ports: Array.from({ length: 51 }, (_, i) => 1000 + i) },
+    { id: "bad-volume", image: "team/volume:v1", defaultVolumes: [`vol:/${"a".repeat(500)}`] },
+    { id: longId, name: longId, image: "team/long-name:v1" },
+  ];
+  request.mockImplementation(async () =>
+    Response.json({ success: true, images: malformedImages }),
+  );
+  for (const [index, needle] of [
+    "bad-gpu-count",
+    "bad-gpu-device",
+    "bad-argv",
+    "bad-ports",
+    "bad-volume",
+    "team/long-name:v1",
+  ].entries()) {
+    await render(false, true);
+    await pick(needle);
+    await act(async () => { submit(); });
+    const payload = h.submit.mock.calls[index]![0];
+    expect(Value.Check(CreateServiceBody, payload), needle).toBe(true);
+    if (needle === "bad-gpu-count" || needle === "bad-gpu-device") {
+      expect(payload.advanced).toBeUndefined();
+    }
+    if (needle === "bad-argv") {
+      expect(payload.commandArgv).toBeUndefined();
+    }
+    if (needle === "bad-ports") {
+      expect(payload.ports).toHaveLength(50);
+    }
+    if (needle === "bad-volume") {
+      expect(payload.volumes).toEqual([]);
+    }
+    if (needle === "team/long-name:v1") {
+      expect(payload.name).toHaveLength(120);
+    }
+    await render(false, false);
+  }
+});
+
+it("keeps an intentionally empty server catalog empty without falling back to public images", async () => {
+  request.mockResolvedValueOnce(Response.json({ success: true, source: "local", cloudConnected: false, images: [] }));
+  await render();
+  expect(host.textContent).not.toContain("redis:7-alpine");
+  expect(host.textContent).not.toContain("postgres:16-alpine");
+  expect(host.textContent).toContain(copy.noMatchesTitle);
+  expect(host.textContent).not.toContain(copy.catalogFallbackNotice);
+  expect(host.querySelector('[role="status"]')).toBeNull();
+});
+
+it.each(["rejected", "error-response"])("falls back with notice and generated RabbitMQ credentials on %s", async (mode) => {
+  if (mode === "rejected") {
+    vi.spyOn(imagesApi, "list").mockRejectedValueOnce(new Error("Offline"));
+  } else {
+    request.mockResolvedValueOnce(Response.json({ success: false, images: [] }));
+  }
+  await render();
+  expect(host.textContent).toContain(copy.catalogFallbackNotice);
+  expect(host.textContent).toContain("postgres:16-alpine");
+  expect(LOCAL_SERVICE_CATALOG.every(entry => !entry.logo)).toBe(true);
+  expect(host.querySelector("img")).toBeNull();
+  await pick("rabbitmq:3-management-alpine");
+  expect(envRow("RABBITMQ_DEFAULT_USER").value.value).toBe("app");
+  expect(envRow("RABBITMQ_DEFAULT_PASS").value.value).toMatch(GENERATED);
+  expect(envRow("RABBITMQ_DEFAULT_PASS").value.value).not.toBe("guest");
+});
+
+it("uses the server's startup arguments, volumes and secret hints with the mirrored image", async () => {
+  const image = "mirror.test/team/minio/minio:latest";
+  request.mockResolvedValueOnce(Response.json({ success: true, images: [{
+    id: "minio", image, commandArgv: ["server", "/data", "--console-address", ":9001"],
+    defaultVolumes: ["minio_data:/data"], defaultEnv: [{ key: "MINIO_ROOT_PASSWORD", generate: "secret" }],
+  }] }));
+  await render();
+  await pick(image);
+  await act(async () => { submit(); });
+  expect(h.submit).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+    image, commandArgv: ["server", "/data", "--console-address", ":9001"],
+    volumes: ["minio_data:/data"], environment: { MINIO_ROOT_PASSWORD: expect.stringMatching(GENERATED) },
+  }));
+});
+
+it("keeps managed Cloud restrictions when the API supplies the catalog", async () => {
+  request.mockResolvedValueOnce(Response.json({ success: true, images: [
+    { image: "team/gpu:v1", gpus: { count: 1 } },
+    { image: "team/private:v1", supportsCloud: false },
+    { image: "team/public:v1" },
+  ] }));
+  h.mode = "local";
+  await render(true);
+  expect(host.textContent).toContain("team/public:v1");
+  expect(host.textContent).not.toContain("team/gpu:v1");
+  expect(host.textContent).not.toContain("team/private:v1");
+});
+
+it.each([
+  [[{ driver: "nvidia", count: 1 }]],
+  [[{ driver: "nvidia", count: 1 }, { driver: "nvidia", deviceIds: ["1"] }]],
+])("preserves GPU request arrays without converting them to indexed objects: %j", async (gpus) => {
+  h.mode = "local";
+  request.mockResolvedValueOnce(Response.json({
+    success: true,
+    images: [{ id: "gpu-svc", image: "team/gpu-array:v1", ports: [8080], gpus }],
+  }));
+  await render(false);
+  await pick("team/gpu-array:v1");
+  await act(async () => { submit(); });
+  expect(h.submit).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+    image: "team/gpu-array:v1",
+    advanced: { gpus },
+  }));
+});
+
+it("discards an old account's catalog even if its response arrives before a remount", async () => {
+  const pending = Promise.withResolvers<Response>();
+  request.mockReturnValueOnce(pending.promise);
+  await render();
+  setApiResourceScope("switched-account");
+  await act(async () => pending.resolve(Response.json({
+    success: true, images: [{ image: "old-team/private:v1" }],
+  })));
+  expect(host.textContent).not.toContain("old-team/private:v1");
+  expect(host.textContent).not.toContain("redis:7-alpine");
+});
+
 it.each(["cloud", "local", "linked"])(
   "adds Redis with its persistent volume through the same form (%s)",
   async (mode) => {
@@ -594,4 +805,23 @@ it("allows saving when the parent sets the request scope during mount", async ()
     submit();
   });
   expect(h.submit).toHaveBeenCalledOnce();
+});
+
+it("handles malformed optional ports metadata from the Cloud image catalog without crashing", async () => {
+  request.mockResolvedValueOnce(
+    Response.json({
+      success: true,
+      images: [
+        {
+          id: "postgres",
+          name: "PostgreSQL",
+          image: "postgres:16-alpine",
+          ports: "5432",
+        },
+      ],
+    }),
+  );
+  await render();
+  await pick("postgres:16-alpine");
+  expect(host.querySelector("form")).not.toBeNull();
 });

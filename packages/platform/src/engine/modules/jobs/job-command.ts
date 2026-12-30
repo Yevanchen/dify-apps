@@ -29,7 +29,7 @@ import { enrichErrorContext } from "@repo/core/diagnostics/node";
 import { repos, type Job, type JobRun } from "@repo/db";
 import { deferBackgroundWork } from "../../lib/background-work";
 import { assertNativeJobs } from "../../native/execution-policy";
-import { AppError, NotFoundError, safeErrorMessage, shellQuote } from "@repo/core";
+import { AppError, NotFoundError, isDifyModuleEnabled, safeErrorMessage, shellQuote } from "@repo/core";
 import { OperationError } from "@repo/contracts";
 import type { LogEntry } from "@repo/adapters";
 import { withServerExecution } from "../../lib/server-execution";
@@ -302,6 +302,7 @@ export async function runDueOnceJobs(): Promise<{ fired: number }> {
     if (job.scheduleType !== "once" || !job.enabled || !["command", "workflow"].includes(job.actionType)) continue;
     if (!job.runAt || job.runAt.getTime() > now) continue;
     if (job.actionType === "workflow") {
+      if (!isDifyModuleEnabled("actions")) continue;
       await startWorkflowJob(job, "once");
       await repos.job.update(job.key, { enabled: false, runAt: null });
       fired++;
@@ -414,6 +415,7 @@ export async function fireDependents(jobKey: string, organizationId: string, sou
   const owner = (row: Job) => workflowJobConfig(row)?.authority.organizationId ?? jobTargetsOrganization(ids.get(row.key) ?? [], servers);
   for (const dep of jobs) {
     if (!dep.enabled || !["command", "workflow"].includes(dep.actionType)) continue;
+    if (dep.actionType === "workflow" && !isDifyModuleEnabled("actions")) continue;
     if (owner(dep) !== organizationId) continue;
     const deps = dep.dependsOn ?? [];
     if (!deps.includes(jobKey)) continue;

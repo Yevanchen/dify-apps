@@ -33,6 +33,13 @@ const fixture = vi.hoisted(() => {
     onStarting: undefined as (() => void) | undefined,
   };
 });
+vi.mock("@repo/core", async (original) => {
+  const actual = await original<typeof import("@repo/core")>();
+  return {
+    ...actual,
+    isDifyModuleEnabled: (id: string) => (id === "assistant" ? true : actual.isDifyModuleEnabled(id)),
+  };
+});
 vi.mock("../../../src/app", () => ({ app: { fetch: fixture.forward } }));
 vi.mock("../../../src/modules/assistant/assistant.service", async (original) => {
   const module =

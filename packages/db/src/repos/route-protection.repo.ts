@@ -68,9 +68,14 @@ export function createRouteProtectionRepo(db: Database, encryption: Configuratio
     },
     async readPrivate(projectId: string, hostname: string) {
       const [row] = await db.select().from(routeProtection).where(owned(projectId, hostname));
-      return row
-        ? { ...row, secret: row.secret === null ? null : encryption.decrypt(row.secret) }
-        : null;
+      if (!row) return null;
+      if (row.secret === null) return { ...row, secret: null, secretCorrupt: false as const };
+      try {
+        return { ...row, secret: encryption.decrypt(row.secret), secretCorrupt: false as const };
+      } catch {
+        // diagnostics-ignore: decryption errors can reveal key/ciphertext details; callers treat unreadable rows as invalid and recoverable.
+        return { ...row, secret: null, secretCorrupt: true as const };
+      }
     },
     async save(projectId: string, hostname: string, revision: string, secret: string | null) {
       const values = {

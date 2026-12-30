@@ -151,7 +151,8 @@
         "invalidPath": "Gib einen relativen Repository-Pfad ohne „..“, Rückstriche oder führenden Schrägstrich ein.",
         "outsideContext": "Das Dockerfile muss im Build-Kontext liegen. Wähle einen übergeordneten Ordner.",
         "noMatches": "Versuche eine andere Suche oder Kategorie oder wähle ein eigenes Image."
-      }
+      },
+      "catalogFallbackNotice": "Der Bildkatalog des Arbeitsbereichs konnte nicht geladen werden. Es werden integrierte Fallback-Vorlagen angezeigt."
     },
     "detail": {
       "tabs": {

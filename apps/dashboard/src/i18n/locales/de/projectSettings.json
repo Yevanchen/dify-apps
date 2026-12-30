@@ -1304,7 +1304,7 @@
     "updating": "Wird aktualisiert…",
     "updateFailed": "Aktualisierung fehlgeschlagen",
     "toastTitle": "Quelle",
-    "cliManaged": "Dies ist die Steuerungsebene von Dify Apps — sie aktualisiert sich selbst. Führen Sie „openship update“ auf dem Host aus, um sie zu aktualisieren; hier gibt es nichts zu ändern."
+    "cliManaged": "Die Steuerungsebene von Dify Apps wird über die CLI verwaltet. Ihre Quelle lässt sich hier nicht ändern."
   },
   "routeRules": {
     "title": "Routenregeln",

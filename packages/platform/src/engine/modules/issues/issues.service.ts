@@ -1,6 +1,14 @@
 import type { IssueCounts } from "@repo/contracts";
 import { reportCaughtError as observeCaughtError } from "@repo/core/diagnostics";
-import { isGrantRestricted, SYSTEM, currentMailCertificateHealth, mailHostname, mapConcurrent, withTimeout } from "@repo/core";
+import {
+  currentMailCertificateHealth,
+  isDifyContainerComponentEnabled,
+  isGrantRestricted,
+  mailHostname,
+  mapConcurrent,
+  SYSTEM,
+  withTimeout,
+} from "@repo/core";
 /**
  * @module issues
  *
@@ -489,9 +497,12 @@ export async function listOrganizationIssues(
   // Start independent readers immediately. Authorize each source as it returns,
   // so one stalled source cannot consume the permission budget of healthy rows.
   const canReadInfra = read("server permission", () => canSeeInfra(ctx), false);
-  const canReadMail = !env.CLOUD_MODE && read("mail permission", () => checkPermissionOnResource(ctx, {
-    resourceType: "mail_server", resourceId: "*", action: "read", scope: "list",
-  }), false);
+  const canReadMail = isDifyContainerComponentEnabled("mail") && !env.CLOUD_MODE &&
+    read("mail permission", () => checkPermissionOnResource(ctx, {
+      resourceType: "mail_server", resourceId: "*", action: "read", scope: "list",
+    }), false);
+  const enabledComponent = (row: ContainerIssue | ServerContainerStatus) =>
+    isDifyContainerComponentEnabled(row.component);
   const gated = async <T>(gate: boolean | Promise<boolean>, label: string, work: () => Promise<T>, fallback: T) =>
     await gate ? read(label, work, fallback) : fallback;
 
@@ -500,9 +511,9 @@ export async function listOrganizationIssues(
     gated(canReadInfra, "incidents", () => repos.serviceIncident.listByOrg(organizationId, { status: "open" }), [])
       .then(rows => authorizedRows(rows, visibleIncident)),
     gated(canReadInfra, "components", () => loadOrgContainerIssues(organizationId), null)
-      .then(result => authorizedRows(result?.servers ?? [], row => visible("server", row.server.id))),
+      .then(result => authorizedRows((result?.servers ?? []).filter(enabledComponent), row => visible("server", row.server.id))),
     gated(canReadInfra, "component updates", () => repos.serverContainerStatus.listBehindByOrg(organizationId), [])
-      .then(rows => authorizedRows(rows, row => visible("server", row.serverId))),
+      .then(rows => authorizedRows(rows.filter(enabledComponent), row => visible("server", row.serverId))),
     read("pending actions", () => getOrgPendingActions(organizationId), new Map<string, PendingAction[]>())
       .then(result => authorizedRows([...result], ([id]) => visible("project", id))),
     read("updates", () => listOrganizationUpdates(ctx, { behindOnly: true }), [])

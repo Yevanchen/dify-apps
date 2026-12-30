@@ -1,5 +1,6 @@
 "use client";
 
+import { isDifyContainerComponentEnabled } from "@repo/core";
 import { reportCaughtError as observeCaughtError } from "@repo/core/diagnostics";
 import { Icon as UiIcon } from "@repo/ui/icons";
 
@@ -12,7 +13,6 @@ import {
   getApiBaseUrl,
   getApiErrorMessage,
   issuesApi,
-  type IssueCounts,
   type IssueSeverity,
   type SystemIssue,
   type MonitoringScanSession,
@@ -49,6 +49,15 @@ import { InvestigationLink } from "@/components/assistant/InvestigationLink";
 type SeverityFilter = "all" | IssueSeverity;
 
 const SEVERITY_FILTERS: SeverityFilter[] = ["all", "outage", "action_required", "advisory"];
+
+function visibleIssue(issue: SystemIssue) {
+  // Older controllers omit the component field on certificate and setup issues.
+  if (issue.kind === "mail_down" || issue.kind === "mail_certificate") {
+    return isDifyContainerComponentEnabled("mail");
+  }
+  const component = issue.infraFix?.component ?? (issue.source === "component" && issue.details?.component);
+  return typeof component !== "string" || isDifyContainerComponentEnabled(component);
+}
 
 /**
  * The global issue tracker.
@@ -122,7 +131,6 @@ export function IssuesView() {
   useReattachActiveFix({ install: selfHosted }, presentRecoveredOperation);
 
   const [feedIssues, setIssues] = useState<SystemIssue[]>([]);
-  const [counts, setCounts] = useState<IssueCounts | null>(null);
   const [loading, setLoading] = useState(true);
   const [feedError, setFeedError] = useState<string | null>(null);
   const [canClearHistory, setCanClearHistory] = useState(false);
@@ -193,8 +201,7 @@ export function IssuesView() {
         try {
           const res = await issuesApi.list(tab === "resolved" ? "resolved" : "open");
           if (!current()) return;
-          setIssues(res?.data ?? []);
-          setCounts(res?.counts ?? null);
+          setIssues((res?.data ?? []).filter(visibleIssue));
           setFeedError(res?.counts?.partial ? c.home.connectionSubtitle : null);
           setCanClearHistory(res?.canClearHistory === true);
           feedScope.current = organizationId;
@@ -221,7 +228,6 @@ export function IssuesView() {
     setClearError(null);
     setCanClearHistory(false);
     setIssues([]);
-    setCounts(null);
     setFeedError(null);
   }, [organizationId, apiBaseUrl, tab]);
 
@@ -291,12 +297,9 @@ export function IssuesView() {
   // one target's replayable log without interrupting those background operations.
   const openApplyLog = useCallback(
     (target: ContainerApplyActive) => {
-      if (!target.sessionId) return;
+      if (!target.sessionId || !isDifyContainerComponentEnabled(target.component)) return;
       openContainerApply(target.serverId, target.component, {
-        label:
-          target.component === "mail"
-            ? t.servers.containers.componentMail
-            : t.servers.containers.componentEdge,
+        label: t.servers.containers.componentEdge,
         intent: target.intent ?? "update",
         attachSessionId: target.sessionId,
         onDone: () => void infra.reload(),
@@ -697,10 +700,10 @@ export function IssuesView() {
                 the facet strip and the rail already say it. The reset rides along: when
                 the filter hides everything the page has no other way out, and the search
                 box and severity strip are two separate controls to undo by hand. */}
-                  {counts && filtered.length !== counts.total && (
+                  {filtered.length !== issues.length && (
                     <div className="mt-4 flex items-center gap-3">
                       <p className="text-[12px] tabular-nums text-muted-foreground/70">
-                        {filtered.length} / {counts.total}
+                        {filtered.length} / {issues.length}
                       </p>
                       <button
                         type="button"
@@ -721,6 +724,7 @@ export function IssuesView() {
               {showFleet && !infra.empty && (
                 <InfraFleetCard
                   counts={infra.counts}
+                  blocked={infra.blocked}
                   scanning={infra.scanning}
                   applying={infra.applying}
                   active={infra.active}

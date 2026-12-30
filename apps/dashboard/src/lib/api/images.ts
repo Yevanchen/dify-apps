@@ -3,9 +3,8 @@ import { api } from "./client";
 import { endpoints } from "./endpoints";
 
 /**
- * Image catalog entry - proxied from the Oblien `workspaces.images.list` API.
- * Field set matches the backend `ImageCatalogEntry` interface; everything is
- * optional so we can ship the proxy without locking the shape down.
+ * Cloud, built-in or operator-supplied catalog entry. A custom catalog
+ * may supply just an image reference without a name, id or logo.
  */
 export interface ImageCatalogEntry {
   id?: string;
@@ -15,8 +14,8 @@ export interface ImageCatalogEntry {
   /** Exact container argv required by this image's entrypoint. */
   commandArgv?: string[];
   supportsCloud?: boolean;
-  /** Optional NVIDIA device request for this exact catalog image. */
-  gpus?: ComposeGpu;
+  /** Optional NVIDIA device request(s) for this exact catalog image. */
+  gpus?: ComposeGpu | ComposeGpu[];
   /** URL to logo / icon */
   logo?: string;
   description?: string;
@@ -33,16 +32,13 @@ export interface ImageCatalogEntry {
 export interface ListImagesResponse {
   success: boolean;
   images: ImageCatalogEntry[];
-  /** False when the local instance has no Openship Cloud connection. */
+  source?: "local" | "cloud";
+  /** Local catalogs are usable even when this is false. */
   cloudConnected?: boolean;
 }
 
 export const imagesApi = {
-  /**
-   * Fetch the catalog. Returns an empty `images` array when the local
-   * instance isn't linked to Openship Cloud (the modal falls back to
-   * the Custom Image tile in that case). Server-side caches for ~5 min.
-   */
+  /** The server resolves the configured catalog and registry mirror. */
   list: (params?: { search?: string; category?: string }) => {
     const qs = new URLSearchParams();
     if (params?.search) qs.set("search", params.search);

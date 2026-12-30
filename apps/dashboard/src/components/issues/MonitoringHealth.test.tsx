@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "@/components/i18n-provider";
+import { loadDictionary } from "@/i18n";
 import type { MonitoringHealthSnapshot, WorkloadHealthRow } from "@/lib/api/issues";
 import { MonitoringHealth } from "./MonitoringHealth";
 
@@ -325,6 +326,25 @@ describe("workload health views", () => {
       { ...web, projectId: "p3", projectName: "Reports", serviceName: "Charts", state: "unknown",
         serverId: "host2", serverName: "West", replicaCount: null, avgResponseTimeMs: null, p95ResponseTimeMs: null },
     ];
+  });
+
+  it("localizes known environments in both views and preserves unknown environment names", async () => {
+    snapshot.data[0].environmentType = "production";
+    snapshot.data[2].environmentType = "preview";
+    snapshot.data[3].environmentType = "development";
+    const zh = await loadDictionary("zh");
+    const names = zh.projectSettings.domainExposure.environment;
+    await act(async () => root.render(
+      <I18nProvider initialLocale="zh" initialDictionary={zh}>
+        <MonitoringHealth />
+      </I18nProvider>,
+    ));
+    expect(group("Store").textContent).toContain(names.production);
+    expect(group("Search").textContent).toContain(names.preview);
+    expect(group("Reports").textContent).toContain(names.development);
+    await click(zh.issues.monitoring.health.viewFlat);
+    expect(service("Web")?.textContent).toContain(names.production);
+    expect(service("Jobs")?.textContent).toContain("staging");
   });
 
   it("opens the server → project → service hierarchy with the worst state and confirmed problem counts", async () => {

@@ -1,11 +1,12 @@
 "use client";
 
+import { isDifyContainerComponentEnabled } from "@repo/core";
 import { reportCaughtError as observeCaughtError } from "@repo/core/diagnostics";
 import { Icon as UiIcon } from "@repo/ui/icons";
 
 /**
  * Settings → Infrastructure. POLICY ONLY: the two instance-wide preferences for
- * managed containers (edge / mail) — auto-update on a control-plane version bump,
+ * managed containers — auto-update on a control-plane version bump,
  * and quiet auto-scan — plus a one-line roll-up that links to the fleet view.
  *
  * The list, the Scan button and every fix action live on the Servers tab (and the
@@ -52,8 +53,12 @@ export function InfrastructureTab() {
       systemApi.containerIssues().catch((diagnosticFailure) => { observeCaughtError(diagnosticFailure, "dashboard/app/(dashboard)/settings/_components/InfrastructureTab"); return null; }),
       systemApi.containersBehind().catch((diagnosticFailure) => { observeCaughtError(diagnosticFailure, "dashboard/app/(dashboard)/settings/_components/InfrastructureTab"); return null; }),
     ]).then(([issues, behind]) => {
-      if (cancelled) return;
-      setRollup({ attention: issues?.total ?? 0, updates: behind?.components ?? 0 });
+      if (cancelled || !issues || !behind) return;
+      setRollup({
+        attention: issues.servers.filter(({ component }) => isDifyContainerComponentEnabled(component)).length,
+        // The summary endpoint already excludes disabled components before counting.
+        updates: behind.components,
+      });
     });
     void systemApi.getInfraAutoUpdate().then(setAutoUpdateInfra).catch((diagnosticFailure) => {
       observeCaughtError(diagnosticFailure, "dashboard/app/(dashboard)/settings/_components/InfrastructureTab");
@@ -162,7 +167,7 @@ export function InfrastructureTab() {
         <div className="flex items-center justify-between gap-3 border-t border-border/50 pt-4">
           {parts.length > 0 ? (
             <p className="min-w-0 text-[13px] text-foreground">{parts.join(" · ")}</p>
-          ) : (
+          ) : rollup && (
             <p className="inline-flex min-w-0 items-center gap-1.5 text-[13px] text-muted-foreground">
               <UiIcon name="check-circle" className="size-3.5 shrink-0 text-success" />
               {copy.allHealthy}

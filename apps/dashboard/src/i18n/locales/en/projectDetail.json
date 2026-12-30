@@ -151,7 +151,8 @@
         "invalidPath": "Enter a relative repository path without “..”, backslashes, or a leading slash.",
         "outsideContext": "The Dockerfile must be inside the build context. Choose a parent folder to include it.",
         "noMatches": "Try another search or category, or choose Custom image."
-      }
+      },
+      "catalogFallbackNotice": "Could not load the workspace image catalog. Showing built-in fallback templates."
     },
     "detail": {
       "tabs": {

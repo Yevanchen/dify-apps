@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { AppError, ValidationError, generateId, safeErrorMessage } from "@repo/core";
+import { AppError, ValidationError, generateId, isDifyModuleEnabled, safeErrorMessage } from "@repo/core";
 import { repos, type ActionRun, type ActionWorkflow } from "@repo/db";
 import type { ExecutionContext } from "../../../context";
 import type { ActionTrigger } from "./action.service";
@@ -78,7 +78,14 @@ async function submitCommand(
   }
   await repos.actions.requestGitHubSync(ctx.organizationId, workflow.id);
   try {
-    return await synchronizeGitHubRun(ctx, workflow, await api.attempt(remoteId, attempt), api);
+    const mirrored = await api.attempt(remoteId, attempt);
+    if (String(mirrored.id) !== remoteId || mirrored.run_attempt !== attempt)
+      throw new AppError(
+        "GitHub returned a different workflow run or attempt than requested.",
+        502,
+        "ACTIONS_GITHUB_IDENTITY_MISMATCH",
+      );
+    return await synchronizeGitHubRun(ctx, workflow, mirrored, api);
   } catch (error) {
     diagnostics.warn(
       "actions/github-command",
@@ -128,19 +135,33 @@ export async function rerunGitHubWorkflow(ctx: ExecutionContext, run: ActionRun,
     throw new AppError("GitHub workflow connection changed", 409, "ACTIONS_WORKFLOW_CHANGED");
   if (!workflow.enabled)
     throw new AppError("This workflow is disabled", 409, "ACTIONS_WORKFLOW_DISABLED");
+  const commandKey = `rerun:${key}`;
+  const existing = await repos.actions.gitHubCommandByKey(
+    ctx.organizationId,
+    `${workflow.id}:${commandKey}`,
+  );
+  if (!existing) {
+    const preflightApi = new GitHubActionsApi(ctx, workflow.owner!, workflow.repo!);
+    const current = await preflightApi.run(run.github.id);
+    if (String(current.id) !== run.github.id)
+      throw new AppError(
+        "GitHub returned a different workflow run than requested.",
+        502,
+        "ACTIONS_GITHUB_IDENTITY_MISMATCH",
+      );
+    if (current.run_attempt !== run.attempt || current.status !== "completed")
+      throw new AppError(
+        "This run has already been retried or is still running. Refresh its history.",
+        409,
+        "ACTIONS_RUN_ACTIVE",
+      );
+  }
   return submitCommand(
     ctx,
     workflow,
-    `rerun:${key}`,
+    commandKey,
     { runId: run.github.id, attempt: run.attempt },
     async (api) => {
-      const current = await api.run(run.github!.id);
-      if (current.run_attempt !== run.attempt || current.status !== "completed")
-        throw new AppError(
-          "This run has already been retried or is still running. Refresh its history.",
-          409,
-          "ACTIONS_RUN_ACTIVE",
-        );
       await api.rerun(run.github!.id);
       return { id: run.github!.id, attempt: run.attempt + 1 };
     },
@@ -158,6 +179,12 @@ export async function controlGitHubRun(
   const api = new GitHubActionsApi(ctx, run.configuration.owner, run.configuration.repo);
   // Never cancel a newer attempt when an old run screen is still open.
   const current = await api.run(run.github.id);
+  if (String(current.id) !== run.github.id)
+    throw new AppError(
+      "GitHub returned a different workflow run than requested.",
+      502,
+      "ACTIONS_GITHUB_IDENTITY_MISMATCH",
+    );
   if (current.run_attempt !== run.attempt)
     throw new AppError(
       "A newer attempt exists. Open that run before changing it.",
@@ -167,6 +194,19 @@ export async function controlGitHubRun(
   if (action === "cancel") {
     if (current.status !== "completed") await api.cancel(run.github.id);
     await repos.actions.requestGitHubCancel(ctx.organizationId, run.id);
+    if (!isDifyModuleEnabled("actions") && current.status === "completed") {
+      const workflow = await repos.actions.workflow(ctx.organizationId, run.workflowId);
+      if (workflow?.controller === "github") {
+        await synchronizeGitHubRun(ctx, workflow, current, api).catch((error) => {
+          diagnostics.warn(
+            "actions/github-command",
+            "Completed GitHub run could not be synchronized immediately during cancel",
+            error,
+            { workflowId: workflow.id, runId: run.id },
+          );
+        });
+      }
+    }
   } else await api.approve(run.github.id);
   await repos.actions.requestGitHubSync(ctx.organizationId, run.workflowId);
 }

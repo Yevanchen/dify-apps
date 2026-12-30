@@ -144,6 +144,8 @@ export const DeploymentCard: React.FC<DeploymentCardProps> = ({
   const statusLabel = statusLabelMap[deployment.status] ?? t.deployments.status.pending;
 
   const hasCommitData = deployment.commit?.hash && deployment.commit.hash !== "N/A";
+  const canPromoteFromEnvironment =
+    deployment.environment === "preview" || deployment.projectEnvironmentType === "preview";
   const hasCommitMessage =
     deployment.commit?.message && deployment.commit.message !== "Manual deployment";
 
@@ -276,9 +278,12 @@ export const DeploymentCard: React.FC<DeploymentCardProps> = ({
             </>
           )}
         </div>
-        {deployment.status === "success" && deployment.environment === "preview" && deployment.projectId && (
-          <PromoteDeployment projectId={deployment.projectId} deployment={deployment} />
-        )}
+        {deployment.status === "success" &&
+          canPromoteFromEnvironment &&
+          deployment.projectId &&
+          Boolean(deployment.commit.fullHash?.trim()) && (
+            <PromoteDeployment projectId={deployment.projectId} deployment={deployment} />
+          )}
       </div>
 
       {/* Right side - commit hash + actions.

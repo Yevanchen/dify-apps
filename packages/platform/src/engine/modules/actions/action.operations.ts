@@ -1,6 +1,8 @@
 import {
+  AppError,
   actionFinished,
   inferActionWorkflowController,
+  isDifyModuleEnabled,
   NotFoundError,
   ValidationError,
 } from "@repo/core";
@@ -38,6 +40,14 @@ import { authorization } from "../../lib/authorization";
 import { withCloudActions } from "./cloud-operations";
 import { actionRepositoryChecks } from "./repository-checks";
 
+const ACTIONS_DISABLED_MESSAGE =
+  "Actions workflows cannot run while the Actions module is disabled.";
+
+function assertActionsEnabled(): void {
+  if (!isDifyModuleEnabled("actions"))
+    throw new AppError(ACTIONS_DISABLED_MESSAGE, 409, "ACTIONS_DISABLED");
+}
+
 function record(ctx: ExecutionContext, id: string, operation: string) {
   audit.recordAsync(operationAuditContext(ctx), {
     eventType: "job:write",
@@ -56,6 +66,7 @@ async function presentRun(ctx: ExecutionContext, id: string) {
   return {
     ...actionRunView(run, await repos.actions.jobs(ctx.organizationId, id)),
     canApprove:
+      isDifyModuleEnabled("actions") &&
       !!awaitingApproval &&
       (await visibleAction(async () => {
         await requireApprovalAccess(ctx, run);
@@ -115,11 +126,13 @@ export const actionDependencies: ActionDependencies = withCloudActions({
       );
     },
     async create(ctx, input) {
+      assertActionsEnabled();
       const row = await service.saveActionWorkflow(ctx, input);
       record(ctx, row.id, "create");
       return presentWorkflow(ctx, row);
     },
     async importWorkflows(ctx, input) {
+      assertActionsEnabled();
       const rows = await service.importActionWorkflows(ctx, input);
       for (const row of rows) record(ctx, row.id, "import");
       return Promise.all(rows.map((row) => presentWorkflow(ctx, row)));
@@ -146,12 +159,19 @@ export const actionDependencies: ActionDependencies = withCloudActions({
       return result;
     },
     async addRunner(ctx, input) {
+      assertActionsEnabled();
       const row = await saveActionRunner(ctx, input);
       record(ctx, row.id, "add-runner");
       return actionRunnerView(row);
     },
-    inspectDestination: (ctx, input) => inspectActionDestination(ctx, input.serverId),
-    enableEmulation: (ctx, input) => enableActionEmulation(ctx, input.serverId),
+    inspectDestination: (ctx, input) => {
+      assertActionsEnabled();
+      return inspectActionDestination(ctx, input.serverId);
+    },
+    enableEmulation: (ctx, input) => {
+      assertActionsEnabled();
+      return enableActionEmulation(ctx, input.serverId);
+    },
     async preview(_ctx, input) {
       return actionPlanView(
         await parseActionWorkflow(
@@ -183,6 +203,7 @@ export const actionDependencies: ActionDependencies = withCloudActions({
       return presentWorkflow(ctx, await service.requireActionWorkflow(ctx, id));
     },
     async update(ctx, id, input) {
+      assertActionsEnabled();
       const row = await service.saveActionWorkflow(ctx, input, id);
       record(ctx, id, "update");
       return presentWorkflow(ctx, row);
@@ -232,6 +253,12 @@ export const actionDependencies: ActionDependencies = withCloudActions({
     async approve(ctx, id, input) {
       let run = await service.requireActionRun(ctx, id);
       const workflow = await requireApprovalAccess(ctx, run);
+      if (!isDifyModuleEnabled("actions"))
+        throw new AppError(
+          "Actions workflows cannot run while the Actions module is disabled.",
+          409,
+          "ACTIONS_DISABLED",
+        );
       if (run.controller === "github") {
         const { GitHubActionsApi } = await import("./github-api");
         const api = new GitHubActionsApi(ctx, workflow.owner!, workflow.repo!);
@@ -261,6 +288,7 @@ export const actionDependencies: ActionDependencies = withCloudActions({
       return presentRun(ctx, run.id);
     },
     async updateRunner(ctx, id, input) {
+      assertActionsEnabled();
       const row = await saveActionRunner(ctx, input, id);
       record(ctx, id, "update-runner");
       return actionRunnerView(row);
@@ -272,6 +300,7 @@ export const actionDependencies: ActionDependencies = withCloudActions({
       return { success: true };
     },
     async probeRunner(ctx, id) {
+      assertActionsEnabled();
       return actionRunnerView(await probeActionRunner(ctx, id));
     },
     async jobEvents(ctx, id, input = {}) {

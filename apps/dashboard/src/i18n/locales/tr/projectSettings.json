@@ -136,7 +136,7 @@
     "updating": "Güncelleniyor…",
     "updateFailed": "Güncelleme başarısız oldu",
     "toastTitle": "Kaynak",
-    "cliManaged": "Bu Dify Apps kontrol panelidir — kendi kendini günceller. Yükseltmek için ana makinede \"openship update\" komutunu çalıştırın; burada değiştirilecek bir şey yoktur."
+    "cliManaged": "Dify Apps kontrol düzlemi CLI üzerinden yönetilir. Kaynağını buradan değiştiremezsiniz."
   },
   "appSettings": {
     "modeApp": "Uygulama ayarları",

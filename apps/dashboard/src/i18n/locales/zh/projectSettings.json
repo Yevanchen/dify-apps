@@ -1304,7 +1304,7 @@
     "updating": "正在更新…",
     "updateFailed": "更新失败",
     "toastTitle": "来源",
-    "cliManaged": "这是 Dify Apps 控制平面 — 它会自动更新。在主机上运行 \"openship update\" 即可升级；此处无需任何更改。"
+    "cliManaged": "Dify Apps 控制平面由 CLI 管理，无法在此更改应用来源。"
   },
   "routeRules": {
     "title": "路由规则",

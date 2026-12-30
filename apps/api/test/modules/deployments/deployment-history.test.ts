@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { repos } from "@repo/db";
-import { parseInput, ListDeploymentsSchema, ProjectControlSchemas, UpdateProjectBody } from "@repo/contracts";
+import { isDeployment, parseInput, ListDeploymentsSchema, ProjectControlSchemas, UpdateProjectBody } from "@repo/contracts";
 import { listDeployments } from "@repo/platform/engine/modules/deployments/deployment.service";
 import { createProjectInspectionOperations } from "@repo/platform/engine/modules/projects/project-inspection.operations";
 import { ENV_MASK } from "@repo/platform/engine/lib/secret-env";
@@ -63,6 +63,34 @@ describe("deployment history through the shared engine and real database", () =>
     const other = await seedOrg();
     expect((await listDeployments(other.organizationId, { search: "History example" })).total).toBe(0);
     await expect(listDeployments(other.organizationId, { projectId: project.id })).rejects.toThrow();
+  });
+
+  it("keeps the project environment separate from the deployment variable set in both histories", async () => {
+    const owner = await seedOrg();
+    const preview = await seedProject(owner.organizationId, { environmentType: "preview" });
+    const development = await seedProject(owner.organizationId, { environmentType: "development" });
+    const pr = await seedDeployment(preview, { environment: "production", status: "ready" });
+    const test = await seedDeployment(development, { environment: "preview", status: "ready" });
+    const global = await listDeployments(owner.organizationId, {});
+    for (const row of [pr, test]) {
+      const expected = {
+        id: row.id,
+        environment: row.environment,
+        projectEnvironmentType: row.projectId === preview.id ? "preview" : "development",
+      };
+      expect(global.rows).toContainEqual(expect.objectContaining(expected));
+      const matched = global.rows.find((candidate) => candidate.id === row.id)!;
+      expect(
+        isDeployment({
+          ...matched,
+          createdAt: matched.createdAt.toISOString(),
+          updatedAt: matched.updatedAt.toISOString(),
+          artifactRetainedAt: matched.artifactRetainedAt?.toISOString() ?? null,
+        }),
+      ).toBe(true);
+      const scoped = await listDeployments(owner.organizationId, { projectId: row.projectId });
+      expect(scoped.rows).toMatchObject([expected]);
+    }
   });
 
   it("lists project filter options even when that project is not on the current page", async () => {

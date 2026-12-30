@@ -436,7 +436,8 @@
     "keyStoredKeep": "Hay una clave guardada — pega una nueva para reemplazarla o déjalo en blanco para conservarla.",
     "keyUploadFile": "Subir archivo de clave",
     "keyPasteInvalid": "Ese archivo no parece una clave privada válida.",
-    "toastKeyRequired": "Se requiere una clave privada"
+    "toastKeyRequired": "Se requiere una clave privada",
+    "toastInvalidPort": "El puerto debe ser un número entero entre 1 y 65535"
   },
   "detail": {
     "tabs": {
@@ -1290,7 +1291,9 @@
     "hostname": "Nombre de host de Access",
     "help": "Usa tu nombre de host de Cloudflare Access y las credenciales SSH del servidor. Inicia sesión en Cloudflare en el equipo que ejecuta Dify Apps. La aplicación de Windows incluye el cliente; las demás instalaciones necesitan cloudflared.",
     "openAccess": "Abrir Cloudflare Access",
-    "tunnel": "Túnel saliente"
+    "tunnel": "Túnel saliente",
+    "tunnelHost": "Nombre de host o IP de destino",
+    "tunnelHint": "Configura OPENSHIP_TUNNEL_PROXY_COMMAND en el plano de control. Usa %h para el host y %p para el puerto."
   },
   "acquire": {
     "connected": {

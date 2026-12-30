@@ -3,6 +3,7 @@ import { providerComputeHref } from "@/lib/integration-navigation";
 import { Icon } from "@repo/ui/icons";
 import {
   CLOUD_ACCOUNTS,
+  isDifyCloudProviderEnabled,
   VM_PROVIDER_IDS,
   type InfrastructureProviderId,
 } from "@repo/core";
@@ -12,16 +13,16 @@ import { sshServerProviders, sshServerSetupHref } from "./ssh-server-providers";
 
 const fromServers = new URLSearchParams({ from: "servers" });
 const links = [
-  ...VM_PROVIDER_IDS.filter((id) => id !== "oblien").map((id) => {
+  ...VM_PROVIDER_IDS.filter(isDifyCloudProviderEnabled).map((id) => {
     const provider = CLOUD_ACCOUNTS[id];
     return {
       id,
-      label: provider.shortName,
+      label: "shortName" in provider ? provider.shortName : provider.label,
       title: provider.label,
       href: providerComputeHref(id, fromServers),
     };
   }),
-  ...sshServerProviders.map(({ id, name }) => ({
+  ...sshServerProviders.filter(({ id }) => isDifyCloudProviderEnabled(id)).map(({ id, name }) => ({
     id,
     label: name,
     title: `${name} · SSH`,

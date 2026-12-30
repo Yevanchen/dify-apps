@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { CLOUD_ACCOUNT_PROVIDER_IDS } from "@repo/core";
+import { CLOUD_ACCOUNT_PROVIDER_IDS, isDifyCloudProviderEnabled } from "@repo/core";
 import { ComputeDestinations } from "@/components/providers/ComputeDestinations";
 
 export default async function ProviderComputePage({
@@ -11,7 +11,7 @@ export default async function ProviderComputePage({
 }) {
   const [{ provider: slug }, query] = await Promise.all([params, searchParams]);
   const provider = CLOUD_ACCOUNT_PROVIDER_IDS.find((id) => id === slug);
-  if (!provider || provider === "oblien") notFound();
+  if (!provider || !isDifyCloudProviderEnabled(provider)) notFound();
   return (
     <ComputeDestinations
       initialProvider={provider}

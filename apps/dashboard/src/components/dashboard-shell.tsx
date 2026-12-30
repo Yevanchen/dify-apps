@@ -57,7 +57,11 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
         else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
       }}>
-      <Sidebar securityCount={updates.affectedResourceCount} mobileOpen={mobileOpen} onCloseMobile={() => setMobileOpen(false)} />
+      <Sidebar
+        securityCount={updates.affectedResourceCount + updates.exposureAttentionCount}
+        mobileOpen={mobileOpen}
+        onCloseMobile={() => setMobileOpen(false)}
+      />
     </div>
     <main inert={mobileOpen} className="relative min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain">{children}</main>
   </div></SidebarLayoutProvider>;

@@ -534,7 +534,10 @@
       "unlockConfirm": "Bu URL’yi bilen herkes siteyi açabilecek. Parola kaldırılsın mı?",
       "unlock": "Herkese aç",
       "cancel": "İptal",
-      "scope": "Bu yalnızca bu ana makine adını korur. Diğer alan adları ve doğrudan servis bağlantı noktaları kendi erişim ayarlarını korur. Harici CDN’lerde önceden önbelleğe alınmış içeriği temizleyin."
+      "scope": "Bu yalnızca bu ana makine adını korur. Diğer alan adları ve doğrudan servis bağlantı noktaları kendi erişim ayarlarını korur. Harici CDN’lerde önceden önbelleğe alınmış içeriği temizleyin.",
+      "forwardAuthTitle": "ForwardAuth koruması",
+      "responseHeaders": "Yanıt başlıkları",
+      "forwardAuthUnlockConfirm": "ForwardAuth koruması kaldırılsın mı? Bu URL’yi bilen herkes siteyi açabilecek."
     },
     "pages": {
       "tabs": {

@@ -13,9 +13,11 @@ import { getMcpEndpointUrl } from "@/lib/api/urls";
  * Dify token bridge; color appears only where it carries status.
  */
 
-const CLI_VALIDATE = "openship config validate";
-const CLI_DEPLOY_PREVIEW = "openship deploy --env preview";
-const CLI_INIT = "openship config init";
+const CLI_STEPS = [
+  { command: "openship init", label: "emptyStepInit" },
+  { command: "openship config validate", label: "emptyStepValidate" },
+  { command: "openship deploy", label: "emptyStepDeploy" },
+] as const;
 
 /* ------------------------------------------------------------------ */
 /*  Copyable command line                                             */
@@ -81,9 +83,11 @@ export function CliMcpQuickConnect() {
         {cp.cliLabel}
       </p>
       <div className="space-y-1.5">
-        <CopyLine value={CLI_VALIDATE} label={cp.cliLabel} />
-        <CopyLine value={CLI_DEPLOY_PREVIEW} label={cp.cliLabel} />
+        {CLI_STEPS.map(({ command, label }) => (
+          <CopyLine key={command} value={command} label={cp[label]} />
+        ))}
       </div>
+      <p className="mt-1.5 text-xs text-muted-foreground">{cp.emptyStepDeploy}</p>
 
       <p className="mb-1.5 mt-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
         {cp.mcpLabel}
@@ -116,11 +120,6 @@ export function CliMcpQuickConnect() {
 export function OnboardingEmptyState() {
   const { t } = useI18n();
   const cp = t.dashboard.controlPlane;
-  const steps = [
-    { command: CLI_INIT, label: cp.emptyStepInit },
-    { command: CLI_VALIDATE, label: cp.emptyStepValidate },
-    { command: CLI_DEPLOY_PREVIEW, label: cp.emptyStepDeploy },
-  ];
 
   return (
     <div className="px-5 py-8">
@@ -132,14 +131,14 @@ export function OnboardingEmptyState() {
         <p className="mt-1 text-sm text-muted-foreground">{cp.emptyDesc}</p>
 
         <ol className="mt-5 space-y-2">
-          {steps.map((step, index) => (
-            <li key={step.command} className="flex items-center gap-3">
+          {CLI_STEPS.map(({ command, label }, index) => (
+            <li key={command} className="flex items-center gap-3">
               <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-border text-xs font-medium tabular-nums text-muted-foreground">
                 {index + 1}
               </span>
               <div className="min-w-0 flex-1">
-                <p className="mb-1 text-xs text-muted-foreground">{step.label}</p>
-                <CopyLine value={step.command} label={step.label} />
+                <p className="mb-1 text-xs text-muted-foreground">{cp[label]}</p>
+                <CopyLine value={command} label={cp[label]} />
               </div>
             </li>
           ))}

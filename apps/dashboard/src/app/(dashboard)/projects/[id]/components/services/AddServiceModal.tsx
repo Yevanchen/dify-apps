@@ -1,5 +1,7 @@
 "use client";
 
+import { isHostMountSource, normalizeComposeGpuRequests, parseVolumeMount } from "@repo/core";
+import { reportCaughtError as observeCaughtError } from "@repo/core/diagnostics";
 import { projectEnvironmentHref } from "@/context/project-environments";
 import { Icon as UiIcon, type IconName } from "@repo/ui/icons";
 
@@ -8,11 +10,12 @@ import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CustomSelect } from "@/components/ui/CustomSelect";
+import { SkeletonBlock, SkeletonRegion } from "@/components/ui/Skeleton";
 import Link from "next/link";
 import { RepositoryBuildFields } from "./RepositoryBuildFields";
 import { repositoryBuildFields, type ServiceRepositorySource } from "./repository-source";
 import { getApiRequestScopeVersion } from "@/lib/api/client";
-import type { ImageCatalogEntry } from "@/lib/api/images";
+import { imagesApi, type ImageCatalogEntry } from "@/lib/api/images";
 import type { ServiceInput } from "@/lib/api/services";
 import { usePlatform } from "@/context/PlatformContext";
 import { useCloud } from "@/context/CloudContext";
@@ -46,7 +49,12 @@ const CUSTOM_ENTRY: ImageCatalogEntry = {
 };
 
 function isCustom(entry: ImageCatalogEntry | null): boolean {
-  return entry?.id === CUSTOM_ENTRY.id;
+  return entry === CUSTOM_ENTRY;
+}
+
+function catalogName(entry: ImageCatalogEntry) {
+  // An operator can supply just a reference, including a registry port, tag or digest.
+  return entry.name ?? entry.id ?? entry.image?.split("/").at(-1)?.split(/[:@]/)[0];
 }
 
 function envObjectFromRows(rows: EnvRow[]): Record<string, string> {
@@ -201,19 +209,10 @@ const CATEGORIES: CategoryDef[] = [
 
 const OTHER_CATEGORY_ID = "other";
 
-// Keep service families recognizable without turning each catalog tile into
-// a competing action button. These are presentation colors, not capabilities.
-const CATEGORY_ACCENTS: Record<string, string> = {
-  database: "bg-blue-500/10 text-blue-600 dark:text-blue-400",
-  cache: "bg-rose-500/10 text-rose-600 dark:text-rose-400",
-  search: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
-  vector: "bg-violet-500/10 text-violet-600 dark:text-violet-400",
-  queue: "bg-orange-500/10 text-orange-600 dark:text-orange-400",
-  storage: "bg-cyan-500/10 text-cyan-600 dark:text-cyan-400",
-  auth: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-  mail: "bg-pink-500/10 text-pink-600 dark:text-pink-400",
-  runtime: "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400",
-};
+function catalogHints(entry: ImageCatalogEntry) {
+  const tags = Array.isArray(entry.tags) ? entry.tags : [];
+  return [entry.category, ...tags, entry.id, entry.name, entry.image];
+}
 
 /**
  * Bucket a catalog entry into one of the curated categories. Walks
@@ -221,9 +220,8 @@ const CATEGORY_ACCENTS: Record<string, string> = {
  * through to "other" so nothing is hidden.
  */
 function bucketEntry(entry: ImageCatalogEntry): string {
-  const hints = [entry.category, ...(entry.tags ?? []), entry.id, entry.name, entry.image];
-  for (const hint of hints) {
-    if (!hint) continue;
+  for (const hint of catalogHints(entry)) {
+    if (typeof hint !== "string" || !hint) continue;
     const text = hint.toLowerCase();
     for (const cat of CATEGORIES) {
       if (
@@ -251,6 +249,7 @@ function CatalogIcon({
       <img
         src={entry.logo}
         alt=""
+        referrerPolicy="no-referrer"
         className={`${className} object-contain`}
         onError={() => setFailedLogo(entry.logo)}
       />
@@ -299,10 +298,9 @@ function AddServiceForm({
   // Catalog category is a compact filter, available at every screen size.
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
 
-  // Every application service uses the shared Docker engine and OCI catalog.
-  const catalog = cloudOnly
-    ? LOCAL_SERVICE_CATALOG.filter((entry) => !entry.gpus && entry.supportsCloud !== false)
-    : LOCAL_SERVICE_CATALOG;
+  // Keep the fallback unavailable until the server has resolved any private registry or mirror.
+  const [catalog, setCatalog] = useState<ImageCatalogEntry[] | null>(null);
+  const [catalogFallback, setCatalogFallback] = useState(false);
 
   // Configure step state. Ports is a single-line, comma-separated string -
   // 95% of services have one port and the old textarea wasted vertical space.
@@ -325,14 +323,124 @@ function AddServiceForm({
   // The keyed form owns draft lifetime. Capture request scope after parent
   // layout effects have established the account used by API calls.
   useEffect(() => {
-    scope.current = getApiRequestScopeVersion();
-  }, []);
+    if (!open) return;
+    const requestScope = getApiRequestScopeVersion();
+    scope.current = requestScope;
+    let cancelled = false;
+    setCatalogFallback(false);
+    void imagesApi.list()
+      .catch((diagnosticFailure) => {
+        observeCaughtError(diagnosticFailure, "dashboard/projects/services/AddServiceModal");
+        return null;
+      })
+      .then((result) => {
+        if (cancelled || requestScope !== getApiRequestScopeVersion()) return;
+        if (result && result.success !== false && Array.isArray(result.images)) {
+          const isPlainObject = (v: unknown): v is Record<string, unknown> =>
+            Boolean(v) && typeof v === "object" && !Array.isArray(v);
+          const images = result.images.flatMap((raw) => {
+            if (!raw || typeof raw !== "object" || typeof raw.image !== "string")
+              return [];
+            const trimmedImage = raw.image.trim();
+            if (!trimmedImage || trimmedImage.length > 500) return [];
+            const record = raw as Record<string, unknown>;
+            const defaultEnv = Array.isArray(record.defaultEnv)
+              ? record.defaultEnv.flatMap((v) => {
+                  if (
+                    !isPlainObject(v) ||
+                    typeof v.key !== "string" ||
+                    !/^[A-Za-z_][A-Za-z0-9_]*$/.test(v.key)
+                  )
+                    return [];
+                  return [
+                    {
+                      key: v.key,
+                      ...(typeof v.value === "string" ? { value: v.value } : {}),
+                      ...(typeof v.description === "string" ? { description: v.description } : {}),
+                      ...(v.generate === "secret" ? { generate: "secret" as const } : {}),
+                    },
+                  ];
+                })
+              : undefined;
+            let gpus: ImageCatalogEntry["gpus"];
+            if ("gpus" in record) {
+              try {
+                if (record.gpus == null) throw new Error("GPU request cannot be null");
+                const normalized = normalizeComposeGpuRequests(record.gpus);
+                if (!normalized.length) throw new Error("GPU request cannot be empty");
+                gpus = (Array.isArray(record.gpus) ? normalized : normalized[0]) as ImageCatalogEntry["gpus"];
+              } catch {
+                // diagnostics-ignore: drop invalid optional catalog GPU metadata without rejecting the entry.
+                gpus = undefined;
+              }
+            }
+            const commandArgv = Array.isArray(record.commandArgv)
+              ? record.commandArgv
+                  .filter((v): v is string => typeof v === "string" && v.length >= 1 && v.length <= 2000)
+                  .slice(0, 100)
+              : undefined;
+            const defaultVolumes = Array.isArray(record.defaultVolumes)
+              ? record.defaultVolumes
+                  .flatMap((v) => {
+                    if (typeof v !== "string") return [];
+                    const trimmed = v.trim();
+                    if (trimmed.length > 500 || trimmed.indexOf(":") <= 0) return [];
+                    const { source, target } = parseVolumeMount(trimmed);
+                    if (
+                      !source.length ||
+                      isHostMountSource(source) ||
+                      !target.startsWith("/") ||
+                      /\s/.test(target)
+                    )
+                      return [];
+                    return [trimmed];
+                  })
+                  .slice(0, 50)
+              : undefined;
+            return [
+              {
+                ...raw,
+                image: trimmedImage,
+                id: typeof record.id === "string" ? record.id : undefined,
+                name: typeof record.name === "string" ? record.name : undefined,
+                logo: typeof record.logo === "string" ? record.logo : undefined,
+                description: typeof record.description === "string" ? record.description : undefined,
+                category: typeof record.category === "string" ? record.category : undefined,
+                supportsCloud: typeof record.supportsCloud === "boolean" ? record.supportsCloud : undefined,
+                gpus,
+                tags: Array.isArray(record.tags)
+                  ? record.tags.filter((v): v is string => typeof v === "string")
+                  : undefined,
+                ports: Array.isArray(record.ports)
+                  ? record.ports
+                      .filter((v): v is number => typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 65535)
+                      .slice(0, 50)
+                  : undefined,
+                commandArgv: commandArgv?.length ? commandArgv : undefined,
+                defaultVolumes,
+                defaultEnv,
+              },
+            ];
+          });
+          setCatalogFallback(false);
+          setCatalog(images);
+          return;
+        }
+        setCatalogFallback(true);
+        setCatalog(LOCAL_SERVICE_CATALOG);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open]);
 
   // Bucket every catalog entry once into a curated category. We memoize
   // the assignments so search/filter doesn't re-run bucketEntry per render.
   const bucketed = useMemo(() => {
-    return catalog.map((entry) => ({ entry, bucket: bucketEntry(entry) }));
-  }, [catalog]);
+    return (catalog ?? [])
+      .filter((entry) => !cloudOnly || (!entry.gpus && entry.supportsCloud !== false))
+      .map((entry) => ({ entry, bucket: bucketEntry(entry) }));
+  }, [catalog, cloudOnly]);
 
   // Counts per curated category - only includes buckets that actually have
   // entries, in curated order. "Other"
@@ -370,7 +478,7 @@ function AddServiceForm({
           if (bucket !== activeCategory) return false;
         }
         if (!q) return true;
-        const fields = [entry.name, entry.description, entry.image, entry.category]
+        const fields = [...catalogHints(entry), entry.description]
           .filter(Boolean)
           .join(" ")
           .toLowerCase();
@@ -380,7 +488,7 @@ function AddServiceForm({
   }, [bucketed, searchQuery, activeCategory]);
 
   const handlePick = (entry: ImageCatalogEntry, resetDraft = false) => {
-    if (!resetDraft && entry.id === selected?.id) {
+    if (!resetDraft && entry === selected) {
       setStep("configure");
       return;
     }
@@ -401,15 +509,17 @@ function AddServiceForm({
       setVolumeRows([]);
       setEnvRows([]);
     } else {
-      const seedName = (entry.id ?? entry.name ?? "")
+      const seedName = (entry.id ?? catalogName(entry) ?? "")
         .toString()
         .toLowerCase()
         .replace(/[^a-z0-9-]+/g, "-")
-        .replace(/^-+|-+$/g, "");
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 120)
+        .replace(/-+$/g, "");
       setName(seedName || "");
       setImage(entry.image ?? "");
       // Ports now lives on a single line - commas are the user-friendly separator.
-      setPorts((entry.ports ?? []).map((p) => String(p)).join(", "));
+      setPorts((Array.isArray(entry.ports) ? entry.ports : []).map((p) => String(p)).join(", "));
       setVolumeRows(volumeRowsFromCatalog(entry));
       setEnvRows(envRowsFromCatalog(entry));
     }
@@ -474,13 +584,19 @@ function AddServiceForm({
       command: "",
       // A custom replacement image must not inherit another image's entrypoint
       // arguments. Matching catalog images keep argv intact (never `sh -c`).
-      ...(trimmedImage === selected?.image && selected.commandArgv
+      ...(trimmedImage === selected?.image && selected.commandArgv?.length
         ? { commandArgv: [...selected.commandArgv] }
         : {}),
       // A catalog entry that needs a GPU (the Ollama GPU variant) carries its
       // request; a replacement image keeps nothing, like commandArgv above.
       ...(trimmedImage === selected?.image && selected.gpus
-        ? { advanced: { gpus: { ...selected.gpus } } }
+        ? {
+            advanced: {
+              gpus: Array.isArray(selected.gpus)
+                ? selected.gpus.map((entry) => ({ ...entry }))
+                : { ...selected.gpus },
+            },
+          }
         : {}),
       restart: "unless-stopped",
       enabled: true,
@@ -538,7 +654,7 @@ function AddServiceForm({
                 {step === "pick" || sourceMode !== "catalog"
                   ? t.projectDetail.services.addModal.addTitle
                   : interpolate(t.projectDetail.services.addModal.configureTitle, {
-                      name: selected?.name ?? t.projectDetail.services.addModal.fallbackService,
+                      name: (selected && catalogName(selected)) ?? t.projectDetail.services.addModal.fallbackService,
                     })}
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
@@ -633,6 +749,8 @@ function AddServiceForm({
         ) : sourceMode === "catalog" && step === "pick" ? (
           <CatalogPickStep
             catalog={visibleCatalog}
+            loading={catalog === null}
+            fallback={catalogFallback}
             categories={categories}
             activeCategory={activeCategory}
             onCategoryChange={setActiveCategory}
@@ -691,6 +809,8 @@ function AddServiceForm({
 
 function CatalogPickStep({
   catalog,
+  loading,
+  fallback,
   categories,
   activeCategory,
   onCategoryChange,
@@ -699,6 +819,8 @@ function CatalogPickStep({
   onPick,
 }: {
   catalog: ImageCatalogEntry[];
+  loading: boolean;
+  fallback: boolean;
   categories: Array<{ id: string; label: string; icon: IconName; count: number }>;
   activeCategory: string | null;
   onCategoryChange: (c: string | null) => void;
@@ -710,6 +832,15 @@ function CatalogPickStep({
   const m = t.projectDetail.services.addModal;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
+      {fallback && !loading && (
+        <div
+          role="status"
+          className="mx-6 mb-3 flex items-center gap-2 rounded-xl border border-warning/30 bg-warning-bg px-3 py-2 text-xs text-warning"
+        >
+          <UiIcon name="warning" className="size-3.5 shrink-0" />
+          <span>{m.catalogFallbackNotice}</span>
+        </div>
+      )}
       <div className="flex flex-col gap-3 px-6 pb-4 sm:flex-row">
         <div className="relative min-w-0 flex-1">
           <UiIcon
@@ -738,10 +869,16 @@ function CatalogPickStep({
         />
       </div>
       <div className="min-h-0 max-h-[55vh] overflow-y-auto px-6 pb-6">
-        {catalog.length ? (
+        {loading ? (
+          <SkeletonRegion label={m.repositorySource.catalog} className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {Array.from({ length: 6 }, (_, index) => (
+              <SkeletonBlock key={index} className="h-16 rounded-xl" />
+            ))}
+          </SkeletonRegion>
+        ) : catalog.length ? (
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {catalog.map((entry) => (
-              <CatalogCard key={entry.id} entry={entry} onClick={() => onPick(entry)} />
+              <CatalogCard key={entry.id ?? entry.image} entry={entry} onClick={() => onPick(entry)} />
             ))}
           </div>
         ) : (
@@ -759,7 +896,6 @@ function CatalogPickStep({
 function CatalogCard({ entry, onClick }: { entry: ImageCatalogEntry; onClick: () => void }) {
   const { t } = useI18n();
   const m = t.projectDetail.services.addModal;
-  const accent = CATEGORY_ACCENTS[bucketEntry(entry)] ?? "bg-muted/30 text-muted-foreground";
   return (
     <button
       type="button"
@@ -767,14 +903,12 @@ function CatalogCard({ entry, onClick }: { entry: ImageCatalogEntry; onClick: ()
       title={entry.description ?? undefined}
       className="group flex min-w-0 items-center gap-3 rounded-xl bg-background/60 p-3.5 text-start transition-colors hover:bg-muted focus-visible:outline focus-visible:outline-ring"
     >
-      <div
-        className={`size-9 rounded-lg flex items-center justify-center shrink-0 overflow-hidden ${accent}`}
-      >
+      <div className="size-9 rounded-lg flex items-center justify-center shrink-0 overflow-hidden bg-muted/30 text-muted-foreground">
         <CatalogIcon entry={entry} />
       </div>
       <div className="min-w-0 flex-1">
         <p className="text-sm font-medium text-foreground truncate leading-tight">
-          {entry.name ?? entry.image ?? m.unnamed}
+          {catalogName(entry) ?? m.unnamed}
         </p>
         {entry.image && (
           <p className="text-xs text-muted-foreground truncate font-mono mt-1">{entry.image}</p>
@@ -863,13 +997,11 @@ function ConfigureStep({
         <fieldset disabled={saving} className="min-w-0 space-y-5 px-6 py-5">
           {selected && !isCustom(selected) && (
             <div className="rounded-2xl border border-border/40 bg-muted/15 px-4 py-3 flex items-center gap-3">
-              <div
-                className={`size-9 rounded-xl flex items-center justify-center shrink-0 overflow-hidden ${CATEGORY_ACCENTS[bucketEntry(selected)] ?? "bg-card/60 text-muted-foreground"}`}
-              >
+              <div className="size-9 rounded-xl flex items-center justify-center shrink-0 overflow-hidden bg-card/60 text-muted-foreground">
                 <CatalogIcon entry={selected} className="size-6" />
               </div>
               <div className="min-w-0">
-                <p className="text-sm font-semibold text-foreground truncate">{selected.name}</p>
+                <p className="text-sm font-semibold text-foreground truncate">{catalogName(selected)}</p>
                 <p className="text-xs text-muted-foreground/80 truncate">
                   {selected.description ?? selected.image}
                 </p>

@@ -1,5 +1,6 @@
 "use client";
 
+import { isDifyContainerComponentEnabled } from "@repo/core";
 import { reportCaughtError as observeCaughtError } from "@repo/core/diagnostics";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -33,21 +34,33 @@ const keysOf = (active: ContainerApplyActive[]): Set<string> =>
 const sameKeys = (a: Set<string>, b: Set<string>): boolean =>
   a.size === b.size && [...a].every((k) => b.has(k));
 
-// Apply-all targets every matching component in the organization. Keep the
-// affected intent off the card when it would also act on a hidden component.
-function edgeFleet(inventory: ServerContainerGroup[]) {
-  const groups: ServerContainerGroup[] = [];
-  const blocked = new Set<ContainerApplyIntent>();
-  for (const group of inventory) {
-    const components: ServerContainerGroup["components"] = [];
-    for (const row of group.components) {
-      if (row.component === "edge") components.push(row);
-      else if (row.behind) blocked.add("update");
-      else if (row.detail?.down) blocked.add("repair");
-    }
-    if (components.length) groups.push({ ...group, components });
-  }
-  return { groups, blocked };
+const ENABLED_CONTAINER_COMPONENTS = (["edge", "mail"] as const).filter(
+  isDifyContainerComponentEnabled,
+);
+
+function enabledComponent({ component }: { component: string }) {
+  return isDifyContainerComponentEnabled(component);
+}
+
+function visibleFleet(inventory: ServerContainerGroup[]) {
+  return inventory.flatMap((group) => {
+    const components = group.components.filter(enabledComponent);
+    return components.length ? [{ ...group, components }] : [];
+  });
+}
+
+function hasHiddenApplyTarget(
+  inventory: ServerContainerGroup[],
+  intent: ContainerApplyIntent,
+): boolean {
+  return inventory.some((group) =>
+    group.components.some(
+      (row) =>
+        !enabledComponent(row) &&
+        !row.latestInProgress &&
+        (intent === "update" ? Boolean(row.behind) : Boolean(row.detail?.down)),
+    ),
+  );
 }
 
 /**
@@ -69,8 +82,15 @@ function edgeFleet(inventory: ServerContainerGroup[]) {
  * `assertNotCloud`, so we never call them.
  */
 export function useInfraFleet(enabled: boolean) {
-  const [fleet, setFleet] = useState<ReturnType<typeof edgeFleet> | null>(null);
-  const groups = fleet?.groups ?? null;
+  const [rawGroups, setRawGroups] = useState<ServerContainerGroup[] | null>(null);
+  const groups = useMemo(() => (rawGroups ? visibleFleet(rawGroups) : null), [rawGroups]);
+  const blocked = useMemo(
+    () => ({
+      update: hasHiddenApplyTarget(rawGroups ?? [], "update"),
+      repair: hasHiddenApplyTarget(rawGroups ?? [], "repair"),
+    }),
+    [rawGroups],
+  );
   const [scanning, setScanning] = useState(false);
   const [applying, setApplying] = useState<ContainerApplyIntent | null>(null);
   const [active, setActive] = useState<ContainerApplyActive[]>([]);
@@ -96,12 +116,12 @@ export function useInfraFleet(enabled: boolean) {
   const load = useCallback(async (): Promise<ServerContainerGroup[]> => {
     if (!enabled) return [];
     try {
-      const fresh = edgeFleet(await systemApi.listAllContainers());
-      if (alive.current) setFleet(fresh);
-      return fresh.groups;
+      const raw = await systemApi.listAllContainers();
+      if (alive.current) setRawGroups(raw);
+      return visibleFleet(raw);
     } catch (diagnosticFailure) {
       observeCaughtError(diagnosticFailure, "dashboard/hooks/useInfraFleet");
-      if (alive.current) setFleet(edgeFleet([])); // cloud / read error → the card simply doesn't render
+      if (alive.current) setRawGroups([]); // cloud / read error → the card simply doesn't render
       return [];
     }
   }, [enabled]);
@@ -110,7 +130,8 @@ export function useInfraFleet(enabled: boolean) {
     if (!enabled) return;
     setScanning(true);
     try {
-      setFleet(edgeFleet(await systemApi.scanAllContainers()));
+      const raw = await systemApi.scanAllContainers();
+      if (alive.current) setRawGroups(raw);
       markInfraScanned();
     } catch (diagnosticFailure) {
       observeCaughtError(diagnosticFailure, "dashboard/hooks/useInfraFleet");
@@ -138,7 +159,7 @@ export function useInfraFleet(enabled: boolean) {
       setScanning(true);
       try {
         const fresh = await systemApi.scanAllContainers();
-        if (!cancelled) setFleet(edgeFleet(fresh));
+        if (!cancelled) setRawGroups(fresh);
       } catch (diagnosticFailure) {
         observeCaughtError(diagnosticFailure, "dashboard/hooks/useInfraFleet");
         /* cached view stays */
@@ -174,19 +195,19 @@ export function useInfraFleet(enabled: boolean) {
     watchTicks.current += 1;
     const next = await systemApi.applyingContainers().catch((diagnosticFailure) => { observeCaughtError(diagnosticFailure, "dashboard/hooks/useInfraFleet"); return null; });
     if (next && alive.current) {
-      const edges = next.active.filter((target) => target.component === "edge");
-      stallTicks.current = edges.some((t) => t.state === "running")
+      const visible = next.active.filter(enabledComponent);
+      stallTicks.current = visible.some((t) => t.state === "running")
         ? 0
         : stallTicks.current + 1;
-      const nextKeys = keysOf(edges);
+      const nextKeys = keysOf(visible);
       for (const k of nextKeys) watched.current.add(k);
       const moved = !sameKeys(activeKeys.current, nextKeys);
       activeKeys.current = nextKeys;
-      setActive(edges);
+      setActive(visible);
       if (moved) {
         await load(); // the set changed — let the counts follow the same beat
         if (nextKeys.size === 0) {
-          const settled = summarizeSettled(next.recent, watched.current);
+          const settled = summarizeSettled(next.recent.filter(enabledComponent), watched.current);
           watched.current = new Set();
           if (settled && alive.current) setOutcome(settled);
         }
@@ -233,30 +254,62 @@ export function useInfraFleet(enabled: boolean) {
    */
   const applyAll = useCallback(
     async (intent: ContainerApplyIntent) => {
-      if (!enabled || !fleet?.groups.length || fleet.blocked.has(intent)) return;
+      const targets = intent === "update" ? counts.behind : counts.stopped;
+      if (
+        !enabled ||
+        !targets ||
+        !ENABLED_CONTAINER_COMPONENTS.length ||
+        scanning ||
+        applying ||
+        busy ||
+        blocked[intent]
+      )
+        return;
       setApplying(intent);
       setOutcome(null);
       try {
-        // A scan in another tab can change the server-side targets since render.
-        const fresh = edgeFleet(await systemApi.listAllContainers());
-        if (!alive.current || !fresh.groups.length || fresh.blocked.has(intent)) return;
-        const result = await systemApi.applyAllContainers([intent]);
+        // Re-check raw inventory so a rolling-upgrade API that still returns disabled
+        // components cannot receive a bulk intent that would mutate hidden containers.
+        const latestRaw = await systemApi.listAllContainers();
+        if (!alive.current) return;
+        setRawGroups(latestRaw);
+        if (hasHiddenApplyTarget(latestRaw, intent)) {
+          return { started: [], skipped: [] };
+        }
+        const latestVisible = visibleFleet(latestRaw);
+        const anyVisibleInProgress = latestVisible.some((g) =>
+          g.components.some((r) => r.latestInProgress),
+        );
+        const latestCounts = summarizeInfraFleet(latestVisible, activeKeys.current).counts;
+        if (
+          anyVisibleInProgress ||
+          latestCounts.applying > 0 ||
+          activeKeys.current.size > 0 ||
+          (intent === "update" ? latestCounts.behind : latestCounts.stopped) === 0
+        ) {
+          return { started: [], skipped: [] };
+        }
+        // Scope the POST explicitly so older APIs reject the unknown field instead of acting on hidden rows.
+        const result = await systemApi.applyAllContainers([intent], [...ENABLED_CONTAINER_COMPONENTS]);
         return {
-          started: result.started.filter((target) => target.component === "edge"),
-          skipped: result.skipped.filter((target) => target.component === "edge"),
+          started: result.started.filter(enabledComponent),
+          skipped: result.skipped.filter(enabledComponent),
         };
       } finally {
-        setApplying(null);
-        await load();
+        if (alive.current) {
+          setApplying(null);
+          await load();
+        }
       }
     },
-    [enabled, fleet, load],
+    [enabled, counts.behind, counts.stopped, scanning, applying, busy, blocked, load],
   );
 
   return {
     groups,
     summaries,
-    counts: { ...counts, blocked: fleet?.blocked },
+    counts,
+    blocked,
     scanning,
     applying,
     /** Live per-component progress for everything in flight (queued + running). */

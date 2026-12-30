@@ -727,6 +727,7 @@ function ServerInventoryPage() {
             {!loading && infraEnabled && !infra.empty && (
               <InfraFleetCard
                 counts={infra.counts}
+                blocked={infra.blocked}
                 scanning={infra.scanning}
                 applying={infra.applying}
                 active={infra.active}

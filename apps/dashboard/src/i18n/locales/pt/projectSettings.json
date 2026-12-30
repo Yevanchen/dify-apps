@@ -1304,7 +1304,7 @@
     "updating": "Atualizando…",
     "updateFailed": "Falha na atualização",
     "toastTitle": "Origem",
-    "cliManaged": "Este é o painel de controle do Dify Apps — ele se atualiza sozinho. Execute \"openship update\" no host para atualizá-lo; não há nada para alterar aqui."
+    "cliManaged": "O plano de controle do Dify Apps é gerenciado pela CLI. Você não pode alterar a origem aqui."
   },
   "routeRules": {
     "title": "Regras de rota",

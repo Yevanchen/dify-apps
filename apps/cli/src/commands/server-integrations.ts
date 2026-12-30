@@ -1,3 +1,4 @@
+import { isDifyContainerComponentEnabled } from "@repo/core";
 import { reportCaughtError as observeCaughtError } from "@repo/core/diagnostics";
 import { Command, Option } from "commander";
 import {
@@ -189,8 +190,10 @@ containerCommand
         opts.yes,
         "Queue infrastructure container changes across eligible servers?",
       );
+      const components = (["edge", "mail"] as const).filter(isDifyContainerComponentEnabled);
       return getShipClient().servers.applyAllContainers({
         intents: opts.intent ? [opts.intent] : undefined,
+        components,
       });
     }),
   );

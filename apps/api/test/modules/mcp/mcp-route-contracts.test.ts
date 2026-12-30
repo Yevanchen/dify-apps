@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Value } from "@sinclair/typebox/value";
 import type { TSchema } from "@sinclair/typebox";
 import { readFileSync } from "node:fs";
+import { DIFY_DISABLED_MODULES } from "@repo/core";
 
 const forwarding = vi.hoisted(() => ({ fetch: vi.fn() }));
 vi.mock("../../../src/app", () => ({ app: forwarding }));
@@ -54,13 +55,7 @@ afterEach(() => {
 });
 
 describe("Dify Apps MCP modules", () => {
-  const excluded = [
-    "actions", "actions-oidc", "actions-runtime",
-    "assistant", "assistant-agents", "assistant-automations",
-    "billing", "billing-local", "billing-plans", "chat-apps",
-    "cloud", "cloud-local", "cloud-saas", "cloud-support", "cloud-support-local",
-    "jobs", "mail", "mail-server", "referrals",
-  ];
+  const excluded = ["auth", "oauth", "tokens", "system-tokens", "mcp", ...DIFY_DISABLED_MODULES];
   const retained = [
     "projects", "deployments", "services", "domains", "backups", "backup-destinations",
     "system", "issues", "audit", "credentials", "git", "github", "settings",

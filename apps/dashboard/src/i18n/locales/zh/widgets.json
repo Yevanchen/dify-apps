@@ -534,7 +534,10 @@
       "unlockConfirm": "任何知道此URL的人都能打开站点。是否移除密码？",
       "unlock": "设为公开",
       "cancel": "取消",
-      "scope": "仅保护此主机名。其他域名和服务的直接端口仍使用各自的访问设置。请清除所有外部CDN中先前缓存的内容。"
+      "scope": "仅保护此主机名。其他域名和服务的直接端口仍使用各自的访问设置。请清除所有外部CDN中先前缓存的内容。",
+      "forwardAuthTitle": "ForwardAuth 访问保护",
+      "responseHeaders": "响应头",
+      "forwardAuthUnlockConfirm": "确定移除 ForwardAuth 访问保护吗？移除后，任何知道此网址的人都能打开站点。"
     },
     "pages": {
       "tabs": {

@@ -143,6 +143,7 @@ export const DeploymentSchema = Type.Object({
   updatedAt: Type.String(),
   isActive: Type.Optional(Type.Boolean()),
   projectName: Type.Optional(Type.String()),
+  projectEnvironmentType: Type.Optional(Type.Union([Type.String(), Type.Null()])),
   iconUrl: Type.Optional(Type.Union([Type.String(), Type.Null()])),
 });
 

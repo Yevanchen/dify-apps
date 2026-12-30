@@ -534,7 +534,10 @@
       "unlockConfirm": "Anyone with this URL will be able to open the site. Remove the password?",
       "unlock": "Make public",
       "cancel": "Cancel",
-      "scope": "This protects this hostname only. Other domains and direct service ports keep their own access settings. Previously cached content must be purged from any external CDN."
+      "scope": "This protects this hostname only. Other domains and direct service ports keep their own access settings. Previously cached content must be purged from any external CDN.",
+      "forwardAuthTitle": "ForwardAuth protection",
+      "responseHeaders": "Response headers",
+      "forwardAuthUnlockConfirm": "Remove ForwardAuth protection? Anyone with this URL will be able to open the site."
     },
     "pages": {
       "tabs": {

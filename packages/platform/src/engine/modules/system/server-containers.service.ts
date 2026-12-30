@@ -27,7 +27,7 @@ import {
   type CommandExecutor,
   type SystemLog,
 } from "@repo/adapters";
-import { safeErrorMessage } from "@repo/core";
+import { isDifyContainerComponentEnabled, safeErrorMessage } from "@repo/core";
 import { trackBackgroundWork } from "../../lib/background-work";
 import { sshManager } from "../../lib/ssh-manager";
 import { pinnedEdgeImage } from "../../lib/edge-image";
@@ -312,12 +312,14 @@ export async function detectServerContainers(server: Server, options: { refreshC
 
     // The edge is a container on EVERY box, so with no reachable Docker there is
     // nothing to conclude about it — leave its cached row alone.
-    if (await dockerAvailable(executor).catch((diagnosticFailure) => { observeCaughtError(diagnosticFailure, "platform/engine/modules/system/server-containers.service"); return false; })) {
+    if (isDifyContainerComponentEnabled("edge") && await dockerAvailable(executor).catch((diagnosticFailure) => { observeCaughtError(diagnosticFailure, "platform/engine/modules/system/server-containers.service"); return false; })) {
       await cacheProbe(
         "edge",
         await detectEdge(executor).catch((diagnosticFailure): ContainerProbe => { observeCaughtError(diagnosticFailure, "platform/engine/modules/system/server-containers.service"); return ({ kind: "unknown" }); }),
       );
     }
+    // Leave disabled components' existing observations untouched.
+    if (!isDifyContainerComponentEnabled("mail")) return;
     // Mail is NOT necessarily a container (a legacy box runs systemd units), so its
     // probe runs regardless — a box without Docker is exactly where that flavor
     // lives. `detectMail` does its own Docker check before concluding "no engine".
@@ -631,8 +633,10 @@ export async function applyAllContainers(
   organizationId: string,
   intents: ContainerApplyIntent[] = ["update", "repair"],
   beforeApply?: (server: Server) => Promise<void>,
+  components?: ServerContainerComponent[],
 ): Promise<{ started: BulkApplyStarted[]; skipped: BulkApplySkipped[] }> {
   const wants = new Set(intents);
+  const allowedComponents = components ? new Set(components) : null;
   const [servers, rows] = await Promise.all([
     infrastructureServers(organizationId),
     repos.serverContainerStatus.listByOrg(organizationId),
@@ -644,6 +648,8 @@ export async function applyAllContainers(
   const queue: Array<{ server: Server; component: ServerContainerComponent; intent: ContainerApplyIntent }> = [];
 
   for (const row of rows) {
+    if (!isDifyContainerComponentEnabled(row.component)) continue;
+    if (allowedComponents && !allowedComponents.has(row.component)) continue;
     const server = byId.get(row.serverId);
     if (!server) continue; // row for a server outside this org's list — ignore
     const serverName = server.name ?? server.sshHost;
@@ -844,6 +850,7 @@ export function classifyContainerIssues(
 ): ContainerIssuesResult {
   const byServer = new Map<string, IssueRow[]>();
   for (const r of rows) {
+    if (!isDifyContainerComponentEnabled(r.component)) continue;
     (byServer.get(r.serverId) ?? byServer.set(r.serverId, []).get(r.serverId)!).push(r);
   }
   const issues: ContainerIssue[] = [];

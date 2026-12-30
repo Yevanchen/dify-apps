@@ -1304,7 +1304,7 @@
     "updating": "アップデート中…",
     "updateFailed": "アップデートに失敗しました",
     "toastTitle": "ソース",
-    "cliManaged": "これは Dify Apps のコントロールプレーンです — 自動で更新されます。アップグレードするにはホスト上で \"openship update\" を実行してください。ここで変更する必要はありません。"
+    "cliManaged": "Dify Apps のコントロールプレーンは CLI で管理されています。ここではソースを変更できません。"
   },
   "routeRules": {
     "title": "ルーティングルール",

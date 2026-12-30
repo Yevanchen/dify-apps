@@ -1,3 +1,4 @@
+import { isDifyModuleEnabled } from "@repo/core";
 import { errorReporter } from "@repo/core/diagnostics";
 import { installNodeErrorReporting, withErrorContext } from "@repo/core/diagnostics/node";
 import { Command, CommanderError, Option } from "commander";
@@ -184,7 +185,7 @@ program.addCommand(notificationCommand);
 program.addCommand(webhookCommand);
 program.addCommand(auditCommand);
 program.addCommand(accessCommand);
-program.addCommand(billingCommand);
+if (isDifyModuleEnabled("billing")) program.addCommand(billingCommand);
 program.addCommand(githubCommand);
 program.addCommand(gitCommand);
 program.addCommand(settingsCommand);
@@ -194,9 +195,9 @@ program.addCommand(migrationCommand);
 // Self-host infrastructure (secondary)
 program.addCommand(serverCommand);
 program.addCommand(systemCommand);
-program.addCommand(mailCommand);
+if (isDifyModuleEnabled("mail")) program.addCommand(mailCommand);
 program.addCommand(backupCommand);
-program.addCommand(jobCommand);
+if (isDifyModuleEnabled("jobs")) program.addCommand(jobCommand);
 
 // Access + escape hatch
 program.addCommand(tokenCommand);

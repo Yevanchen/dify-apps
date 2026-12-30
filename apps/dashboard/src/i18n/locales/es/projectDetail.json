@@ -151,7 +151,8 @@
         "invalidPath": "Introduce una ruta relativa sin «..», barras inversas ni barra inicial.",
         "outsideContext": "El Dockerfile debe estar dentro del contexto de compilación. Elige una carpeta superior para incluirlo.",
         "noMatches": "Prueba otra búsqueda o categoría, o elige Imagen personalizada."
-      }
+      },
+      "catalogFallbackNotice": "No se pudo cargar el catálogo de imágenes del espacio de trabajo. Se muestran plantillas alternativas integradas."
     },
     "detail": {
       "tabs": {

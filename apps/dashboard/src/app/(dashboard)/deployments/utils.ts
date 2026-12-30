@@ -46,6 +46,7 @@ export const mapRowToDeployment = (row: any): Deployment => {
     createdAt: row.createdAt,
     type: "git",
     environment: row.environment ?? "production",
+    projectEnvironmentType: row.projectEnvironmentType,
     gitProvider: row.meta?.gitProvider,
     owner: row.meta?.gitOwner,
     repo: row.meta?.gitRepo,

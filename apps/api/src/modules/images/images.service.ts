@@ -4,7 +4,7 @@ import { env } from "@repo/platform/engine/config/env";
 import { getOblienClient } from "@repo/platform/engine/lib/openship-cloud";
 import { getOrgCloudToken } from "@repo/platform/engine/lib/cloud/client";
 import { cacheStore } from "@repo/platform/engine/lib/cache-store/index";
-import { catalogRows, localCatalog, withRegistryMirror } from "./builtin-catalog";
+import { catalogRows, localCatalog, sanitizeCloudCatalogEntry, withRegistryMirror } from "./builtin-catalog";
 
 export interface ImageCatalogEntry {
   /** Unique slug, e.g. "postgres" - what the user picks in the catalog */
@@ -23,8 +23,10 @@ export interface ImageCatalogEntry {
   tags?: string[];
   /** Default exposed ports (e.g. [5432]) */
   ports?: number[];
-  /** Suggested env keys with optional default values */
-  defaultEnv?: Array<{ key: string; value?: string; description?: string }>;
+  commandArgv?: string[];
+  defaultVolumes?: string[];
+  /** Generate secrets when configuring a service, never in a shared catalog response. */
+  defaultEnv?: Array<{ key: string; value?: string; description?: string; generate?: "secret" }>;
   /** Anything else the Oblien catalog returns - passed through for forward compat. */
   [key: string]: unknown;
 }
@@ -55,12 +57,16 @@ async function cloudCatalog(organizationId: string, params: CatalogParams) {
   const store = await cacheStore<ImageCatalogEntry[]>("oblien-image-catalog");
   const key = cacheKey(env.CLOUD_MODE ? "saas" : organizationId, params);
   const hit = await store.get(key);
-  if (hit) return hit;
+  if (hit)
+    return hit.flatMap((entry) => {
+      const sanitized = sanitizeCloudCatalogEntry(entry);
+      return sanitized ? [sanitized] : [];
+    });
 
-  const images = catalogRows(await client.vms.images.list(params)).filter(
-    (entry): entry is ImageCatalogEntry =>
-      !!entry && typeof entry === "object" && !Array.isArray(entry),
-  );
+  const images = catalogRows(await client.vms.images.list(params)).flatMap((entry) => {
+    const sanitized = sanitizeCloudCatalogEntry(entry);
+    return sanitized ? [sanitized] : [];
+  });
   await store.set(key, images, CACHE_TTL_S);
   return images;
 }

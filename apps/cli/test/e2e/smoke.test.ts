@@ -51,9 +51,10 @@ describe("cli smoke", { timeout: 40_000 }, () => {
     const { stdout, code } = await runCli(["--help"]);
     expect(code).toBe(0);
     expect(stdout).toContain("openship");
-    for (const cmd of ["deploy", "server", "project", "mail", "login", "job"]) {
+    for (const cmd of ["deploy", "server", "project", "login", "update", "monitoring"]) {
       expect(stdout).toContain(cmd);
     }
+    expect(stdout).not.toMatch(/^\s+(?:billing|mail|jobs?)\b/m);
   });
 
   it("renders a subcommand's help", async () => {
@@ -63,12 +64,16 @@ describe("cli smoke", { timeout: 40_000 }, () => {
     expect(stdout).toContain("--help");
   });
 
-  it("renders the jobs alias and its subcommands", async () => {
-    const { stdout, code } = await runCli(["jobs", "--help"]);
+  it("hides the retired --mail option from up --help", async () => {
+    const { stdout, code } = await runCli(["up", "--help"]);
     expect(code).toBe(0);
-    for (const cmd of ["list", "get", "create", "update", "delete", "run", "runs", "logs"]) {
-      expect(stdout).toContain(cmd);
-    }
+    expect(stdout).not.toMatch(/--mail\b/);
+  });
+
+  it.each(["billing", "mail", "job", "jobs"])("rejects the retired command or alias %s", async (cmd) => {
+    const { stderr, code } = await runCli([cmd]);
+    expect(code).not.toBe(0);
+    expect(stderr).toMatch(/unknown command|too many arguments/i);
   });
 
   it("exits non-zero on an unknown command", async () => {

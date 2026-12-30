@@ -83,6 +83,26 @@
 - **布局与双维度标签补修**：修复 `DashboardHomeClient.tsx` `row-span-2` 导致搜索栏下方被 `<aside>` 撑高的留白（改为 `items-start` 双列，左侧包裹搜索栏+列表）；`ProjectGridCard.tsx` / `ProjectCard.tsx` 对全部卡片常驻展示环境标签（`生产` / `预览` / `开发`）与运行状态胶囊；`ProjectFilters.tsx` 常驻先展示**环境**（3 项）再展示**运行状态**（6 桶，`inactive` 改为 `已停用`、`draft` 改为 `未部署`，10 语言对齐，0 项淡化可点）。
 - **应用阶段与服务状态拆分**：`project-status.ts` 新增 `projectLifecycleStage()`，未实际部署落地（无 `activeDeploymentId`、非自托管宿主且非导入）的默认 `production` 应用归为 `开发`（避免草稿与首建失败误标「生产」），`preview` 映射为 `测试`；`/apps` 右侧筛选栏移除 6 类服务状态行，仅聚焦 `全部应用 / 开发 / 测试 / 生产`（+ 多目标时的部署目标筛选），卡片同时保留阶段标签与原生 `ProjectStatusBadge` 服务状态（仅改 `/apps`，不动其他页面）。
 
+### 2026-12-31 增量 · 全栈审计收口（F1–F4、`dify-profile.ts`）与 Shape Up MVP 交付边界
+
+基于 `3757d6508` 落实单源产品配置、`F1–F4` 纵向修复与 `R1–R10` 收敛（不引入静态关键词封禁脚本）：
+
+- **单源配置（`packages/core/src/dify-profile.ts`）**：统一管理禁用模块（`actions`、`assistant`、`mail`、`cloud`、`billing`）、启用容器组件（`edge`）、审计分类、BYOC 云服务商（7 家，不含 `oblien`）和退役路由。
+- **核心修复（`F1–F4`）**：`Mail` 全链路过滤与组件限定 `apply-all`（API/SDK/CLI）；`Billing` 从审计默认分页排除；停用退役后台循环但保留普通 Git 自动部署队列消费；`/api/cloud-waitlist` → `410`、`/providers/oblien` → `404`；CLI 指引统一 `openship init` → `config validate` → `deploy`；SSO 高亮避免跳转循环并移除失效 `InstanceMoveLink`；`AddServiceModal` 接通离线 `/api/images`（缓存清洗、镜像源重写、`@repo/core` GPU/卷规范化、`CreateServiceBody` 边界）；修复项目页与全局列表 Promote（校验 `commit.fullHash`）；补齐 SSH 隧道自定义端口/校验/清空跳板机、ForwardAuth 重试/解锁与损坏密钥恢复、监控风险计数与本地化环境标签。
+- **收口加固（`R1–R10`）**：`upsertGitHubRunWithStatus` 返回 `applied` 防止并发结算陈旧取消态；`settleGitHubRun` + `prepareActionRunCompletion` 将工作流租约、运行租约/版本与 outbox 写入收敛至单事务且不延长单运行冲突的工作流租约；`cloud-operations.ts` 复用 `ActionProjectPolicySchema` 与 `Value.Check`；`webhook-push.ts` 改用判别联合 `CloudForwardResult`；本地 Actions 写/探测/策略接口统一对齐 Cloud 禁用限制；保留 `rerun` 已受理回执幂等恢复。
+- **验证结果（本地 `main`，打包前）**：
+  - `packages/platform`（`actions` / `issues` / `deployments`）：**31/31** 文件，**467/467** 用例通过（首轮 30/31，补齐 `github-sync.test.ts` 夹具 URL 与类型标注后复跑 `28/28` 通过）
+  - `apps/api`（`actions` / `native-sdk-parity` / `webhook-redelivery` / `images` / `automation` / `jobs`）：**15/15** 文件，**459/459** 用例通过
+  - `apps/dashboard`（`AddServiceModal` / `useInfraFleet` / `infra`）：**3/3** 文件，**81/81** 用例通过
+  - `bun run lint`：首轮 `22/24` 通过，仅 `@repo/platform#lint` 报新测试两处类型标注缺失，修正后 `bun run --cwd packages/platform lint` 退出 `0`
+  - `bun run errors:check`：**5,153** 错误边界，**0** 未登记
+  - `git diff --check`：退出 `0`
+  - `node apps/dashboard/scripts/check-i18n.mjs`：`missing: 0, extra: 0, untranslated: 383`（与基线完全一致，预期退出码 `1`）
+- **Shape Up / 马斯克五步法 MVP 交付边界（3 人团队 · 1 个月）**：
+  - **必修根因（Ship Blocker）**：阻断核心部署、Git Push、Promote、回滚、离线目录、登录与密钥恢复、在用前后端契约漂移及误操作隐藏组件的问题。
+  - **显式拒绝（`No Gas`）**：已禁用上游模块（`actions`、`assistant`、`mail`、`cloud`、`billing`）的多副本 HA 并发边界、自托管 BYOC 场景下的 Openship Cloud SaaS Webhook 转发边缘情况、上游遗留表面的非阻塞微优化。
+  - **复审上限**：每次交付最多 1–2 轮对抗复审且严格限定在 Ship Blocker 范围；本轮主动取消 `R11`，避免无限零缺陷循环。
+
 ---
 
 ## 1. 架构与依赖选型

@@ -2,7 +2,7 @@
 
 import { Icon as UiIcon } from "@repo/ui/icons";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { getApiErrorMessage, systemApi } from "@/lib/api";
 import { getActiveOrganizationId, getApiRequestScopeVersion } from "@/lib/api/client";
 import type { ServerInfo, SshProbeInput } from "@/lib/api/system";
@@ -11,7 +11,7 @@ import { useI18n } from "@/components/i18n-provider";
 import { usePlatform } from "@/context/PlatformContext";
 import { useManagementPlanPrompt } from "@/components/billing/useManagementPlanPrompt";
 import { useResourceScope } from "@/hooks/use-scoped-resource";
-import { SshTransportField } from "./ssh-transport-field";
+import { parseSshPort, sshHostField, SshTransportField } from "./ssh-transport-field";
 import { Input, inputVariants } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { dockerMigrationApi } from "@/lib/api/server-migration";
@@ -107,8 +107,16 @@ function ConnectedServerForm({
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
+  const testSeq = useRef(0);
+  const invalidateTest = () => {
+    testSeq.current += 1;
+    setTestResult(null);
+    setTesting(false);
+  };
 
   const [serverName, setServerName] = useState(server?.name ?? defaults?.name ?? "");
+  const hostId = useId();
+  const portId = useId();
   const [sshHost, setSshHost] = useState(server?.sshHost ?? defaults?.sshHost ?? "");
   const [sshTransport, setSshTransport] = useState<"direct" | "cloudflare" | "tunnel">(server?.sshTransport ?? "direct");
   const [sshPort, setSshPort] = useState(String(server?.sshPort ?? 22));
@@ -162,13 +170,13 @@ function ConnectedServerForm({
   const [showAdvanced, setShowAdvanced] = useState(
     !!(server?.sshJumpHost || server?.sshArgs),
   );
-  const [jumpHost, setJumpHost] = useState(server?.sshJumpHost ?? "");
+  const [jumpHost, setJumpHost] = useState(sshTransport === "direct" ? server?.sshJumpHost ?? "" : "");
   const [extraArgs, setExtraArgs] = useState(server?.sshArgs ?? "");
 
-  const sourceCredentials = (): MigrationSourceInput => ({
+  const sourceCredentials = (port: number): MigrationSourceInput => ({
     name: serverName.trim() || null,
     sshHost: sshHost.trim(),
-    sshPort: Number(sshPort) || 22,
+    sshPort: port,
     sshUser: sshUser.trim() || "root",
     sshAuthMethod: sshAuthMethod === "key" ? "key" : "password",
     ...(sshAuthMethod === "key" ? {
@@ -188,7 +196,10 @@ function ConnectedServerForm({
 
   async function handleBrowseKey() {
     const picked = await systemApi.pickSshKeyFile();
-    if (picked) setSshKeyPath(picked);
+    if (picked) {
+      setSshKeyPath(picked);
+      invalidateTest();
+    }
   }
 
   // Read a local key file's TEXT client-side and drop it into the paste box.
@@ -211,6 +222,7 @@ function ConnectedServerForm({
       return;
     }
     setSshPrivateKey(contents);
+    invalidateTest();
   }
 
   async function handleSave() {
@@ -221,7 +233,11 @@ function ConnectedServerForm({
       return;
     }
 
-    const currentPort = parseInt(sshPort, 10) || 22;
+    const currentPort = sshTransport === "cloudflare" ? 22 : parseSshPort(sshPort);
+    if (currentPort === null) {
+      showToast(t.servers.form.toastInvalidPort, "error", t.servers.toastTitles.server);
+      return;
+    }
     const trimmedServerName = serverName.trim();
     const trimmedHost = sshHost.trim();
     const trimmedUser = sshUser.trim() || "root";
@@ -280,7 +296,7 @@ function ConnectedServerForm({
         if (sshKeyPassphrase) data.sshKeyPassphrase = sshKeyPassphrase;
       }
 
-      const saved = migrationSource ? await dockerMigrationApi.createSource(sourceCredentials()) : isEditing
+      const saved = migrationSource ? await dockerMigrationApi.createSource(sourceCredentials(currentPort)) : isEditing
         ? await systemApi.updateServerEntry(server!.id, data)
         : await systemApi.createServerEntry({ ...data, ...(sourceMachine && defaults?.sshHost === data.sshHost && { sourceMachine }) });
 
@@ -308,6 +324,12 @@ function ConnectedServerForm({
       return;
     }
 
+    const currentPort = sshTransport === "cloudflare" ? 22 : parseSshPort(sshPort);
+    if (currentPort === null) {
+      showToast(t.servers.form.toastInvalidPort, "error", t.servers.toastTitles.server);
+      return;
+    }
+
     if (sshAuthMethod === "password" && !sshPassword && !(isEditing && server?.sshAuthMethod === "password")) {
       showToast(t.servers.form.toastPasswordTestRequired, "error", t.servers.toastTitles.server);
       return;
@@ -327,12 +349,13 @@ function ConnectedServerForm({
       }
     }
 
+    const reqSeq = ++testSeq.current;
     setTesting(true);
     setTestResult(null);
     try {
       const payload: SshProbeInput = {
         sshHost: sshHost.trim(),
-        sshPort: parseInt(sshPort, 10) || 22,
+        sshPort: currentPort,
         sshUser: sshUser.trim() || "root",
         sshAuthMethod,
         sshTransport,
@@ -354,8 +377,8 @@ function ConnectedServerForm({
       if (jumpHost.trim()) payload.sshJumpHost = jumpHost.trim();
       if (extraArgs.trim()) payload.sshArgs = extraArgs.trim();
 
-      const result = migrationSource ? await dockerMigrationApi.testSource(sourceCredentials()) : await systemApi.testConnection(payload);
-      if (!isCurrentRequest(scope)) return;
+      const result = migrationSource ? await dockerMigrationApi.testSource(sourceCredentials(currentPort)) : await systemApi.testConnection(payload);
+      if (!isCurrentRequest(scope) || testSeq.current !== reqSeq) return;
       setTestResult(result);
       if (result.ok) {
         showToast(t.servers.form.toastConnectionSuccess, "success", t.servers.toastTitles.server);
@@ -363,16 +386,18 @@ function ConnectedServerForm({
         showToast(result.message || t.servers.form.toastConnectionFailed, "error", t.servers.toastTitles.server);
       }
     } catch (err) {
-      if (!isCurrentRequest(scope)) return;
+      if (!isCurrentRequest(scope) || testSeq.current !== reqSeq) return;
       const message = getApiErrorMessage(err, t.servers.form.toastConnectionTestFailed);
       setTestResult({ ok: false, message });
       showToast(message, "error", t.servers.toastTitles.server);
     } finally {
-      if (mounted.current) setTesting(false);
+      if (mounted.current && testSeq.current === reqSeq) setTesting(false);
     }
   }
 
   const isModal = variant === "modal";
+  const hostField = sshHostField(sshTransport, t.servers.sshTransport, t.servers.form.serverIp);
+  const showPort = sshTransport !== "cloudflare";
 
   // "Save & Continue to Setup" only fits /servers/new, which really does
   // continue to the install step; the modal saves and hands the row back.
@@ -480,29 +505,31 @@ function ConnectedServerForm({
 
         {!restrictedConnection && <SshTransportField value={sshTransport} disabled={saving || testing} onChange={(value) => {
           setSshTransport(value);
-          if (value === "cloudflare") setJumpHost("");
-          setTestResult(null);
+          if (value !== "direct") setJumpHost("");
+          invalidateTest();
         }} />}
 
-        <div className={`grid grid-cols-1 gap-3 ${sshTransport === "direct" ? "sm:grid-cols-[1fr_120px]" : ""}`}>
+        <div className={`grid grid-cols-1 gap-3 ${showPort ? "sm:grid-cols-[1fr_120px]" : ""}`}>
           <div>
-            <label className={LABEL}>{sshTransport === "cloudflare" ? t.servers.sshTransport.hostname : t.servers.form.serverIp}</label>
+            <label htmlFor={hostId} className={LABEL}>{hostField.label}</label>
             <input
+              id={hostId}
               type="text"
               value={sshHost}
-              onChange={(e) => setSshHost(e.target.value)}
-              placeholder={sshTransport === "cloudflare" ? "ssh.example.com" : "123.45.67.89"}
+              onChange={(e) => { setSshHost(e.target.value); invalidateTest(); }}
+              placeholder={hostField.placeholder}
               spellCheck={false}
               autoComplete="off"
               className={INPUT}
             />
           </div>
-          {sshTransport === "direct" && <div>
-            <label className={LABEL}>{t.servers.form.port}</label>
+          {showPort && <div>
+            <label htmlFor={portId} className={LABEL}>{t.servers.form.port}</label>
             <input
+              id={portId}
               type="text"
               value={sshPort}
-              onChange={(e) => setSshPort(e.target.value)}
+              onChange={(e) => { setSshPort(e.target.value); invalidateTest(); }}
               placeholder={t.servers.form.portPlaceholder}
               className={INPUT}
             />
@@ -514,7 +541,7 @@ function ConnectedServerForm({
           <input
             type="text"
             value={sshUser}
-            onChange={(e) => setSshUser(e.target.value)}
+            onChange={(e) => { setSshUser(e.target.value); invalidateTest(); }}
             placeholder={t.servers.form.usernamePlaceholder}
             spellCheck={false}
             autoComplete="off"
@@ -527,7 +554,7 @@ function ConnectedServerForm({
           <div className="flex gap-1 bg-muted/50 rounded-[10px] p-[3px] mb-3">
             <button
               type="button"
-              onClick={() => setSshAuthMethod("password")}
+              onClick={() => { setSshAuthMethod("password"); invalidateTest(); }}
               className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 text-[13px] font-medium rounded-lg transition-all ${
                 sshAuthMethod === "password"
                   ? "bg-card text-foreground shadow-sm"
@@ -539,7 +566,7 @@ function ConnectedServerForm({
             </button>
             <button
               type="button"
-              onClick={() => setSshAuthMethod("key")}
+              onClick={() => { setSshAuthMethod("key"); invalidateTest(); }}
               className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 text-[13px] font-medium rounded-lg transition-all ${
                 sshAuthMethod === "key"
                   ? "bg-card text-foreground shadow-sm"
@@ -551,7 +578,7 @@ function ConnectedServerForm({
             </button>
             {!restrictedConnection && <button
               type="button"
-              onClick={() => setSshAuthMethod("agent")}
+              onClick={() => { setSshAuthMethod("agent"); invalidateTest(); }}
               className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 text-[13px] font-medium rounded-lg transition-all ${
                 sshAuthMethod === "agent"
                   ? "bg-card text-foreground shadow-sm"
@@ -570,7 +597,7 @@ function ConnectedServerForm({
                 <input
                   type={showSshPassword ? "text" : "password"}
                   value={sshPassword}
-                  onChange={(e) => setSshPassword(e.target.value)}
+                  onChange={(e) => { setSshPassword(e.target.value); invalidateTest(); }}
                   placeholder={
                     isEditing && server?.sshAuthMethod === "password"
                       ? t.servers.form.passwordPlaceholderKeep
@@ -608,7 +635,7 @@ function ConnectedServerForm({
                 <div className="flex gap-1 bg-muted/50 rounded-[10px] p-[3px]">
                   <button
                     type="button"
-                    onClick={() => setSshKeyMode("paste")}
+                    onClick={() => { setSshKeyMode("paste"); invalidateTest(); }}
                     className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 text-[13px] font-medium rounded-lg transition-all ${
                       keyMode === "paste"
                         ? "bg-card text-foreground shadow-sm"
@@ -620,7 +647,7 @@ function ConnectedServerForm({
                   </button>
                   <button
                     type="button"
-                    onClick={() => setSshKeyMode("path")}
+                    onClick={() => { setSshKeyMode("path"); invalidateTest(); }}
                     className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 text-[13px] font-medium rounded-lg transition-all ${
                       keyMode === "path"
                         ? "bg-card text-foreground shadow-sm"
@@ -638,7 +665,7 @@ function ConnectedServerForm({
                   <label className={LABEL}>{t.servers.form.keyPaste}</label>
                   <textarea
                     value={sshPrivateKey}
-                    onChange={(e) => setSshPrivateKey(e.target.value)}
+                    onChange={(e) => { setSshPrivateKey(e.target.value); invalidateTest(); }}
                     placeholder={
                       hasStoredKey
                         ? t.servers.form.keyStoredKeep
@@ -679,7 +706,7 @@ function ConnectedServerForm({
                     <input
                       type="text"
                       value={sshKeyPath}
-                      onChange={(e) => setSshKeyPath(e.target.value)}
+                      onChange={(e) => { setSshKeyPath(e.target.value); invalidateTest(); }}
                       placeholder="/root/.ssh/id_ed25519"
                       spellCheck={false}
                       autoComplete="off"
@@ -712,7 +739,7 @@ function ConnectedServerForm({
                   <input
                     type={showPassphrase ? "text" : "password"}
                     value={sshKeyPassphrase}
-                    onChange={(e) => setSshKeyPassphrase(e.target.value)}
+                    onChange={(e) => { setSshKeyPassphrase(e.target.value); invalidateTest(); }}
                     placeholder={t.servers.form.passphrasePlaceholder}
                     autoComplete="off"
                     className={`${INPUT} pe-10`}
@@ -756,7 +783,7 @@ function ConnectedServerForm({
                 <input
                   type="text"
                   value={jumpHost}
-                  onChange={(e) => setJumpHost(e.target.value)}
+                  onChange={(e) => { setJumpHost(e.target.value); invalidateTest(); }}
                   placeholder="user@bastion.example.com"
                   spellCheck={false}
                   autoComplete="off"
@@ -773,7 +800,7 @@ function ConnectedServerForm({
                 <input
                   type="text"
                   value={extraArgs}
-                  onChange={(e) => setExtraArgs(e.target.value)}
+                  onChange={(e) => { setExtraArgs(e.target.value); invalidateTest(); }}
                   placeholder="-o ConnectTimeout=30"
                   spellCheck={false}
                   autoComplete="off"

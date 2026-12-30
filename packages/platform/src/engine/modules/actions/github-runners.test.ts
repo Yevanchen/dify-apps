@@ -14,6 +14,7 @@ import {
 } from "@repo/core";
 
 const state = vi.hoisted(() => ({
+  actionsEnabled: true,
   repo: null as any,
   organizationId: "",
   open: vi.fn(),
@@ -24,6 +25,14 @@ const state = vi.hoisted(() => ({
   synchronize: vi.fn(),
   authorize: vi.fn(),
 }));
+vi.mock("@repo/core", async (original) => {
+  const actual = await original<typeof import("@repo/core")>();
+  return {
+    ...actual,
+    isDifyModuleEnabled: (id: string) =>
+      id === "actions" ? state.actionsEnabled : actual.isDifyModuleEnabled(id),
+  };
+});
 vi.mock("@repo/db", () => ({
   repos: {
     get actions() {
@@ -75,6 +84,7 @@ afterAll(async () => {
 });
 beforeEach(() => {
   vi.clearAllMocks();
+  state.actionsEnabled = true;
   state.run.mockReset();
   state.synchronize.mockReset();
   state.registrations.mockResolvedValue([]);
@@ -966,4 +976,160 @@ describe("official GitHub runner reconciliation", () => {
     expect((await f.get())?.cleanedAt).toBeTruthy();
     expect(state.open).not.toHaveBeenCalled();
   });
+
+  it("stops existing sessions and skips new demand when Actions is disabled", async () => {
+    const f = await fixture(false);
+    // Add a real queued GitHub run & job so reserveDemand would reserve if not gated.
+    const demandRunId = generateId("run");
+    const demandJobId = generateId("job");
+    const spec = {
+      jobId: "demand",
+      name: "Demand",
+      labels: ["self-hosted", "openship", "linux"],
+      matrix: {},
+      strategy: {},
+      needs: {},
+      timeoutSeconds: 60,
+      continueOnError: false,
+      failFast: false,
+      maxParallel: 1,
+      concurrency: null,
+      permissions: {},
+      requiresDocker: false,
+    };
+    await repo.upsertGitHubRun(
+      f.workflow,
+      {
+        id: demandRunId,
+        organizationId: f.org,
+        workflowId: f.workflow.id,
+        controller: "github",
+        number: 2,
+        attempt: 1,
+        idempotencyKey: demandRunId,
+        admission: {
+          state: "allowed",
+          reason: "allowed",
+          key: "b".repeat(64),
+          workflowVersion: f.workflow.updatedAt.toISOString(),
+          runnerIds: [f.runner.id],
+          runnerKeys: { [f.runner.id]: actionRunnerAdmissionKey(f.runner) },
+        },
+        source: "on: push",
+        plan: f.workflow.definition,
+        authority: f.workflow.authority,
+        configuration: {
+          owner: "owner",
+          repo: "test",
+          path: f.workflow.path,
+          defaultBranch: "main",
+          runnerIds: [f.runner.id],
+          variables: {},
+          secrets: {},
+        },
+        revision: "b".repeat(40),
+        ref: "refs/heads/main",
+        eventName: "push",
+        event: {},
+        actor: "owner",
+        github: {
+          id: "2",
+          workflowId: "1",
+          url: "https://github.com/owner/test/actions/runs/2",
+          status: "queued",
+          conclusion: null,
+          updatedAt: new Date().toISOString(),
+          actor: { provider: "github", id: "42", login: "owner" },
+          triggeringActor: { provider: "github", id: "42", login: "owner" },
+        },
+      },
+      [
+        {
+          id: demandJobId,
+          organizationId: f.org,
+          runId: demandRunId,
+          jobKey: "demand",
+          matrixIndex: 0,
+          status: "queued",
+          spec,
+          github: {
+            id: "200",
+            url: "https://github.com/owner/test/actions/runs/2/job/200",
+            runnerId: null,
+            runnerName: null,
+            steps: [],
+          },
+        },
+      ],
+    );
+    expect(await state.repo.queuedGitHubJobs()).toHaveLength(1);
+
+    const workerCancel = vi.fn().mockResolvedValue(undefined);
+    const workerInspect = vi
+      .fn()
+      .mockResolvedValueOnce({ state: "running", events: [], hasMore: false })
+      .mockResolvedValueOnce({
+        state: "finished",
+        events: [],
+        hasMore: false,
+        result: { conclusion: "cancelled", outputs: {}, steps: {} },
+      });
+    state.open.mockResolvedValue({
+      binary: "/bin/worker",
+      directory: "/tmp/worker",
+      worker: { inspect: workerInspect, cancel: workerCancel },
+      release: async () => {},
+    });
+    state.actionsEnabled = false;
+    await reconcileGitHubRunners();
+    expect(workerCancel).toHaveBeenCalledOnce();
+    expect((await f.get())?.state).toBe("stopping");
+    expect((await f.get())?.cleanedAt).toBeNull();
+    await reconcileGitHubRunners();
+    expect(state.remove).toHaveBeenCalledOnce();
+    expect((await f.get())?.state).toBe("finished");
+    expect((await f.get())?.cleanedAt).toBeTruthy();
+    expect(await repo.runnerSessions(state.organizationId)).toHaveLength(0);
+    expect(
+      await connection.db
+        .select()
+        .from(schema.actionRunnerSession)
+        .where(eq(schema.actionRunnerSession.demandJobId, demandJobId)),
+    ).toHaveLength(0);
+
+    // Re-enabling Actions must reserve a session for the same queued demand,
+    // proving the fixture is genuinely admissible and only the disabled gate blocked it.
+    state.actionsEnabled = true;
+    await reconcileGitHubRunners();
+    expect(
+      await connection.db
+        .select()
+        .from(schema.actionRunnerSession)
+        .where(eq(schema.actionRunnerSession.demandJobId, demandJobId)),
+    ).toHaveLength(1);
+  });
+
+  it.each([
+    ["cloud", 429],
+    ["server", 503],
+  ] as const)(
+    "stops and cleans up a disabled %s runner even when authorization fails with %i",
+    async (destination, status) => {
+      const f = await fixture(false, destination);
+      const workerCancel = vi.fn().mockResolvedValue(undefined);
+      state.open.mockResolvedValue({
+        binary: "/bin/worker",
+        directory: "/tmp/worker",
+        worker: { inspect: vi.fn(), cancel: workerCancel },
+        release: async () => {},
+      });
+      state.authorize.mockRejectedValueOnce(Object.assign(new Error("outage"), { status }));
+      state.actionsEnabled = false;
+      await reconcileGitHubRunners();
+      if (destination === "server") expect(workerCancel).toHaveBeenCalledOnce();
+      expect(state.remove).toHaveBeenCalledOnce();
+      expect((await f.get())?.state).toBe("stopping");
+      expect((await f.get())?.finishedAt).toBeTruthy();
+    },
+  );
 });

@@ -7,7 +7,6 @@ import { baseDictionary } from "@/i18n";
 import { ApiError } from "@/lib/api/client";
 import type { InstanceStatus } from "@/lib/api/instance";
 import { InstanceLocation } from "./InstanceLocation";
-import { INSTANCE_MOVE_HREF } from "./InstanceMoveLink";
 import { TeamReachabilityCard } from "@/app/(dashboard)/settings/_components/TeamReachabilityCard";
 import { GitSettings } from "@/app/(dashboard)/projects/[id]/components/GitSettings";
 
@@ -94,7 +93,7 @@ vi.mock("@/context/ProjectSettingsContext", () => ({
     refreshGit: h.refreshGit,
   }),
 }));
-// Unrelated editors have their own contexts. Keep the actual Git gate and link.
+// Unrelated editors have their own contexts. Keep the actual Git reachability gate.
 vi.mock("@/app/(dashboard)/library/components/RepositoryList", () => ({
   RepositoryList: () => null,
 }));
@@ -528,8 +527,8 @@ describe("instance move setup", () => {
   });
 });
 
-describe("feature prerequisites share the instance move", () => {
-  it("gives Team one direct setup link, preserving its existing domain option", async () => {
+describe("feature prerequisites without the retired instance move link", () => {
+  it("links Team directly to domain setup", async () => {
     await render(
       <TeamReachabilityCard
         canMigrate
@@ -544,15 +543,21 @@ describe("feature prerequisites share the instance move", () => {
         }}
       />,
     );
-    expect(document.querySelectorAll(`a[href="${INSTANCE_MOVE_HREF}"]`)).toHaveLength(1);
+    expect(document.querySelectorAll("a")).toHaveLength(1);
     expect(document.querySelector('a[href="/projects/openship/domains"]')).not.toBeNull();
     expect(h.post).not.toHaveBeenCalled();
     expectNoMove();
   });
+  it("explains the public URL requirement when there is no domain to configure", async () => {
+    await render(<TeamReachabilityCard canMigrate reachability={null} />);
+    expect(host.textContent).toContain(baseDictionary.settings.team.reachability.description);
+    expect(host.textContent).not.toContain(copy.adminRequired);
+    expect(host.querySelector("a")).toBeNull();
+  });
   it("asks members to contact their administrator, without a dead move button", async () => {
     await render(<TeamReachabilityCard canMigrate={false} reachability={null} />);
     expect(document.body.textContent).toContain(copy.adminRequired);
-    expect(document.querySelector(`a[href="${INSTANCE_MOVE_HREF}"]`)).toBeNull();
+    expect(host.querySelector("a")).toBeNull();
     expect(document.querySelector("button[disabled]")).toBeNull();
   });
   it("does not ask a reachable instance to move before inviting", async () => {
@@ -573,13 +578,14 @@ describe("feature prerequisites share the instance move", () => {
     expect(host.textContent).toBe("");
   });
   it.each(["none", "repo", "app", "domain"])(
-    "offers push-to-deploy setup only when reachability is missing (%s)",
+    "explains the public webhook requirement only when reachability is missing (%s)",
     async (strategy) => {
       h.strategy = strategy;
       await render(<GitSettings />);
       expect(document.querySelector('a[href$="/actions"]')).toBeNull();
-      expect(document.querySelectorAll(`a[href="${INSTANCE_MOVE_HREF}"]`)).toHaveLength(
-        strategy === "none" ? 1 : 0,
+      expect(host.querySelector('a[href*="move=1"]')).toBeNull();
+      expect(host.textContent?.includes(baseDictionary.projectSettings.git.webhookBanner.description)).toBe(
+        strategy === "none",
       );
       expect(document.querySelector<HTMLButtonElement>('[role="switch"]')!.disabled).toBe(
         strategy === "none",
@@ -591,7 +597,7 @@ describe("feature prerequisites share the instance move", () => {
   it("does not offer to relocate the SaaS control plane", async () => {
     h.selfHosted = false;
     await render(<GitSettings />);
-    expect(document.querySelector(`a[href="${INSTANCE_MOVE_HREF}"]`)).toBeNull();
+    expect(host.querySelector('a[href*="move=1"]')).toBeNull();
     expectNoMove();
   });
 });

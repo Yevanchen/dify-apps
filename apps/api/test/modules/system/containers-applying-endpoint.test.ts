@@ -116,16 +116,30 @@ describe("listApplyingContainers", () => {
     mocked.server.listByOrganization.mockResolvedValue([
       { id, name: null, sshHost: "10.0.0.9" },
     ] as never);
-    const session = createContainerApplySession(id, "mail");
+    const session = createContainerApplySession(id, "edge");
     try {
       const { active } = await call();
       expect(active).toMatchObject([
         // No row means no recorded intent — the caller falls back to update wording.
-        { serverId: id, serverName: "10.0.0.9", component: "mail", state: "running", intent: null },
+        { serverId: id, serverName: "10.0.0.9", component: "edge", state: "running", intent: null },
       ]);
     } finally {
       finishContainerApplySession(session.id, "completed", { updated: true, down: false });
     }
+  });
+
+  it("ignores disabled queued, running and settled components", async () => {
+    const id = nextServer();
+    mocked.server.listByOrganization.mockResolvedValue([{ id, name: "web" }] as never);
+    mocked.status.listByOrg.mockResolvedValue([row({ serverId: id, component: "mail" })] as never);
+    expect(await call()).toEqual({ active: [], recent: [] });
+    const session = createContainerApplySession(id, "mail");
+    try {
+      expect(await call()).toEqual({ active: [], recent: [] });
+    } finally {
+      finishContainerApplySession(session.id, "completed", { updated: true, down: false });
+    }
+    expect(await call()).toEqual({ active: [], recent: [] });
   });
 
   it("counts a component once when both stores describe it", async () => {

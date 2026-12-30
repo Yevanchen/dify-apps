@@ -1,7 +1,7 @@
 /** Retained audit filtering, presentation, and recording controls. */
 import { reportCaughtError as observeCaughtError, diagnostics as errorDiagnostics } from "@repo/core/diagnostics";
 import { repos } from "@repo/db";
-import { AUDIT_CATEGORIES, categoryForAuditEvent, eventTypesForCategory, isAuditCategoryId } from "@repo/core";
+import { AUDIT_CATEGORIES, categoryForAuditEvent, eventTypesForCategory, isDifyAuditCategoryEnabled } from "@repo/core";
 import { ValidationError, AuditSettingsInput, type AuditQuery } from "@repo/contracts";
 import type { Static } from "@sinclair/typebox";
 import type { ExecutionContext } from "../../../context";
@@ -10,6 +10,19 @@ import { audit, operationAuditContext } from "../../lib/audit-emitter";
 import { isAuditClientId, isAuditSource } from "../../lib/operation-source";
 /** Retention windows the UI offers. Anything else is rejected. */
 const RETENTION_CHOICES = [7, 30, 90, 180, 365] as const;
+const visibleCategories = AUDIT_CATEGORIES.filter(({ id }) => isDifyAuditCategoryEnabled(id));
+const hiddenEventTypes = AUDIT_CATEGORIES
+  .filter(({ id }) => !isDifyAuditCategoryEnabled(id))
+  .flatMap(({ id }) => eventTypesForCategory(id));
+
+// The repository accepts an inclusion list only. Derive it from the actual
+// event types before pagination so uncatalogued events remain in "All".
+function visibleEventTypes(rows: { eventType: string }[]) {
+  return rows.flatMap(({ eventType }) => {
+    const category = categoryForAuditEvent(eventType);
+    return category && !isDifyAuditCategoryEnabled(category) ? [] : [eventType];
+  });
+}
 
 function parseDate(raw: string | undefined): Date | undefined {
   if (!raw) return undefined;
@@ -34,7 +47,7 @@ async function resolveSearchResourceIds(organizationId: string, term: string): P
 
 /** The filter set shared by the list and the facet counts. */
 async function filtersFromQuery(input: AuditQuery, organizationId: string) {
-  const category = input.category;
+  const category = visibleCategories.find(({ id }) => id === input.category);
   const eventType = input.eventType;
   const source = input.source;
   const sourceClientId = input.sourceClientId;
@@ -42,12 +55,8 @@ async function filtersFromQuery(input: AuditQuery, organizationId: string) {
 
   return {
     eventType: eventType || undefined,
-    // An unknown category yields an empty list, which the repo ignores — the
-    // request degrades to unfiltered rather than 400-ing on a stale bookmark.
-    eventTypes:
-      category && category !== "all" && isAuditCategoryId(category)
-        ? eventTypesForCategory(category)
-        : undefined,
+    // Retired and unknown bookmarks both fall back to the visible feed.
+    eventTypes: category ? eventTypesForCategory(category.id) : undefined,
     actorUserId: input.actorUserId || undefined,
     resourceType: input.resourceType || undefined,
     resourceId: input.resourceId || undefined,
@@ -154,6 +163,13 @@ export async function list(ctx: ExecutionContext, input: AuditQuery = {}) {
   const page = Number(input.page ?? 1);
   const perPage = Math.min(Number(input.perPage ?? 50), 200);
   const filters = await filtersFromQuery(input, ctx.organizationId);
+  filters.eventTypes ??= visibleEventTypes(await repos.auditEvent.countByEventType(ctx.organizationId, filters));
+  // An empty IN list is treated as unfiltered by the repository.
+  if (!filters.eventTypes.length) {
+    return cursor !== undefined
+      ? { items: [], pageInfo: { hasNextPage: false, endCursor: null } }
+      : { items: [], total: 0, page, perPage };
+  }
 
   // Cursor mode is recommended for any consumer that streams pages —
   // it survives concurrent writes (no shifted rows). Page/perPage is
@@ -192,8 +208,9 @@ export async function list(ctx: ExecutionContext, input: AuditQuery = {}) {
     sourceClientName: row.sourceClientId ? clientNames.get(row.sourceClientId) ?? null : null,
   }));
 
-  if ("pageInfo" in result) {
-    return ({ items: enrichedRows, pageInfo: result.pageInfo });
+  if (result.pageInfo) {
+    const { hasNextPage, endCursor } = result.pageInfo;
+    return { items: enrichedRows, pageInfo: { hasNextPage, endCursor: endCursor ?? null } };
   }
   return ({
     items: enrichedRows,
@@ -207,25 +224,41 @@ export async function facets(ctx: ExecutionContext, input: AuditQuery = {}) {
   const orgId = ctx.organizationId;
   const filters = await filtersFromQuery(input, orgId);
   const { eventTypes, source, sourceClientId, ...shared } = filters;
+  const categoryRows = repos.auditEvent.countByEventType(orgId, { ...shared, source, sourceClientId });
+  // Source and client facets each ignore their own selection. When either
+  // is selected, discover types across both dimensions to keep alternatives.
+  const types = eventTypes
+    ? Promise.resolve(eventTypes)
+    : (source || sourceClientId ? repos.auditEvent.countByEventType(orgId, shared) : categoryRows)
+        .then(visibleEventTypes);
 
   const [byEventType, bySource, byClient, actorIds, settings, canManage] = await Promise.all([
-    repos.auditEvent.countByEventType(orgId, { ...shared, source, sourceClientId }),
-    repos.auditEvent.countBySource(orgId, { ...shared, eventTypes, sourceClientId }),
+    categoryRows,
+    types.then((eventTypes) => eventTypes.length
+      ? repos.auditEvent.countBySource(orgId, { ...shared, eventTypes, sourceClientId })
+      : []),
     // Counted without its own filter, like every other facet — picking one agent
     // must not zero out the others and trap the filter on that choice.
-    repos.auditEvent.countBySourceClient(orgId, { ...shared, eventTypes, source }),
-    repos.auditEvent.distinctActors(orgId, { from: filters.from, to: filters.to }),
+    types.then((eventTypes) => eventTypes.length
+      ? repos.auditEvent.countBySourceClient(orgId, { ...shared, eventTypes, source })
+      : []),
+    repos.auditEvent.distinctActors(orgId, {
+      from: filters.from,
+      to: filters.to,
+      excludeEventTypes: hiddenEventTypes,
+    }),
     repos.auditSettings.get(orgId),
     checkPermissionOnResource(ctx, { resourceType: "audit", resourceId: "*", action: "write" }),
   ]);
 
-  const categoryCounts = new Map<string, number>(AUDIT_CATEGORIES.map((cat) => [cat.id, 0]));
+  const categoryCounts = new Map<string, number>();
   let total = 0;
   // Event types with no catalog entry (a new emitter, an old row) are counted in
   // the total but in no tab, so "All" always adds up to at least the tabs.
   for (const { eventType, count } of byEventType) {
-    total += count;
     const category = categoryForAuditEvent(eventType);
+    if (category && !isDifyAuditCategoryEnabled(category)) continue;
+    total += count;
     if (category) categoryCounts.set(category, (categoryCounts.get(category) ?? 0) + count);
   }
 
@@ -236,7 +269,7 @@ export async function facets(ctx: ExecutionContext, input: AuditQuery = {}) {
 
   return ({
     total,
-    categories: AUDIT_CATEGORIES.map((cat) => ({
+    categories: visibleCategories.map((cat) => ({
       id: cat.id,
       label: cat.label,
       description: cat.description,

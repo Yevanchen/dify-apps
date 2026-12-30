@@ -3,7 +3,13 @@ import { requestsOpenshipRunner } from "./github-runner-labels";
 import { githubActionActor } from "./run-access";
 import { parseCron } from "../../lib/cron";
 import { githubActionRunId, repos } from "@repo/db";
-import { DEFAULT_GIT_PROVIDER, ValidationError, isFullCommitSha, safeErrorMessage } from "@repo/core";
+import {
+  DEFAULT_GIT_PROVIDER,
+  ValidationError,
+  isDifyModuleEnabled,
+  isFullCommitSha,
+  safeErrorMessage,
+} from "@repo/core";
 import { diagnostics } from "@repo/core/diagnostics";
 import { nativeJobsEnabled } from "../../native/execution-policy";
 import { resolveExecutionAuthority } from "../../lib/execution-authority";
@@ -45,6 +51,7 @@ export async function enqueueActionWebhook(
 ): Promise<void> {
   if (
     !nativeJobsEnabled() ||
+    !isDifyModuleEnabled("actions") ||
     !delivery ||
     !["push", "pull_request", "check_run", "workflow_run", "workflow_job"].includes(eventName)
   )
@@ -108,6 +115,7 @@ export async function dispatchActionWebhook(
 ): Promise<void> {
   if (
     !nativeJobsEnabled() ||
+    !isDifyModuleEnabled("actions") ||
     !delivery ||
     !["push", "pull_request", "check_run", "workflow_run", "workflow_job"].includes(eventName)
   )
@@ -305,7 +313,7 @@ export async function dispatchActionWebhook(
 }
 
 export async function dispatchActionSchedules(now = new Date()): Promise<void> {
-  if (!nativeJobsEnabled()) return;
+  if (!nativeJobsEnabled() || !isDifyModuleEnabled("actions")) return;
   for (const workflow of await repos.actions.matchingWorkflows()) {
     if (workflow.controller === "github") continue;
     const schedule = workflow.definition.triggers.schedule;

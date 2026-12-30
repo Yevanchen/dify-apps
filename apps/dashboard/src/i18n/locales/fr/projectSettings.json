@@ -1332,7 +1332,7 @@
     "updating": "Mise à jour…",
     "updateFailed": "Échec de la mise à jour",
     "toastTitle": "Source",
-    "cliManaged": "Il s'agit du plan de contrôle d'Dify Apps — il se met à jour lui-même. Exécutez « openship update » sur l'hôte pour le mettre à niveau ; rien à modifier ici."
+    "cliManaged": "Le plan de contrôle de Dify Apps est géré via la CLI. Vous ne pouvez pas modifier sa source ici."
   },
   "runtimeUpdates": {
     "options": "Options de redéploiement",

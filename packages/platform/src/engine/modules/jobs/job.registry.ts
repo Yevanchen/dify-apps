@@ -14,6 +14,7 @@
  * (CLOUD_MODE-only, not a self-hosted concern).
  */
 
+import { isDifyModuleEnabled } from "@repo/core";
 import { repos } from "@repo/db";
 import { env } from "../../config/env";
 import { platform } from "@repo/platform/engine/lib/platform-config";
@@ -73,6 +74,7 @@ const RESOURCE_USAGE_RETENTION_DAYS = 30;
 
 export const SYSTEM_JOB_DEFS: SystemJobDef[] = [
   { key: "assistant:automations", label: "Assistant automations", defaultCron: "*/15 * * * * *",
+    available: () => isDifyModuleEnabled("assistant"),
     run: async () => (await import("../assistant/automation-events")).runAssistantAutomationSweep() },
   { key: "github:pr-previews", label: "Pull request preview environments", defaultCron: "*/30 * * * * *",
     run: async () => { await (await import("../projects/pull-request-previews")).runPullRequestPreviewsSweep(); return { checked: true }; } },

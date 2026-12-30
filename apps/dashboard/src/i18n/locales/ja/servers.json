@@ -436,7 +436,8 @@
     "keyStoredKeep": "鍵が保存されています — 新しい鍵を貼り付けて置き換えるか、空欄のままにして保持します。",
     "keyUploadFile": "鍵ファイルをアップロード",
     "keyPasteInvalid": "そのファイルは有効な秘密鍵ではないようです。",
-    "toastKeyRequired": "秘密鍵が必要です"
+    "toastKeyRequired": "秘密鍵が必要です",
+    "toastInvalidPort": "ポートは 1 から 65535 の整数である必要があります"
   },
   "detail": {
     "tabs": {
@@ -1290,7 +1291,9 @@
     "hostname": "Access ホスト名",
     "help": "Cloudflare Access のホスト名とサーバーの SSH 認証情報を使用します。Dify Apps を実行するマシンで Cloudflare にログインしてください。Windows アプリには必要なクライアントが含まれています。他の環境には cloudflared が必要です。",
     "openAccess": "Cloudflare Access を開く",
-    "tunnel": "アウトバウンドトンネル"
+    "tunnel": "アウトバウンドトンネル",
+    "tunnelHost": "接続先のホスト名または IP アドレス",
+    "tunnelHint": "コントロールプレーンで OPENSHIP_TUNNEL_PROXY_COMMAND を設定してください。ホストには %h、ポートには %p を指定します。"
   },
   "acquire": {
     "connected": {

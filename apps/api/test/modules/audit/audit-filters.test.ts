@@ -187,6 +187,59 @@ describe("category — expanded server-side, because it is not a column", () => 
   });
 });
 
+describe("Dify audit visibility", () => {
+  let org: SeededOwner;
+  beforeAll(async () => {
+    org = await seedOwner();
+    // A quota event belongs to Billing despite its prefix. The uncatalogued
+    // event stays visible in All, even between two retired rows.
+    for (const [days, eventType] of [
+      "billing:write", "future.uncatalogued", "quota.threshold_fired", "project.created",
+    ].entries()) {
+      await seedEvent({
+        organizationId: org.orgId, eventType, createdAt: ago(days),
+        source: days % 2 ? "dashboard" : "mcp",
+        sourceClientId: days % 2 ? null : "pat:retired",
+      });
+    }
+  });
+
+  it.each(["/", "/?category=all", "/?category=billing", "/?category=removed"])(
+    "keeps only enabled and uncategorized events for %s", async (query) => {
+      expect(await types(query, () => org.auth)).toEqual(["future.uncatalogued", "project.created"]);
+    },
+  );
+
+  it("excludes retired rows before offset and cursor pagination", async () => {
+    const page = await req(app, "GET", "/?page=2&perPage=1", { auth: org.auth });
+    expect(page.body).toMatchObject({ total: 2, data: [{ eventType: "project.created" }] });
+    const first = await req(app, "GET", "/?cursor=&limit=1", { auth: org.auth });
+    expect(first.body).toMatchObject({ data: [{ eventType: "future.uncatalogued" }], pageInfo: { hasNextPage: true } });
+    const next = await req(app, "GET", `/?cursor=${first.body.pageInfo.endCursor}&limit=1`, { auth: org.auth });
+    expect(next.body).toMatchObject({ data: [{ eventType: "project.created" }], pageInfo: { hasNextPage: false } });
+    const end = await req(app, "GET", `/?cursor=${next.body.pageInfo.endCursor}&limit=1`, { auth: org.auth });
+    expect(end.body).toEqual({ data: [], pageInfo: { hasNextPage: false, endCursor: null } });
+  });
+
+  it("does not turn an empty set of enabled events into an unfiltered read", async () => {
+    expect(await types("/?source=mcp", () => org.auth)).toEqual([]);
+    expect(await types("/?eventType=quota.threshold_fired", () => org.auth)).toEqual([]);
+    const result = await req(app, "GET", "/?cursor=&source=mcp", { auth: org.auth });
+    expect(result.body).toEqual({ data: [], pageInfo: { hasNextPage: false, endCursor: null } });
+  });
+
+  it("excludes retired events from totals, tabs, sources and clients", async () => {
+    const { body } = await req(app, "GET", "/facets?category=billing", { auth: org.auth });
+    expect(body.total).toBe(2);
+    expect(body.categories).not.toContainEqual(expect.objectContaining({ id: "billing" }));
+    expect(body.categories).toContainEqual(expect.objectContaining({ id: "apps", count: 1 }));
+    expect(body.sources).toEqual([{ source: "dashboard", count: 2 }]);
+    expect(body.clients).toEqual([]);
+    const filtered = await req(app, "GET", "/facets?source=mcp", { auth: org.auth });
+    expect(filtered.body).toMatchObject({ total: 0, sources: body.sources, clients: [] });
+  });
+});
+
 describe("actor — the who-did-this filter", () => {
   it("narrows to one person", async () => {
     expect(await types(`/?actorUserId=${sarah.userId}`)).toEqual([
@@ -320,6 +373,26 @@ describe("facets — one request drives the whole filter bar", () => {
     );
     expect(sources).toMatchObject({ dashboard: 1, mcp: 1 }); // sources respect category
     expect(sources.cli).toBeUndefined();
+  });
+
+  it("excludes actors whose only events belong to a disabled audit category", async () => {
+    const billingOnly = await seedMember(owner.orgId, "member", "Billing Only");
+    await seedEvent({
+      organizationId: owner.orgId,
+      eventType: "billing.credit_low",
+      actorUserId: billingOnly.userId,
+      resourceType: "billing",
+      resourceId: "*",
+      source: "system",
+      createdAt: ago(0),
+    });
+    const res = await req(app, "GET", "/facets", { auth: owner.auth });
+    expect(res.status).toBe(200);
+    expect(res.body.actors.map((a: { name: string }) => a.name)).not.toContain("Billing Only");
+    expect(res.body.actors.map((a: { name: string }) => a.name).sort()).toEqual([
+      "Ada Owner",
+      "Sarah Admin",
+    ]);
   });
 
   it("reports the recording settings and whether the caller may change them", async () => {

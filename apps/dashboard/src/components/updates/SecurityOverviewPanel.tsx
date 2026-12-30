@@ -3,7 +3,6 @@
 import { useState } from "react";
 import Link from "next/link";
 import type { SecurityOverview } from "@repo/contracts";
-import { SECURITY_FEED_SOURCE } from "@repo/core";
 import { useI18n, interpolate } from "@/components/i18n-provider";
 import { useCloudResourceKey } from "@/context/CloudResourceContext";
 import { Button } from "@/components/ui/button";
@@ -138,14 +137,6 @@ export function SecurityOverviewPanel({
           {showOther && other.map(renderProject)}
         </>
       )}
-      <a
-        href={SECURITY_FEED_SOURCE}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="inline-block text-xs text-muted-foreground underline underline-offset-4"
-      >
-        {copy.publicFeed}
-      </a>
     </div>
   );
 }

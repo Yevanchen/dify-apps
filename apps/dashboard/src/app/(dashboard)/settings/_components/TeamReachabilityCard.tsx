@@ -5,18 +5,14 @@ import { Icon as UiIcon } from "@repo/ui/icons";
 /**
  * Inline team-invite guidance for a self-hosted instance with no public URL yet.
  *
- * Instead of dead-ending invites, we tell the operator exactly what to do based
- * on the instance-reachability detector (the single source of truth from the API
- * `getInstanceReachability`): move through Instance location, or finish an
- * existing Openship app's domain. Renders nothing once the
- * instance is reachable (then invites are on).
+ * Link to domain setup when the API identifies an installed app that needs it.
+ * Once the instance is reachable, invitations are enabled and this card disappears.
  */
 
 import Link from "next/link";
 import { SettingsSection } from "./SettingsSection";
 import { useI18n } from "@/components/i18n-provider";
 import { Button } from "@/components/ui/button";
-import { InstanceMoveLink } from "@/components/instance/InstanceMoveLink";
 
 export interface TeamReachability {
   configured: boolean;
@@ -44,7 +40,7 @@ export function TeamReachabilityCard({
   if (r?.configured) return null;
 
   let title = copy.teamAccessTitle;
-  let body = copy.teamAccessHint;
+  let body = w.description;
   let href: string | null = null;
   let action = "";
 
@@ -67,11 +63,11 @@ export function TeamReachabilityCard({
     <SettingsSection
       icon={"globe"}
       title={title}
-      description={body}
       iconBg="bg-primary/10"
       iconColor="text-primary"
     >
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="space-y-2 text-xs text-muted-foreground">
+        <p>{body}</p>
         {href && (
           <Button asChild size="sm">
             <Link href={href}>
@@ -80,11 +76,7 @@ export function TeamReachabilityCard({
             </Link>
           </Button>
         )}
-        {canMigrate ? (
-          <InstanceMoveLink variant={href ? "ghost" : "secondary"} />
-        ) : (
-          <p className="text-xs text-muted-foreground">{copy.adminRequired}</p>
-        )}
+        {!canMigrate && <p>{copy.adminRequired}</p>}
       </div>
     </SettingsSection>
   );

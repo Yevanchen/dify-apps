@@ -369,13 +369,12 @@ function LoginPageInner() {
           GITHUB_CLIENT_ID/SECRET. OAuthButtons renders nothing (not even the
           divider) when the list is empty, which is the default self-hosted
           instance, so this is safe to mount unconditionally. */}
-      <OAuthButtons providers={authProviders} callbackURL={postLoginUrl ?? "/"} showDivider={!passkeySupported} />
-      {remoteInstance && (
-        <p className="mt-5 text-sm text-muted-foreground">
-          Using a passkey or social sign-in? Sign in on the remote site, then use
-          Settings → Instance → {t.settings.instance.location.pairDesktop} to connect this device.
-        </p>
-      )}
+      <OAuthButtons
+        providers={authProviders}
+        callbackURL={postLoginUrl ?? "/"}
+        showDivider={!passkeySupported}
+        preferOidc={searchParams.get("provider") === "oidc" && callbackError === null}
+      />
 
       {/* Public sign-up is a SaaS-only front door. On a self-hosted instance the
           only account is the CLI-created admin; everyone else joins via an

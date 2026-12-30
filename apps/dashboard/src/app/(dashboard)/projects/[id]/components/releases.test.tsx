@@ -18,7 +18,7 @@ const request = vi.fn();
 const { configDiff, promote } = t.dashboard.controlPlane;
 const release = {
   id: "new", projectId: "app", status: "ready", environment: "preview",
-  version: 2, createdAt: "2026-12-01T00:00:00Z",
+  version: 2, commitSha: "abc1234567890", createdAt: "2026-12-01T00:00:00Z",
 };
 const previous = { ...release, version: 1, id: "old" };
 const page = (data = [release, previous]) => ({ data, page: 1, perPage: 20, total: data.length });

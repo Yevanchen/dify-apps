@@ -499,7 +499,8 @@
     "toastKeyPathTestRequired": "Для проверки подключения требуется путь к ключу",
     "toastConnectionSuccess": "Подключение успешно",
     "toastConnectionFailed": "Сбой подключения",
-    "toastConnectionTestFailed": "Сбой проверки подключения"
+    "toastConnectionTestFailed": "Сбой проверки подключения",
+    "toastInvalidPort": "Порт должен быть целым числом от 1 до 65535"
   },
   "detail": {
     "tabs": {
@@ -1303,7 +1304,9 @@
     "hostname": "Хост доступа",
     "help": "Используйте имя хоста Cloudflare Access и учетные данные SSH вашего сервера. Выполните вход в Cloudflare на машине, где запущен Dify Apps. Версия для Windows Desktop включает необходимый клиент; для других установок требуется cloudflared.",
     "openAccess": "Открыть Cloudflare Access",
-    "tunnel": "Исходящий туннель"
+    "tunnel": "Исходящий туннель",
+    "tunnelHost": "Имя или IP-адрес целевого хоста",
+    "tunnelHint": "Задайте OPENSHIP_TUNNEL_PROXY_COMMAND на управляющем узле. Используйте %h для хоста и %p для порта."
   },
   "managedControls": {
     "retry": "Обновить статус",

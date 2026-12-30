@@ -449,7 +449,8 @@
     "keyStoredKeep": "المفتاح محفوظ — الصق مفتاحاً جديداً لاستبداله، أو اتركه فارغاً للاحتفاظ به.",
     "keyUploadFile": "رفع ملف المفتاح",
     "keyPasteInvalid": "لا يبدو هذا الملف كمفتاح خاص صالح.",
-    "toastKeyRequired": "المفتاح الخاص مطلوب"
+    "toastKeyRequired": "المفتاح الخاص مطلوب",
+    "toastInvalidPort": "يجب أن يكون المنفذ عددًا صحيحًا بين 1 و65535"
   },
   "detail": {
     "tabs": {
@@ -1303,7 +1304,9 @@
     "hostname": "اسم مضيف Access",
     "help": "استخدم اسم مضيف Cloudflare Access وبيانات SSH لخادمك. أكمل تسجيل الدخول إلى Cloudflare على الجهاز الذي يشغّل Dify Apps. يتضمن تطبيق Windows العميل المطلوب؛ وتحتاج التثبيتات الأخرى إلى cloudflared.",
     "openAccess": "فتح Cloudflare Access",
-    "tunnel": "نفق صادر"
+    "tunnel": "نفق صادر",
+    "tunnelHost": "اسم المضيف الوجهة أو عنوان IP",
+    "tunnelHint": "اضبط OPENSHIP_TUNNEL_PROXY_COMMAND على مستوى التحكم. استخدم %h للمضيف و%p للمنفذ."
   },
   "managedControls": {
     "retry": "تحديث الحالة",

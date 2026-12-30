@@ -151,7 +151,8 @@
         "invalidPath": "Saisissez un chemin relatif sans « .. », barre oblique inverse ni barre oblique initiale.",
         "outsideContext": "Le Dockerfile doit être dans le contexte de construction. Choisissez un dossier parent pour l’inclure.",
         "noMatches": "Essayez une autre recherche ou catégorie, ou choisissez une image personnalisée."
-      }
+      },
+      "catalogFallbackNotice": "Impossible de charger le catalogue d’images de l’espace de travail. Les modèles de secours intégrés sont affichés."
     },
     "detail": {
       "tabs": {

@@ -72,10 +72,32 @@ describe("local image catalog", () => {
       expect(validateImageReference(entry.image!)).toBeNull();
       expect(entry.ports?.length).toBeGreaterThan(0);
       expect(entry.defaultEnv).toBeInstanceOf(Array);
+      expect(entry.logo).toBeUndefined();
     }
     expect(cloud.master).not.toHaveBeenCalled();
     expect(cloud.token).not.toHaveBeenCalled();
     expect(cloud.get).not.toHaveBeenCalled();
+  });
+
+  it("keeps service startup defaults through registry mirroring without returning passwords", async () => {
+    vi.stubEnv("OPENSHIP_OFFLINE_CATALOG", "true");
+    vi.stubEnv("OPENSHIP_IMAGE_REGISTRY_MIRROR", "mirror.test/team");
+    const entries = await listImages("org");
+    const byId = new Map(entries.map((entry) => [entry.id, entry]));
+    expect(byId.get("redis")).toMatchObject({
+      image: "mirror.test/team/redis:7-alpine", defaultVolumes: ["redis_data:/data"],
+    });
+    expect(byId.get("minio")).toMatchObject({
+      commandArgv: ["server", "/data", "--console-address", ":9001"],
+      defaultVolumes: ["minio_data:/data"],
+    });
+    for (const [id, key] of Object.entries({
+      postgres: "POSTGRES_PASSWORD", mysql: "MYSQL_ROOT_PASSWORD",
+      mongodb: "MONGO_INITDB_ROOT_PASSWORD", minio: "MINIO_ROOT_PASSWORD",
+      rabbitmq: "RABBITMQ_DEFAULT_PASS", meilisearch: "MEILI_MASTER_KEY",
+    })) {
+      expect(byId.get(id)?.defaultEnv).toContainEqual({ key, generate: "secret" });
+    }
   });
 
   it("uses the local catalog after unlinking, even with stale cached cloud results", async () => {
@@ -134,14 +156,79 @@ describe("local image catalog", () => {
     await expect(listImages("org")).rejects.toThrow("Invalid OPENSHIP_IMAGE_REGISTRY_MIRROR");
   });
 
+  it("preserves startup config, volumes, cloud flags, GPU requests and secret generation in a custom catalog", async () => {
+    const entry = {
+      id: "minio",
+      name: "MinIO",
+      image: "registry.test/minio/minio:latest",
+      category: "storage",
+      ports: [9000, 9001],
+      commandArgv: ["server", "/data", "--console-address", ":9001"],
+      defaultVolumes: ["minio_data:/data"],
+      supportsCloud: false,
+      gpus: [{ count: 1 }],
+      defaultEnv: [
+        { key: "MINIO_ROOT_USER", value: "admin" },
+        { key: "MINIO_ROOT_PASSWORD", generate: "secret" },
+      ],
+    };
+    const multiGpu = {
+      id: "multi-gpu",
+      image: "registry.test/ai/infer:latest",
+      gpus: [{ count: 1 }, { deviceIds: ["1"] }],
+    };
+    const singleGpu = {
+      id: "single-gpu",
+      image: "registry.test/ai/single:latest",
+      gpus: { count: 1 },
+    };
+    await customCatalog(JSON.stringify([entry, multiGpu, singleGpu]));
+    vi.stubEnv("OPENSHIP_IMAGE_REGISTRY_MIRROR", "mirror.test/team");
+    expect(await listImages("org")).toEqual([
+      {
+        ...entry,
+        image: "mirror.test/team/minio/minio:latest",
+        gpus: [{ driver: "nvidia", count: 1 }],
+      },
+      {
+        ...multiGpu,
+        image: "mirror.test/team/ai/infer:latest",
+        gpus: [
+          { driver: "nvidia", count: 1 },
+          { driver: "nvidia", deviceIds: ["1"] },
+        ],
+      },
+      {
+        ...singleGpu,
+        image: "mirror.test/team/ai/single:latest",
+        gpus: { driver: "nvidia", count: 1 },
+      },
+    ]);
+  });
+
   it.each([
     "{",
     '{"data":{}}',
     "[null]",
     '[{"image":"../escape"}]',
+    JSON.stringify([{ image: `registry.test/team/${"a".repeat(490)}:v1` }]),
     '[{"image":"repo","ports":[65536]}]',
     '[{"image":"repo","tags":"bad"}]',
+    '[{"image":"repo","commandArgv":"server"}]',
+    '[{"image":"repo","gpus":null}]',
+    '[{"image":"repo","gpus":[]}]',
+    '[{"image":"repo","defaultVolumes":["pgdata"]}]',
+    '[{"image":"repo","defaultVolumes":["pgdata:"]}]',
+    '[{"image":"repo","defaultVolumes":[":/data"]}]',
+    '[{"image":"repo","defaultVolumes":["pgdata:relative"]}]',
+    '[{"image":"repo","defaultVolumes":["/srv/cache:/data"]}]',
+    '[{"image":"repo","defaultVolumes":["./cache:/data"]}]',
+    '[{"image":"repo","defaultVolumes":["../cache:/data"]}]',
+    '[{"image":"repo","defaultVolumes":["~/cache:/data"]}]',
+    JSON.stringify([{ image: "repo", defaultVolumes: Array.from({ length: 51 }, (_, i) => `v${i}:/data/${i}`) }]),
+    JSON.stringify([{ image: "repo", defaultVolumes: [`vol:/${"a".repeat(500)}`] }]),
     '[{"image":"repo","defaultEnv":[{"key":"BAD=KEY"}]}]',
+    '[{"image":"repo","defaultEnv":[{"key":"PASS","generate":"other"}]}]',
   ])("uses safe defaults for invalid custom JSON or metadata %s", async (contents) => {
     await customCatalog(contents);
     const images = await listImages("org", { search: "postgres:16" });
@@ -196,5 +283,37 @@ describe("cloud catalog and controller", () => {
       cloudConnected: true,
     });
     expect((await listImagesWithSource("org")).source).toBe("local");
+  });
+
+  it("drops malformed optional fields such as string ports from cloud catalog entries", async () => {
+    cloud.token.mockResolvedValue({ token: "fake" });
+    cloud.list.mockResolvedValueOnce({
+      images: [{ id: "postgres", name: "PostgreSQL", image: "postgres:16-alpine", ports: "5432" }],
+    });
+    const result = await listImagesWithSource("org");
+    expect(result.source).toBe("cloud");
+    expect(result.images).toEqual([
+      { id: "postgres", name: "PostgreSQL", image: "postgres:16-alpine" },
+    ]);
+    expect("ports" in result.images[0]!).toBe(false);
+  });
+
+  it("sanitizes stale malformed fields on cloud catalog cache hits", async () => {
+    cloud.token.mockResolvedValue({ token: "fake" });
+    cloud.get.mockResolvedValueOnce([
+      {
+        image: "postgres:16-alpine",
+        name: { en: "Postgres" },
+        description: { text: "db" },
+        ports: "5432",
+      },
+    ]);
+    const result = await listImagesWithSource("org");
+    expect(result.source).toBe("cloud");
+    expect(result.images).toEqual([{ image: "postgres:16-alpine" }]);
+    expect("name" in result.images[0]!).toBe(false);
+    expect("description" in result.images[0]!).toBe(false);
+    expect("ports" in result.images[0]!).toBe(false);
+    expect(cloud.list).not.toHaveBeenCalled();
   });
 });

@@ -256,6 +256,7 @@ export function validateReturnTo(input: string | null): string | null {
     /^\/resources\?product=email(?:&serviceId=[\w-]+)?&organizationId=[\w-]+(?:&tab=payment)?$/.test(input) ||
     pathOnly === "/emails" ||
     input === "/library" ||
+    input === "/settings" ||
     pathOnly === "/library/migrate" ||
     pathOnly === "/cloud-billing" ||
     ALLOWED_PREFIXES.some((prefix) => {

@@ -1,5 +1,6 @@
 /** Managed container operations over retained detection, repair, and replay services. */
 import { reportCaughtError as observeCaughtError } from "@repo/core/diagnostics";
+import { isDifyContainerComponentEnabled } from "@repo/core";
 import { OperationError } from "@repo/contracts";
 import { repos } from "@repo/db";
 import type { ExecutionContext } from "../../../context";
@@ -12,6 +13,10 @@ import { applyAllContainers, scanOrgContainers, detectServerContainers, loadOrgC
 import { getActiveContainerApplySession, listContainerApplySessions, subscribeContainerApplySession } from "../../lib/server-container-session";
 
 const SETTLED_WINDOW_MS = 90_000;
+
+function enabledComponent({ component }: { component: string }) {
+  return isDifyContainerComponentEnabled(component);
+}
 
 async function authorizedServer(ctx: ExecutionContext, id: string, action: "read" | "write") {
   const context = await authorization.authorize(ctx, { resourceType: "server", resourceId: id, action });
@@ -33,16 +38,21 @@ export const serverContainerCollection: Pick<ServerDependencies["collection"],
     return result;
   },
   async containersBehind(ctx) {
-      const rows = await repos.serverContainerStatus.listBehindByOrg(ctx.organizationId);
+    const rows = (await repos.serverContainerStatus.listBehindByOrg(ctx.organizationId)).filter(enabledComponent);
     return { servers: new Set(rows.map(row => row.serverId)).size, components: rows.length };
   },
   async containerIssues(ctx) { return loadOrgContainerIssues(ctx.organizationId); },
   applyingContainers: listApplyingContainers,
   async applyAllContainers(ctx, input = {}) {
-      const result = await applyAllContainers(ctx.organizationId, input.intents,
-      server => authorizedServer(ctx, server.id, "write").then(() => {}));
+      const result = await applyAllContainers(
+        ctx.organizationId,
+        input.intents,
+        server => authorizedServer(ctx, server.id, "write").then(() => {}),
+        input.components,
+      );
     record(ctx, "*", {
       intents: input.intents ?? ["update", "repair"],
+      ...(input.components ? { components: input.components } : {}),
       started: result.started.map(row => `${row.serverId}:${row.component}:${row.intent}`),
       skipped: result.skipped.map(row => `${row.serverId}:${row.component}:${row.reason}`),
     });
@@ -53,7 +63,7 @@ export const serverContainerCollection: Pick<ServerDependencies["collection"],
 export const serverContainerResources: Pick<ServerDependencies["resources"], "listContainers" | "scanContainers" | "containerApplySession"> = {
   async listContainers(ctx, id) {
     await requireConnectedServer(ctx, id);
-    return repos.serverContainerStatus.listByServer(id);
+    return (await repos.serverContainerStatus.listByServer(id)).filter(enabledComponent);
   },
   async scanContainers(ctx, id) {
     const server = await requireConnectedServer(ctx, id);
@@ -64,6 +74,7 @@ export const serverContainerResources: Pick<ServerDependencies["resources"], "li
   },
   async containerApplySession(ctx, id, input) {
     await requireConnectedServer(ctx, id);
+    if (!enabledComponent(input)) return { active: false };
     const session = getActiveContainerApplySession(id, input.component);
     return session ? { active: true, sessionId: session.id, status: "running", serverId: session.serverId, component: session.component } : { active: false };
   },
@@ -73,6 +84,7 @@ export const serverContainerStreams: NonNullable<ServerDependencies["containers"
   async start(ctx, id, input, signal) {
     const server = await authorizedServer(ctx, id, "write");
     signal?.throwIfAborted();
+    if (!enabledComponent(input)) throw new OperationError("Container component unavailable", 404, "NOT_FOUND");
     if (input.component === "mail" && !await repos.mailServer.get(id).catch((diagnosticFailure) => { observeCaughtError(diagnosticFailure, "platform/engine/modules/system/server-containers.operations"); return undefined; }))
       throw new OperationError("No mail server is provisioned on this server", 400, "MAIL_SERVER_NOT_PROVISIONED");
     const { session } = runContainerApply(server, input.component, input.intent ?? "update",
@@ -84,6 +96,7 @@ export const serverContainerStreams: NonNullable<ServerDependencies["containers"
   async events(ctx, id, input, signal) {
     await requireConnectedServer(ctx, id);
     signal?.throwIfAborted();
+    if (!enabledComponent(input)) throw new OperationError("No active session", 404, "NOT_FOUND");
     const session = getActiveContainerApplySession(id, input.component);
     if (!session) throw new OperationError("No active session", 404, "NOT_FOUND");
     return subscriptionEvents(writer => subscribeContainerApplySession(session.id, writer), signal);
@@ -99,6 +112,7 @@ async function groupedContainers(organizationId: string) {
   ]);
   const byServer = new Map<string, typeof rows>();
   for (const r of rows) {
+    if (!enabledComponent(r)) continue;
     (byServer.get(r.serverId) ?? byServer.set(r.serverId, []).get(r.serverId)!).push(r);
   }
   // Keep workload counts separate from whether those workloads need routing.
@@ -123,7 +137,7 @@ export async function listApplyingContainers(ctx: ExecutionContext) {
   ]);
   const names = new Map(servers.map((s) => [s.id, s.name ?? s.sshHost]));
   const sessions = listContainerApplySessions({ settledWithinMs: SETTLED_WINDOW_MS }).filter((s) =>
-    names.has(s.serverId),
+    names.has(s.serverId) && enabledComponent(s),
   );
   const running = new Map(
     sessions.filter((s) => s.status === "running").map((s) => [`${s.serverId}:${s.component}`, s]),
@@ -135,7 +149,7 @@ export async function listApplyingContainers(ctx: ExecutionContext) {
   // even if its cached row was dropped.
   const active = [
     ...rows
-      .filter((r) => r.latestInProgress)
+      .filter((r) => r.latestInProgress && enabledComponent(r))
       .map((r) => {
         const key = `${r.serverId}:${r.component}`;
         const session = running.get(key);

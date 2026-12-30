@@ -5,6 +5,7 @@ import {
   AppError,
   actionFinished,
   generateId,
+  isDifyModuleEnabled,
   isFullCommitSha,
   safeErrorMessage,
 } from "@repo/core";
@@ -38,6 +39,13 @@ async function requireDeploymentProject(ctx: ExecutionContext, request: ActionDe
   return target;
 }
 
+const actionsDisabledError = () =>
+  new AppError(
+    "Required Actions workflows cannot run while the Actions module is disabled. Remove required workflow checks or deploy manually.",
+    409,
+    "ACTIONS_DISABLED",
+  );
+
 /** Called at the same deployment entry used by signed pushes and authenticated webhook forwarding. */
 export async function queueActionDeployment(
   ctx: ExecutionContext,
@@ -49,6 +57,7 @@ export async function queueActionDeployment(
     ({ link }) => link.required,
   );
   if (!required.length) return undefined;
+  if (!isDifyModuleEnabled("actions")) throw actionsDisabledError();
   const branch = input.branch || project.gitBranch;
   if (!branch)
     throw new AppError(
@@ -240,6 +249,11 @@ export const actionDeploymentController = new ActionDeploymentController({
     const links = (await repos.actions.projectWorkflows(ctx.organizationId, project.id)).filter(
       ({ link }) => link.required,
     );
+    if (
+      !isDifyModuleEnabled("actions") &&
+      (links.length > 0 || Object.keys(request.requirements).length > 0)
+    )
+      throw actionsDisabledError();
     const branch = request.ref.replace(/^refs\/heads\//, "");
     const enabled =
       project.autoDeploy &&
@@ -267,6 +281,7 @@ export const actionDeploymentController = new ActionDeploymentController({
     };
   },
   async dispatchChecks(request, ids) {
+    if (!isDifyModuleEnabled("actions")) throw actionsDisabledError();
     for (const id of ids) {
       const saved = await repos.actions.workflow(request.organizationId, id);
       if (!saved)
@@ -415,6 +430,7 @@ export async function updateActionDeploymentRequest(
     const links = (await repos.actions.projectWorkflows(ctx.organizationId, project.id)).filter(
       ({ link }) => link.required,
     );
+    if (!isDifyModuleEnabled("actions") && links.length > 0) throw actionsDisabledError();
     if (!links.length && request.intent.kind !== "push")
       throw new AppError("Select required workflows first", 409, "ACTIONS_WORKFLOW_REQUIRED");
     const requirements: Record<string, string> = {};

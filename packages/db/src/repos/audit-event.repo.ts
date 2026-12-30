@@ -6,7 +6,7 @@
  * + per-resource Activity tabs.
  */
 
-import { and, desc, eq, gte, ilike, inArray, lt, lte, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, ilike, inArray, lt, lte, notInArray, or, sql } from "drizzle-orm";
 import { generateId } from "@repo/core";
 import type { Database } from "../client";
 import { auditEvent } from "../schema/audit-event";
@@ -52,6 +52,8 @@ export interface AuditEventFilters {
   eventType?: string;
   /** Match any of these types — how a UI category expands to its members. */
   eventTypes?: string[];
+  /** Exclude these event types — drops disabled categories before deduplication and limits. */
+  excludeEventTypes?: string[];
   actorUserId?: string;
   resourceType?: string;
   resourceId?: string;
@@ -78,6 +80,7 @@ export function createAuditEventRepo(db: Database, settings?: AuditRecordingSwit
     const filters = [eq(auditEvent.organizationId, organizationId)];
     if (f?.eventType) filters.push(eq(auditEvent.eventType, f.eventType));
     if (f?.eventTypes?.length) filters.push(inArray(auditEvent.eventType, f.eventTypes));
+    if (f?.excludeEventTypes?.length) filters.push(notInArray(auditEvent.eventType, f.excludeEventTypes));
     if (f?.actorUserId) filters.push(eq(auditEvent.actorUserId, f.actorUserId));
     if (f?.resourceType) filters.push(eq(auditEvent.resourceType, f.resourceType));
     if (f?.resourceId) filters.push(eq(auditEvent.resourceId, f.resourceId));
@@ -279,12 +282,20 @@ export function createAuditEventRepo(db: Database, settings?: AuditRecordingSwit
      */
     async distinctActors(
       organizationId: string,
-      opts?: { from?: Date; to?: Date; limit?: number },
+      opts?: { from?: Date; to?: Date; limit?: number; excludeEventTypes?: string[] },
     ): Promise<string[]> {
       const rows = await db
         .selectDistinct({ actorUserId: auditEvent.actorUserId })
         .from(auditEvent)
-        .where(and(...buildFilters(organizationId, { from: opts?.from, to: opts?.to })))
+        .where(
+          and(
+            ...buildFilters(organizationId, {
+              from: opts?.from,
+              to: opts?.to,
+              excludeEventTypes: opts?.excludeEventTypes,
+            }),
+          ),
+        )
         .limit(Math.min(opts?.limit ?? 200, 500));
       return rows.map((r) => r.actorUserId).filter((id): id is string => Boolean(id));
     },

@@ -436,7 +436,8 @@
     "keyStoredKeep": "Ein Schlüssel ist gespeichert — fügen Sie einen neuen ein, um ihn zu ersetzen, oder lassen Sie das Feld leer, um ihn beizubehalten.",
     "keyUploadFile": "Schlüsseldatei hochladen",
     "keyPasteInvalid": "Diese Datei scheint kein gültiger privater Schlüssel zu sein.",
-    "toastKeyRequired": "Ein privater Schlüssel ist erforderlich"
+    "toastKeyRequired": "Ein privater Schlüssel ist erforderlich",
+    "toastInvalidPort": "Der Port muss eine ganze Zahl zwischen 1 und 65535 sein"
   },
   "detail": {
     "tabs": {
@@ -1290,7 +1291,9 @@
     "hostname": "Access-Hostname",
     "help": "Verwende deinen Cloudflare-Access-Hostnamen und die SSH-Zugangsdaten deines Servers. Melde dich auf dem Rechner mit Dify Apps bei Cloudflare an. Die Windows-App enthält den erforderlichen Client; andere Installationen benötigen cloudflared.",
     "openAccess": "Cloudflare Access öffnen",
-    "tunnel": "Ausgehender Tunnel"
+    "tunnel": "Ausgehender Tunnel",
+    "tunnelHost": "Hostname oder IP-Adresse des Ziels",
+    "tunnelHint": "Lege OPENSHIP_TUNNEL_PROXY_COMMAND auf der Steuerungsebene fest. Verwende %h für den Host und %p für den Port."
   },
   "acquire": {
     "connected": {

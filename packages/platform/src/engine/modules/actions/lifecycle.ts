@@ -1,5 +1,5 @@
 import { diagnostics } from "@repo/core/diagnostics";
-import { AppError } from "@repo/core";
+import { AppError, isDifyModuleEnabled } from "@repo/core";
 import { repos } from "@repo/db";
 import { nativeJobsEnabled } from "../../native/execution-policy";
 import { trackBackgroundWork } from "../../lib/background-work";
@@ -54,8 +54,33 @@ export function startActionController(): void {
     schedule(0);
   }
 
-  loop("Actions", async () => {
+  // Normal Git push queuing shares this controller; keep draining it even when Actions are disabled.
+  loop("Deployment queue", async () => {
     await (await import("./deployment-gate")).actionDeploymentController.tick();
+  });
+  if (!isDifyModuleEnabled("actions")) {
+    loop("Actions local drain", async () => {
+      if ((await repos.actions.pendingRuns(1)).length > 0 && !abort.signal.aborted) {
+        await actionController.tick(abort.signal);
+      }
+    });
+    loop("GitHub runners drain", async () => {
+      if ((await repos.actions.runnerSessions()).length > 0 && !abort.signal.aborted) {
+        await (await import("./github-runners")).reconcileGitHubRunners(abort.signal);
+      }
+    });
+    loop("GitHub runs drain", async () => {
+      if (
+        (await repos.actions.unsettledGitHubWorkflows(new Date(), 1)).length > 0 &&
+        !abort.signal.aborted
+      ) {
+        await (await import("./github-sync")).reconcileUnsettledGitHubRuns(abort.signal);
+      }
+    });
+    return;
+  }
+
+  loop("Actions", async () => {
     if (Date.now() - schedulesAt > 30_000) {
       schedulesAt = Date.now();
       if (!poolsReady) {

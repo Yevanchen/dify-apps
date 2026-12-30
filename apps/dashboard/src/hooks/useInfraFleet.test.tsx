@@ -56,30 +56,129 @@ it("derives groups, chips and counts from edge rows on load and hides a mail-onl
   expect(api.applyingContainers).not.toHaveBeenCalled();
 });
 
-it("blocks only intents that would also target hidden components across the fleet", async () => {
+it("blocks bulk actions when an older inventory still contains disabled targets", async () => {
   api.getInfraAutoScan.mockResolvedValue(true);
-  api.scanAllContainers.mockResolvedValue([
-    { server, components: [edge] },
+  const inventory = [
+    { server, components: [edge, { ...mail, behind: true }] },
     { server: { id: "two" }, components: [mail] },
     { server: { id: "three" }, components: [{ component: "edge", detail: { down: true } }] },
-  ]);
-  api.applyAllContainers.mockResolvedValue({ started: [edge], skipped: [] });
+  ];
+  api.scanAllContainers.mockResolvedValue(inventory);
+  api.listAllContainers.mockResolvedValue(inventory);
   await render();
   expect(fleet.groups).toHaveLength(2);
   expect(fleet.counts).toMatchObject({ attention: 1, updates: 1, stopped: 1, behind: 1 });
-  expect(fleet.counts.blocked).toEqual(new Set(["repair"]));
+  expect(fleet.blocked).toEqual({ update: true, repair: true });
   await act(async () => { await fleet.applyAll("repair"); });
-  expect(api.applyAllContainers).not.toHaveBeenCalled();
   await act(async () => { await fleet.applyAll("update"); });
-  expect(api.applyAllContainers).toHaveBeenCalledExactlyOnceWith(["update"]);
+  expect(api.applyAllContainers).not.toHaveBeenCalled();
 });
 
-it("rechecks the inventory before applying when another scan adds a hidden target", async () => {
+it("allows bulk actions when the inventory contains only enabled components or healthy disabled rows", async () => {
+  const edgeOnly = [
+    { server, components: [edge] },
+    { server: { id: "three" }, components: [{ component: "edge", detail: { down: true } }] },
+  ];
+  api.listAllContainers.mockResolvedValue(edgeOnly);
+  api.applyAllContainers.mockResolvedValue({ started: [edge], skipped: [] });
   await render();
-  api.listAllContainers.mockResolvedValue([{ server, components: [edge, { ...mail, behind: true }] }]);
+  expect(fleet.blocked).toEqual({ update: false, repair: false });
+  await act(async () => {
+    expect(await fleet.applyAll("repair")).toEqual({ started: [edge], skipped: [] });
+  });
+  await act(async () => {
+    expect(await fleet.applyAll("update")).toEqual({ started: [edge], skipped: [] });
+  });
+  expect(api.applyAllContainers.mock.calls).toEqual([[["repair"], ["edge"]], [["update"], ["edge"]]]);
+
+  api.listAllContainers.mockResolvedValue([
+    { server, components: [edge, { component: "mail", behind: false }] },
+  ]);
+  await act(async () => { await fleet.reload(); });
+  expect(fleet.blocked).toEqual({ update: false, repair: false });
+});
+
+it("aborts bulk apply if a fresh raw read finds a newly behind disabled component", async () => {
+  api.listAllContainers.mockResolvedValueOnce([{ server, components: [edge] }]);
+  await render();
+  expect(fleet.blocked).toEqual({ update: false, repair: false });
+  api.listAllContainers.mockResolvedValue([
+    { server, components: [edge, { component: "mail", behind: true }] },
+  ]);
+  await act(async () => {
+    expect(await fleet.applyAll("update")).toEqual({ started: [], skipped: [] });
+  });
+  expect(api.applyAllContainers).not.toHaveBeenCalled();
+  expect(fleet.blocked).toEqual({ update: true, repair: false });
+});
+
+it("aborts bulk apply when unmounted or when fresh inventory has no remaining visible targets", async () => {
+  api.listAllContainers.mockResolvedValueOnce([{ server, components: [edge] }]);
+  await render();
+  api.listAllContainers.mockResolvedValueOnce([{ server, components: [{ ...edge, behind: false }] }]);
+  await act(async () => {
+    expect(await fleet.applyAll("update")).toEqual({ started: [], skipped: [] });
+  });
+  expect(api.applyAllContainers).not.toHaveBeenCalled();
+
+  api.listAllContainers.mockResolvedValueOnce([{ server, components: [edge] }]);
+  await act(async () => { await fleet.reload(); });
+  const pending = Promise.withResolvers<typeof edge[]>();
+  api.listAllContainers.mockImplementationOnce(() => pending.promise.then((components) => [{ server, components }]));
+  let callPromise!: Promise<unknown>;
+  await act(async () => { callPromise = fleet.applyAll("update"); });
+  await act(async () => root.unmount());
+  await act(async () => {
+    pending.resolve([edge]);
+    await callPromise;
+  });
+  expect(api.applyAllContainers).not.toHaveBeenCalled();
+  root = createRoot(document.createElement("div"));
+});
+
+it("aborts bulk apply when pre-submit refresh shows another edge swap is already in flight", async () => {
+  api.listAllContainers.mockResolvedValueOnce([
+    { server, components: [edge] },
+    { server: { id: "two" }, components: [edge] },
+  ]);
+  await render();
+  api.listAllContainers.mockResolvedValue([
+    { server, components: [{ ...edge, behind: true, latestInProgress: true }] },
+    { server: { id: "two" }, components: [edge] },
+  ]);
+  await act(async () => {
+    expect(await fleet.applyAll("update")).toEqual({ started: [], skipped: [] });
+  });
+  expect(api.applyAllContainers).not.toHaveBeenCalled();
+  expect(fleet.counts).toMatchObject({ applying: 1, behind: 1 });
+});
+
+it("aborts bulk apply when pre-submit refresh shows an up-to-date edge is applying", async () => {
+  api.listAllContainers.mockResolvedValueOnce([
+    { server, components: [{ ...edge, behind: false, detail: { down: false } }] },
+    { server: { id: "two" }, components: [edge] },
+  ]);
+  await render();
+  api.listAllContainers.mockResolvedValue([
+    { server, components: [{ ...edge, behind: false, detail: { down: false }, latestInProgress: true }] },
+    { server: { id: "two" }, components: [edge] },
+  ]);
+  await act(async () => {
+    expect(await fleet.applyAll("update")).toEqual({ started: [], skipped: [] });
+  });
+  expect(api.applyAllContainers).not.toHaveBeenCalled();
+});
+
+it("does not submit intents with no visible targets or while a swap is underway", async () => {
+  await render();
+  await act(async () => { await fleet.applyAll("repair"); });
+  api.listAllContainers.mockResolvedValue([
+    { server, components: [{ ...edge, latestInProgress: true }] },
+    { server: { id: "two" }, components: [edge] },
+  ]);
+  await act(async () => { await fleet.reload(); });
   await act(async () => { await fleet.applyAll("update"); });
   expect(api.applyAllContainers).not.toHaveBeenCalled();
-  expect(fleet.counts.blocked?.has("update")).toBe(true);
   expect(fleet.applying).toBeNull();
 });
 

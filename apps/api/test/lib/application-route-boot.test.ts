@@ -1,7 +1,25 @@
 import "../modules/jobs/_env";
+import { createServer } from "node:http";
 import { afterEach, expect, it, vi } from "vitest";
 
 const mode = vi.hoisted(() => ({ cloud: true }));
+const controllers = vi.hoisted(() => ({ actions: vi.fn(), ingress: vi.fn() }));
+// Exercise the server entry point without opening a port or probing the host.
+vi.mock("@hono/node-server", async (original) => ({
+  ...(await original<typeof import("@hono/node-server")>()),
+  serve: () => createServer(),
+}));
+vi.mock("../../src/lib/host-channel-banner", () => ({ reportHostChannelAtBoot: async () => {} }));
+vi.mock("@repo/platform/engine/lib/mail-image", () => ({
+  pinnedMailImage: () => "mail:test",
+  mailBuildSpec: () => undefined,
+}));
+vi.mock("@repo/platform/engine/modules/actions/lifecycle", () => ({
+  startActionController: controllers.actions,
+}));
+vi.mock("@repo/platform/engine/modules/ingress/lifecycle", () => ({
+  startIngressController: controllers.ingress,
+}));
 vi.mock("@repo/platform/engine/config/env", async (original) => {
   const actual = await original<typeof import("@repo/platform/engine/config/env")>();
   return {
@@ -97,7 +115,10 @@ it.each([true, false])(
   async (cloud) => {
     mode.cloud = cloud;
     vi.resetModules();
+    vi.clearAllMocks();
     const { app } = await import("../../src/app");
+    expect(controllers.ingress).toHaveBeenCalledOnce();
+    expect(controllers.actions).toHaveBeenCalledOnce();
     const { observeRequestErrors } = await import("../../src/middleware/error-observation");
     expect(app.routes[0]?.handler).toBe(observeRequestErrors);
     const { scanRoutes, enforceRouteScanAtBoot } = await import("../../src/lib/route-scanner");
@@ -114,6 +135,7 @@ it.each([true, false])(
       spec: { tag: "project:read", readOnly: true, ids: { project: "projectId" } },
     });
     const paths = new Set(app.routes.map((route) => route.path));
+    expect(paths.has("/api/jobs/:key")).toBe(true);
     expect(paths.has("/api/system/servers/:id/ensure")).toBe(true);
     expect(paths.has("/api/system/servers/:id/resize")).toBe(true);
     expect(paths.has("/api/system/onboarding")).toBe(!cloud);
@@ -140,6 +162,16 @@ it.each([true, false])(
     });
     enforceRouteScanAtBoot(app);
     expect(exit).not.toHaveBeenCalled();
+
+    const { chatApps } = await import("../../src/modules/chat-apps/chat-apps.service");
+    const { assistantAutomations } = await import("../../src/modules/assistant/automation.service");
+    const chat = vi.spyOn(chatApps, "start").mockImplementation(() => {});
+    const automations = vi.spyOn(assistantAutomations, "start").mockImplementation(() => {});
+    // Keep the entry point's shutdown handlers off the test worker.
+    vi.spyOn(process, "on").mockReturnValue(process);
+    await import("../../src/server");
+    expect(chat).not.toHaveBeenCalled();
+    expect(automations).not.toHaveBeenCalled();
     // Imports the entire application graph. Leave room for cold CI transforms
     // alongside the database integration suite; the scanner itself stays synchronous.
   },

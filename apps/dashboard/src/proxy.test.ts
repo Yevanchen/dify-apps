@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
+import { DIFY_RETIRED_DASHBOARD_ROUTES } from "@repo/core";
 import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
 import { PRODUCT_VIEW_COOKIE, PRODUCT_VIEW_HEADER } from "@/lib/product-view";
 import { config, proxy } from "./proxy";
@@ -117,22 +118,7 @@ describe("dashboard proxy middleware", () => {
     expect(new URL(response.headers.get("location")!).searchParams.get("returnTo")).toBe(destination);
   });
 
-  describe.each([
-    ["/resources", "/backups"],
-    ["/emails", "/apps"],
-    ["/assistant", "/apps"],
-    ["/billing", "/apps"],
-    ["/referrals", "/apps"],
-    ["/support", "/apps"],
-    ["/actions", "/apps"],
-    ["/jobs", "/apps"],
-    ["/domains", "/apps"],
-    ["/scale", "/apps"],
-    ["/apps/new/mail", "/apps"],
-    ["/deploy/mail", "/apps"],
-    ["/cloud-billing", "/apps"],
-    ["/r", "/apps"],
-  ])("retired route %s", (prefix, target) => {
+  describe.each(DIFY_RETIRED_DASHBOARD_ROUTES)("retired route %s", (prefix, target) => {
     const paths = [prefix, `${prefix}/nested?from=link`, `${prefix}/example.com`];
 
     it.each(paths)("redirects %s directly to the replacement with a session", (path) => {
@@ -163,6 +149,8 @@ describe("dashboard proxy middleware", () => {
     "/resources?product=email&organizationId=org_one&tab=payment",
     "/resources?product=email&serviceId=managed-mail-one&organizationId=org_one",
     "/cloud-billing/return?desktop=1",
+    "/cloud-authorize?returnTo=/servers",
+    "/cloud-connect-callback?code=old&state=discard",
   ])("drops the retired destination and query from %s through login", (path) => {
     const response = proxy(new NextRequest(`${origin}${path}`));
     expect(response.headers.get("location")).toBe(`${origin}/login`);

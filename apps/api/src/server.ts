@@ -1,5 +1,6 @@
 import { chatApps } from "./modules/chat-apps/chat-apps.service";
 import { assistantAutomations } from "./modules/assistant/automation.service";
+import { isDifyModuleEnabled } from "@repo/core";
 import { errorReporter, reportCaughtError as observeCaughtError, diagnostics as errorDiagnostics } from "@repo/core/diagnostics";
 import { serve } from "@hono/node-server";
 import {
@@ -132,8 +133,8 @@ if (await controllerIsActive()) void reportHostChannelAtBoot().catch((diagnostic
   injectWebSocket(server);
 }
 
-chatApps.start();
-assistantAutomations.start();
+if (isDifyModuleEnabled("chat-apps")) chatApps.start();
+if (isDifyModuleEnabled("assistant")) assistantAutomations.start();
 
 // ─── Graceful shutdown ──────────────────────────────────────────────
 //
@@ -221,8 +222,8 @@ async function shutdown(signal: NodeJS.Signals, exitCode = 0): Promise<void> {
     // reload abandons in-flight jobs rather than the database.
     await Promise.all([
       (await import("./modules/assistant/assistant.service")).assistant.close(),
-      chatApps.close(),
-      assistantAutomations.close(),
+      isDifyModuleEnabled("chat-apps") && chatApps.close(),
+      isDifyModuleEnabled("assistant") && assistantAutomations.close(),
       (await import("@repo/platform/engine/modules/actions/lifecycle")).stopActionController(fastReload ? 500 : 20_000),
       (await import("@repo/platform/engine/modules/ingress/lifecycle")).stopIngressController(),
       shutdownJobRunner(fastReload ? 500 : 20_000),

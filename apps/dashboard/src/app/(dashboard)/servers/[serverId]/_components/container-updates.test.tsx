@@ -5,13 +5,13 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ServerContainerStatus } from "@/lib/api/system";
 import { ServerContainerUpdates } from "./container-updates";
 
-const h = vi.hoisted(() => ({ list: vi.fn(), scan: vi.fn(), server: vi.fn(), fix: vi.fn(), install: vi.fn() }));
+const h = vi.hoisted(() => ({ list: vi.fn(), scan: vi.fn(), server: vi.fn(), fix: vi.fn(), install: vi.fn(), reattach: vi.fn() }));
 vi.mock("@/lib/api/system", () => ({ systemApi: {
   listServerContainers: h.list, scanServerContainers: h.scan, getServerById: h.server,
 } }));
 vi.mock("@/hooks/useInfraFix", () => ({ useInfraFix: () => h.fix }));
 vi.mock("@/hooks/useSystemPrepareModal", () => ({ useServerEdgeInstallModal: () => h.install }));
-vi.mock("@/hooks/useReattachActiveFix", () => ({ useReattachActiveFix: () => {} }));
+vi.mock("@/hooks/useReattachActiveFix", () => ({ useReattachActiveFix: h.reattach }));
 
 const installed: ServerContainerStatus = {
   id: "edge-status", serverId: "restored-server", component: "edge",
@@ -68,6 +68,18 @@ it("offers installation only for a cached confirmed absence", async () => {
   expect(host.textContent).toContain("Not installed");
   expect(host.textContent).toContain("Install edge");
   expect(host.textContent).toContain("nothing routing traffic");
+});
+
+it("drops mail from the subtitle, update count and active-session recovery", async () => {
+  h.list.mockResolvedValue([
+    { ...installed, behind: false },
+    { ...installed, id: "mail-status", component: "mail", runningVersion: "old-mail" },
+    { ...installed, id: "mail-active", component: "mail", latestInProgress: true },
+  ]);
+  await render();
+  expect(host.textContent).toContain("Edge");
+  expect(host.textContent).not.toMatch(/mail|update available/i);
+  expect(h.reattach).toHaveBeenLastCalledWith({ containerTargets: [] });
 });
 
 it("preserves the detected production version when a cache refresh fails", async () => {

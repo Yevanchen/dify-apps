@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as core from "@repo/core";
 
 /**
  * The global issue feed: five existing readers merged into one worst-first list.
@@ -61,6 +62,11 @@ import type { RequestContext } from "../../../src/lib/request-context";
 
 const ORG = "org-1";
 const ctx = { userId: "user-1", organizationId: ORG } as RequestContext;
+
+function enableMail() {
+  vi.spyOn(core, "isDifyContainerComponentEnabled").mockReturnValue(true);
+}
+afterEach(() => vi.restoreAllMocks());
 
 const incident = (over: Record<string, unknown> = {}) => ({
   id: "inc-1",
@@ -316,8 +322,7 @@ describe("one row per cause", () => {
 
     const { issues } = await listOrganizationIssues(ctx);
 
-    expect(issues.map((i) => i.kind)).toEqual(["edge_down", "component_behind"]);
-    expect(issues[1].details).toMatchObject({ component: "mail" });
+    expect(issues.map((i) => i.kind)).toEqual(["edge_down"]);
   });
 });
 
@@ -443,6 +448,7 @@ describe("every row carries its own fix", () => {
   });
 
   it("points a VANISHED mail container at setup instead of offering a repair", async () => {
+    enableMail();
     // Recreating it needs the secrets only the mail wizard holds; a one-click
     // repair here would clobber a live mailbox.
     loadOrgContainerIssues.mockResolvedValue({
@@ -639,7 +645,19 @@ vi.mock("@repo/platform/engine/lib/authorization", async (importOriginal) => {
 });
 
 
-describe("mail certificate monitoring", () => {
+it("ignores cached mail outages and drift without reading certificates or the renewal job", async () => {
+  loadOrgContainerIssues.mockResolvedValue({ servers: [component({ component: "mail" })] });
+  listBehindByOrg.mockResolvedValue([{ serverId: "srv-2", component: "mail" }]);
+  mailMocks.list.mockResolvedValue([{ serverId: "srv-3", installedAt: new Date() }]);
+  const result = await listOrganizationIssues(ctx);
+  expect(result.issues).toEqual([]);
+  expect(result.counts.total).toBe(0);
+  expect(mailMocks.list).not.toHaveBeenCalled();
+  expect(mailMocks.job).not.toHaveBeenCalled();
+});
+
+describe("mail certificate monitoring with mail enabled", () => {
+  beforeEach(enableMail);
   const mail = (over = {}) => ({
     serverId: "srv-1", domain: "example.com", installedAt: new Date(), certificateAutoRenew: true,
     certificateRenewalError: null,

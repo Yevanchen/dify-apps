@@ -534,7 +534,10 @@
       "unlockConfirm": "Qualquer pessoa com esta URL poderá abrir o site. Remover a senha?",
       "unlock": "Tornar público",
       "cancel": "Cancelar",
-      "scope": "Isso protege apenas este nome de host. Outros domínios e portas diretas dos serviços mantêm suas próprias regras de acesso. Limpe o conteúdo já armazenado em qualquer CDN externo."
+      "scope": "Isso protege apenas este nome de host. Outros domínios e portas diretas dos serviços mantêm suas próprias regras de acesso. Limpe o conteúdo já armazenado em qualquer CDN externo.",
+      "forwardAuthTitle": "Proteção com ForwardAuth",
+      "responseHeaders": "Cabeçalhos de resposta",
+      "forwardAuthUnlockConfirm": "Remover a proteção do ForwardAuth? Qualquer pessoa com esta URL poderá abrir o site."
     },
     "pages": {
       "tabs": {

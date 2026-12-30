@@ -9,6 +9,7 @@ import { isAbortError } from "@/lib/api";
 import { useToast } from "@/components/toast";
 import { useI18n } from "@/components/i18n-provider";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import {
   renderableOAuthProviders,
   renderableOidcProvider,
@@ -36,10 +37,13 @@ export function OAuthButtons({
   providers,
   callbackURL = "/",
   showDivider = true,
+  preferOidc = false,
 }: {
   providers: readonly AdvertisedAuthProvider[] | undefined;
   callbackURL?: string;
   showDivider?: boolean;
+  /** The CLI's SSO link suggests a provider. Only a user action starts sign-in. */
+  preferOidc?: boolean;
 }) {
   const { toast } = useToast();
   const { t } = useI18n();
@@ -123,9 +127,13 @@ export function OAuthButtons({
           <Button
             key="oidc"
             variant="ghost"
+            autoFocus={preferOidc}
             disabled={loading !== null}
             onClick={() => handleOAuth("oidc")}
-            className="w-full border-0 bg-foreground/[0.04] hover:bg-foreground/[0.08]"
+            className={cn(
+              "w-full border-0 bg-foreground/[0.04] hover:bg-foreground/[0.08]",
+              preferOidc && "ring-2 ring-ring",
+            )}
           >
             {loading === "oidc" ? <UiIcon name="spinner" className="animate-spin" /> : <UiIcon name="key" size={17} />}
             {oidcLabel}

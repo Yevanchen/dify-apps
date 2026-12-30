@@ -458,13 +458,21 @@ export function MonitoringHealth() {
 
 const chip = "max-w-full truncate rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground";
 
-function ProjectChips({ row, copy }: { row: WorkloadHealthRow; copy: HealthCopy }) {
+function ProjectChips({ row }: { row: WorkloadHealthRow }) {
+  const { t } = useI18n();
+  const copy = t.issues.monitoring.health;
+  const environments: Record<string, string> = t.projectSettings.domainExposure.environment;
+  const environment = row.environmentType;
   const version = [row.deploymentVersion != null && `v${row.deploymentVersion}`, row.releaseVersion]
     .filter(Boolean).join(" · ");
   const latency = row.p95ResponseTimeMs ?? row.avgResponseTimeMs;
   return (
     <>
-      {row.environmentType && <span className={chip} dir="auto">{row.environmentType}</span>}
+      {environment && (
+        <span className={chip} dir="auto">
+          {Object.hasOwn(environments, environment) ? environments[environment] : environment}
+        </span>
+      )}
       {version && <span className={chip} dir="ltr" title={version}>{version}</span>}
       {latency != null && (
         <span className={`${chip} tabular-nums`} title={copy.latencyHint}>
@@ -525,7 +533,7 @@ function HealthGroup({ rows, project = false, expanded, onToggle, children }: {
             <UiIcon name={project ? "folder" : "server"} className="hidden size-4 shrink-0 text-muted-foreground sm:block" aria-hidden="true" />
             <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
               <span className="truncate text-sm font-semibold">{project ? first.projectName : first.serverName}</span>
-              {project && <ProjectChips row={first} copy={copy} />}
+              {project && <ProjectChips row={first} />}
               <span className={`ms-auto flex items-center gap-1 text-xs font-medium ${status.text}`}>
                 <span className="size-1.5 shrink-0 rounded-full bg-current" />
                 {copy[status.label]}
@@ -574,7 +582,7 @@ function ServiceRow({ row, flat }: { row: WorkloadHealthRow; flat: boolean }) {
             <Link ref={linkRef} href={`/projects/${row.projectId}/health`} className="truncate text-sm font-medium hover:underline">
               {row.serviceName}
             </Link>
-            {flat && <ProjectChips row={row} copy={copy} />}
+            {flat && <ProjectChips row={row} />}
             {row.healthCheckPath && (
               <code dir="ltr" title={`${copy.probe} · ${row.healthCheckPath}`} className={chip}>{row.healthCheckPath}</code>
             )}

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as core from "@repo/core";
 
 /**
  * Managed-container drift (edge / mail images pinned to APP_VERSION). The sibling
@@ -101,6 +102,12 @@ import { reconcileServerMail, repairServerMail } from "@repo/platform/engine/lib
 import { drainBackgroundWork } from "@repo/platform/engine/lib/background-work";
 
 afterEach(drainBackgroundWork);
+afterEach(() => vi.restoreAllMocks());
+
+// Exercise the retained probes and classifier under a mail-enabled profile.
+function enableMail() {
+  vi.spyOn(core, "isDifyContainerComponentEnabled").mockReturnValue(true);
+}
 
 /** An installed edge probe result, running the given image (or stopped). */
 function edgeContainer(image: string | null, running = true) {
@@ -167,7 +174,41 @@ describe("imageTag", () => {
   });
 });
 
-describe("detectServerContainers", () => {
+describe("Dify managed containers", () => {
+  it("skips mail probes, certificate refresh and automatic swaps without deleting cached state", async () => {
+    mocked.server.list.mockResolvedValue([server] as never);
+    mocked.settings.get.mockResolvedValue({ autoUpdateInfra: true } as never);
+    mocked.mailServer.get.mockResolvedValue({ domain: "mail.example.com" } as never);
+    mocked.mailEngine.mockResolvedValue(mailContainerEngine("mail:old") as never);
+    expect(await scanInstanceContainers()).toEqual({ servers: 1, behind: 0, updated: 0 });
+    expect(mocked.mailServer.get).not.toHaveBeenCalled();
+    expect(mocked.mailEngine).not.toHaveBeenCalled();
+    expect(certificateCheck).not.toHaveBeenCalled();
+    expect(mocked.reconcileMail).not.toHaveBeenCalled();
+    expect(mocked.status.remove).not.toHaveBeenCalled();
+  });
+
+  it("omits disabled rows before classification, authorization, queueing and skip reporting", async () => {
+    const servers = [{ id: "one", name: "web", sshHost: "web.example.com" }];
+    const rows = [
+      { serverId: "one", component: "mail" as const, behind: true, detail: null },
+      { serverId: "one", component: "mail" as const, behind: false, detail: { down: true } },
+      { serverId: "one", component: "mail" as const, behind: true, latestInProgress: true, detail: null },
+    ];
+    expect(classifyContainerIssues(servers, rows, {})).toMatchObject({ servers: [], total: 0, mailDown: 0 });
+    mocked.server.listByOrganization.mockResolvedValue(servers as never);
+    mocked.status.listByOrg.mockResolvedValue(rows as never);
+    const authorize = vi.fn();
+    expect(await applyAllContainers("org_1", undefined, authorize)).toEqual({ started: [], skipped: [] });
+    expect(authorize).not.toHaveBeenCalled();
+    expect(mocked.status.setInProgress).not.toHaveBeenCalled();
+    expect(mocked.reconcileMail).not.toHaveBeenCalled();
+    expect(mocked.repairMail).not.toHaveBeenCalled();
+  });
+});
+
+describe("detectServerContainers with mail enabled", () => {
+  beforeEach(enableMail);
   it("does not overwrite mail health when its probe fails even if Docker answers another read", async () => {
     mocked.mailServer.get.mockResolvedValue({ domain: "example.com" } as never);
     mocked.mailEngine.mockRejectedValueOnce(new Error("connect ENETUNREACH 192.0.2.1:22"));
@@ -400,6 +441,7 @@ describe("applyAllContainers", () => {
   });
 
   it.each(["edge", "mail"] as const)("leaves missing %s installation to its setup flow", async (component) => {
+    enableMail();
     mocked.server.listByOrganization.mockResolvedValue([box("srv_1")] as never);
     mocked.status.listByOrg.mockResolvedValue([{
       ...behindEdge("srv_1"), component, behind: false, detail: { down: true, containerMissing: true },
@@ -471,6 +513,21 @@ describe("applyAllContainers", () => {
 
     expect(result.started).toMatchObject([{ serverId: "srv_2", intent: "repair" }]);
     expect(mocked.status.setInProgress).not.toHaveBeenCalledWith("srv_1", "edge", true);
+  });
+
+  it("scopes bulk apply to the requested enabled components only", async () => {
+    mocked.server.listByOrganization.mockResolvedValue([box("srv_1")] as never);
+    mocked.status.listByOrg.mockResolvedValue([
+      behindEdge("srv_1"),
+      { serverId: "srv_1", component: "mail" as const, behind: true, latestInProgress: false, detail: null },
+    ] as never);
+
+    expect(await applyAllContainers("org_1", ["update"], undefined, ["mail"])).toEqual({
+      started: [],
+      skipped: [],
+    });
+    const result = await applyAllContainers("org_1", ["update"], undefined, ["edge"]);
+    expect(result.started).toMatchObject([{ serverId: "srv_1", component: "edge", intent: "update" }]);
   });
 });
 
@@ -700,6 +757,7 @@ describe("refreshServerContainer", () => {
 
 describe("scanInstanceContainers", () => {
   it("refreshes mail certificate observations on the existing scan connection", async () => {
+    enableMail();
     mocked.server.list.mockResolvedValue([server] as never);
     await scanInstanceContainers();
     expect(certificateCheck).toHaveBeenCalledWith("srv_1", { executor, force: true });
@@ -727,7 +785,8 @@ describe("scanInstanceContainers", () => {
   });
 });
 
-describe("classifyContainerIssues", () => {
+describe("classifyContainerIssues with mail enabled", () => {
+  beforeEach(enableMail);
   const srvA = { id: "srv_a", name: "A", sshHost: "10.0.0.1" };
   const srvB = { id: "srv_b", name: null, sshHost: "10.0.0.2" };
   type Detail = { down?: boolean; containerMissing?: boolean; lastError?: string | null };

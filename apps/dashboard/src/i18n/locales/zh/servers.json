@@ -436,7 +436,8 @@
     "keyStoredKeep": "密钥已存储 — 粘贴新密钥以替换，或留空以保留现有密钥。",
     "keyUploadFile": "上传密钥文件",
     "keyPasteInvalid": "该文件似乎不是有效的私钥。",
-    "toastKeyRequired": "需要提供私钥"
+    "toastKeyRequired": "需要提供私钥",
+    "toastInvalidPort": "端口必须是 1 到 65535 之间的整数"
   },
   "detail": {
     "tabs": {
@@ -1290,7 +1291,9 @@
     "hostname": "Access 主机名",
     "help": "使用 Cloudflare Access 主机名和服务器的 SSH 凭据。在运行 Dify Apps 的机器上登录 Cloudflare。Windows 桌面应用已包含所需客户端；其他安装环境需要 cloudflared。",
     "openAccess": "打开 Cloudflare Access",
-    "tunnel": "出站隧道"
+    "tunnel": "出站隧道",
+    "tunnelHost": "目标主机名或 IP 地址",
+    "tunnelHint": "请在控制平面设置 OPENSHIP_TUNNEL_PROXY_COMMAND，用 %h 表示主机，%p 表示端口。"
   },
   "acquire": {
     "connected": {

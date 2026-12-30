@@ -219,7 +219,8 @@ vi.mock("@repo/platform/engine/lib/auth", () => ({
   isSaasDeployment: false,
   COOKIE_PREFIX: "openship",
 }));
-vi.mock("@repo/platform/engine/lib/cloud/transport", () => ({
+vi.mock("@repo/platform/engine/lib/cloud/transport", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/platform/engine/lib/cloud/transport")>()),
   resolveOrgCloudUserId: h.cloudOwner,
   cloudFetchAsOrgOwner: h.cloudFetch,
 }));
@@ -1443,7 +1444,14 @@ describe("deployment HTTP/native parity", () => {
       project_id: "cloud-project",
       deployment: { ...deploymentFixture("cloud-project", "cloud-org"), id: "cloud-deployment" },
     };
-    h.cloudFetch.mockImplementation(async () => Response.json({ data }, { status: 202 }));
+    h.cloudFetch.mockImplementation(async (_org, path) => {
+      if (String(path).startsWith("/api/actions/project?")) {
+        return Response.json({
+          data: { project: { id: "cloud-project" }, mode: "push", requiredWorkflowIds: [] },
+        });
+      }
+      return Response.json({ data }, { status: 202 });
+    });
     const response = await http({
       projectId: "cloud-project",
       trigger: "webhook",
@@ -1456,7 +1464,9 @@ describe("deployment HTTP/native parity", () => {
       "/api/deployments",
       expect.objectContaining({ method: "POST" }),
     );
-    expect(JSON.parse(h.cloudFetch.mock.calls[0]![2].body)).toEqual({
+    const deployCall = h.cloudFetch.mock.calls.find(([, path]) => path === "/api/deployments");
+    expect(deployCall).toBeDefined();
+    expect(JSON.parse(deployCall![2].body)).toEqual({
       projectId: "cloud-project",
       trigger: "webhook",
     });
@@ -2408,10 +2418,13 @@ describe("managed container HTTP/native parity", () => {
   const remote = () => new OpenshipClient({ baseUrl: "http://openship.test", organizationId: "org-a", fetch: ((url, init) => app.request(url as string, init)) as typeof fetch });
 
   it("shares tenant-scoped cached fleet views, scans and issue classification", async () => {
+    h.containerRows.set("server-a:mail", { ...serverContainerFixture(), component: "mail", detail: { down: true } });
     const local = await native();
     for (const servers of [local.servers, remote().servers]) {
       expect(await servers.listContainers("server-a")).toEqual([h.containerRows.get("server-a:edge")]);
-      expect(await servers.listAllContainers()).toMatchObject([{ server: { id: "server-a", projectCount: 2 } }]);
+      expect(await servers.listAllContainers()).toMatchObject([{
+        server: { id: "server-a", projectCount: 2 }, components: [{ component: "edge" }],
+      }]);
       expect(await servers.containersBehind()).toEqual({ servers: 1, components: 1 });
       expect(await servers.containerIssues()).toMatchObject({ total: 0, servers: [] });
       expect(await servers.scanContainers("server-a")).toMatchObject({ ok: true, containers: [{ component: "edge", behind: true, down: false }] });
@@ -2482,11 +2495,13 @@ describe("managed container HTTP/native parity", () => {
     }
   });
 
-  it("preserves failed swap outcomes and refuses unprovisioned mail before opening events", async () => {
+  it("preserves failed swap outcomes and refuses disabled mail before opening events", async () => {
     h.reconcileEdge.mockResolvedValue({ updated: false, edgeDown: false, error: "takeover consent required" });
     const local = await native();
     for (const servers of [local.servers, remote().servers]) {
-      await expect(servers.applyContainer("server-a", { component: "mail", intent: "repair" })[Symbol.asyncIterator]().next()).rejects.toMatchObject({ code: "MAIL_SERVER_NOT_PROVISIONED" });
+      await expect(servers.applyContainer("server-a", { component: "mail", intent: "repair" })[Symbol.asyncIterator]().next()).rejects.toMatchObject({ code: "NOT_FOUND" });
+      expect(await servers.containerApplySession("server-a", { component: "mail" })).toEqual({ active: false });
+      expect(h.mailRecord).not.toHaveBeenCalled();
       const events = [];
       for await (const event of servers.applyContainer("server-a", { component: "edge" })) events.push(event);
       expect(events.some(event => event.event === "complete" && JSON.parse(event.data).status === "failed")).toBe(true);
@@ -2496,6 +2511,7 @@ describe("managed container HTTP/native parity", () => {
   });
 
   it("derives bulk targets from the current tenant and records their disposition once per call", async () => {
+    h.containerRows.set("server-a:mail", { ...serverContainerFixture(), component: "mail" });
     const local = await native();
     for (const servers of [local.servers, remote().servers]) {
       const result = await servers.applyAllContainers({ intents: ["update"] });

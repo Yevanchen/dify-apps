@@ -93,11 +93,13 @@ const DeploymentHistory: React.FC<DeploymentsContentProps> = ({
         setQuery((previous) => ({ ...previous, page: lastPage }));
         return;
       }
-      const mapped = res.data.map((row) => mapRowToDeployment({
+      const mapped = res.data.map((row) => mapRowToDeployment(projectId ? {
+        // Older APIs omit the project type. Keep the deployment's own variable set intact.
+        projectEnvironmentType,
         ...row,
-        // The project owns the runtime. Even previews can use the default production variable set.
-        ...(projectId ? { projectId, projectName: projectName ?? row.projectName, environment: projectEnvironmentType ?? row.environment } : {}),
-      }));
+        projectId,
+        projectName: projectName ?? row.projectName,
+      } : row));
       setDeployments(mapped);
       setTotal(res.total);
       setSummary(res.summary ?? null);

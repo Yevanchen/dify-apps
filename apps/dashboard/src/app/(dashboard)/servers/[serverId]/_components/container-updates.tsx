@@ -1,5 +1,6 @@
 "use client";
 
+import { isDifyContainerComponentEnabled } from "@repo/core";
 import { reportCaughtError as observeCaughtError } from "@repo/core/diagnostics";
 import { Icon as UiIcon } from "@repo/ui/icons";
 
@@ -10,7 +11,7 @@ import { useI18n, interpolate } from "@/components/i18n-provider";
 import { useReattachActiveFix } from "@/hooks/useReattachActiveFix";
 
 /**
- * Per-server managed-container versions (edge / mail). Unlike ServerModuleUpdates
+ * Per-server managed-container versions. Unlike ServerModuleUpdates
  * — which only surfaces when something is behind — this ALWAYS renders when a
  * container is detected, so opening a server shows the running version vs the
  * version this control plane pins (the target), whether or not an update is due.
@@ -37,7 +38,8 @@ export function ServerContainerUpdates({ serverId }: { serverId: string }) {
 
   const load = useCallback(async () => {
     try {
-      setRows(await systemApi.listServerContainers(serverId));
+      const containers = await systemApi.listServerContainers(serverId);
+      setRows(containers.filter((row) => isDifyContainerComponentEnabled(row.component)));
     } catch (diagnosticFailure) {
       observeCaughtError(diagnosticFailure, "dashboard/app/(dashboard)/servers/[serverId]/_components/container-updates");
     } finally {
@@ -69,8 +71,8 @@ export function ServerContainerUpdates({ serverId }: { serverId: string }) {
     return () => clearTimeout(timer);
   }, [inFlight, rows, load]);
 
-  // Refresh recovery for an in-flight image swap (edge/mail update or mail
-  // repair). Container-apply ONLY — NOT install: the parent server page already
+  // Refresh recovery for an in-flight image swap or repair.
+  // Container-apply ONLY — NOT install: the parent server page already
   // re-attaches the install/repair session into the setup wizard, so passing
   // install here would open a second UI for the same run. Pre-filter to rows the
   // cache marks in-progress to skip a request per idle row.
@@ -134,7 +136,7 @@ export function ServerContainerUpdates({ serverId }: { serverId: string }) {
           </h2>
           <p className="truncate text-xs text-muted-foreground">
             {behindCount === 0
-              ? c.subtitle
+              ? c.componentEdge
               : behindCount === 1
                 ? c.updatesAvailableOne
                 : interpolate(c.updatesAvailableMany, { n: String(behindCount) })}

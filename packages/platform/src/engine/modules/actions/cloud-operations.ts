@@ -1,8 +1,10 @@
-import { AppError, CLOUD_UNREACHABLE_CODE, safeErrorMessage } from "@repo/core";
+import { AppError, CLOUD_UNREACHABLE_CODE, isDifyModuleEnabled, safeErrorMessage } from "@repo/core";
 import { diagnostics as errorDiagnostics } from "@repo/core/diagnostics";
+import { Value } from "@sinclair/typebox/value";
 import {
   ActionCollectionRoutes,
   ActionCollectionSchemas,
+  ActionProjectPolicySchema,
   ActionResourceRoutes,
   ActionResourceSchemas,
   isRecord,
@@ -152,6 +154,103 @@ function runCreatedAtMillis(value: Date | string | number | null | undefined): n
   return Number.isFinite(ms) ? ms : 0;
 }
 
+const ACTIONS_DISABLED_MESSAGE =
+  "Actions workflows cannot run while the Actions module is disabled.";
+
+function assertCloudCollectionAllowed(name: Collection, input: unknown): void {
+  if (isDifyModuleEnabled("actions")) return;
+  if (
+    name === "create" ||
+    name === "importWorkflows" ||
+    name === "addRunner" ||
+    name === "inspectDestination" ||
+    name === "enableEmulation" ||
+    (name === "updateDeploymentRequest" && (!isRecord(input) || input.action !== "cancel")) ||
+    (name === "updateProjectPolicy" &&
+      (!isRecord(input) ||
+        input.mode !== "manual" ||
+        (Array.isArray(input.requiredWorkflowIds) && input.requiredWorkflowIds.length > 0) ||
+        (Array.isArray(input.workflowIds) && input.workflowIds.length > 0)))
+  )
+    throw new AppError(ACTIONS_DISABLED_MESSAGE, 409, "ACTIONS_DISABLED");
+}
+
+function assertCloudResourceAllowed(name: Resource): void {
+  if (isDifyModuleEnabled("actions")) return;
+  if (
+    name === "dispatch" ||
+    name === "rerun" ||
+    name === "approve" ||
+    name === "update" ||
+    name === "updateRunner" ||
+    name === "probeRunner"
+  )
+    throw new AppError(ACTIONS_DISABLED_MESSAGE, 409, "ACTIONS_DISABLED");
+}
+
+function sanitizeCloudResult<T>(data: T): T {
+  if (isDifyModuleEnabled("actions")) return data;
+  if (Array.isArray(data))
+    return data.map((item) =>
+      isRecord(item) && "canApprove" in item ? { ...item, canApprove: false } : item,
+    ) as T;
+  if (isRecord(data) && "canApprove" in data) return { ...data, canApprove: false } as T;
+  return data;
+}
+
+export async function assertCloudProjectAllowsWebhookDeployment(
+  organizationId: string,
+  projectId: string,
+): Promise<void> {
+  if (isDifyModuleEnabled("actions")) return;
+  const response = await cloudFetchAsOrgOwner(
+    organizationId,
+    `/api/actions/project?projectId=${encodeURIComponent(projectId)}`,
+    { method: "GET" },
+  );
+  if (!response)
+    throw new AppError(
+      "Could not reach Openship Cloud to verify required Actions checks.",
+      503,
+      CLOUD_UNREACHABLE_CODE,
+    );
+  if (!response.ok) {
+    const error = await cloudRequestError(response, "Cloud Actions");
+    throw new AppError(
+      error.message || "Cloud Actions policy check failed.",
+      error.status,
+      error.code,
+    );
+  }
+  const body = await readCloudJson<unknown>(response);
+  const data = isRecord(body) ? body.data : null;
+  if (
+    !isRecord(data) ||
+    !isRecord(data.project) ||
+    !Value.Check(ActionProjectPolicySchema.properties.project.properties.id, data.project.id) ||
+    data.project.id !== projectId ||
+    typeof data.mode !== "string" ||
+    !Value.Check(ActionProjectPolicySchema.properties.requiredWorkflowIds, data.requiredWorkflowIds)
+  )
+    throw new AppError(
+      "Openship Cloud returned an invalid Actions policy response.",
+      502,
+      "INVALID_OPERATION_RESPONSE",
+    );
+  if (!Value.Check(ActionProjectPolicySchema.properties.mode, data.mode))
+    throw new AppError(
+      "Openship Cloud returned an unsupported Actions policy mode.",
+      502,
+      "INVALID_OPERATION_RESPONSE",
+    );
+  if (data.mode === "actions" || data.requiredWorkflowIds.length > 0)
+    throw new AppError(
+      "Required Actions workflows cannot run while the Actions module is disabled. Remove required workflow checks or deploy manually.",
+      409,
+      "ACTIONS_DISABLED",
+    );
+}
+
 /** Runs after the shared validation and job permission gate. Cloud remains the
  * authority for its repositories, destinations, policies, approval and audit.
  * No worker endpoints, credentials or local records are copied to Cloud. */
@@ -168,8 +267,12 @@ export function withCloudActions(local: ActionDependencies): ActionDependencies 
           ) => Promise<unknown>;
           if (env.CLOUD_MODE) return call(ctx, input);
           const refs = collectionReferences(name, isRecord(input) ? input : {});
-          if ((await authority(ctx, refs)) === "cloud")
-            return remote(ctx, ActionCollectionRoutes[name], spec, input);
+          if ((await authority(ctx, refs)) === "cloud") {
+            assertCloudCollectionAllowed(name, input);
+            return sanitizeCloudResult(
+              await remote(ctx, ActionCollectionRoutes[name], spec, input),
+            );
+          }
           const data = await call(ctx, input);
           if (
             refs.length ||
@@ -193,10 +296,13 @@ export function withCloudActions(local: ActionDependencies): ActionDependencies 
             return null;
           });
           if (!cloud) return data;
+          const sanitizedCloud = sanitizeCloudResult(cloud);
           // Merging/sorting the Cloud result must likewise never hide local Actions.
           try {
             const merged = [
-              ...new Map([...cloud, ...(data as typeof cloud)].map((row) => [row.id, row])).values(),
+              ...new Map(
+                [...sanitizedCloud, ...(data as typeof cloud)].map((row) => [row.id, row]),
+              ).values(),
             ];
             if (name !== "listRuns") return merged;
             return merged
@@ -234,9 +340,13 @@ export function withCloudActions(local: ActionDependencies): ActionDependencies 
               ? references("server", input.serverId)
               : []),
           ];
-          return (await authority(ctx, refs)) === "cloud"
-            ? remote(ctx, ActionResourceRoutes[name], spec, input, id)
-            : call(ctx, id, input);
+          if ((await authority(ctx, refs)) === "cloud") {
+            assertCloudResourceAllowed(name);
+            return sanitizeCloudResult(
+              await remote(ctx, ActionResourceRoutes[name], spec, input, id),
+            );
+          }
+          return call(ctx, id, input);
         },
       ];
     }),

@@ -17,10 +17,10 @@ import type { AdvertisedAuthProvider } from "@/lib/auth-providers";
  * button for a provider the server never advertised.
  */
 
-const render = (providers: AdvertisedAuthProvider[] | undefined) =>
+const render = (providers: AdvertisedAuthProvider[] | undefined, preferOidc = false) =>
   renderToStaticMarkup(
     <I18nProvider>
-      <OAuthButtons providers={providers} />
+      <OAuthButtons providers={providers} preferOidc={preferOidc} />
     </I18nProvider>,
   );
 
@@ -64,5 +64,13 @@ describe("OAuthButtons renders the server's list", () => {
 
     const defaultHtml = render([{ id: "oidc", kind: "oidc" }]);
     expect(defaultHtml).toContain("Continue with SSO");
+  });
+
+  it("only requests focus for a configured OIDC provider when preferred", () => {
+    const oidc: AdvertisedAuthProvider = { id: "oidc", kind: "oidc" };
+    expect(render([oidc], true)).toContain('autofocus=""');
+    expect(render([oidc])).not.toContain("autofocus");
+    expect(render([{ id: "github", kind: "social" }], true)).not.toContain("autofocus");
+    expect(render([], true)).toBe("");
   });
 });

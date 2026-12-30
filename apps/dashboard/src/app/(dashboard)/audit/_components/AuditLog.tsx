@@ -40,6 +40,7 @@ import {
   AUDIT_CATEGORIES,
   auditResourceLabel,
   describeAuditEvent,
+  isDifyAuditCategoryEnabled,
   type AuditCategoryId,
   type AuditTone,
 } from "@repo/core";
@@ -53,7 +54,7 @@ import { CustomSelect } from "@/components/ui/CustomSelect";
 import { PillSwitcher, type PillOption } from "@/components/ui/PillSwitcher";
 
 const PER_PAGE = 50;
-const VISIBLE_AUDIT_CATEGORIES = AUDIT_CATEGORIES.filter((c) => c.id !== "billing");
+const VISIBLE_AUDIT_CATEGORIES = AUDIT_CATEGORIES.filter((c) => isDifyAuditCategoryEnabled(c.id));
 
 /** Must match RETENTION_CHOICES in apps/api/src/modules/audit/audit.routes.ts. */
 const RETENTION_CHOICES = [7, 30, 90, 180, 365];

@@ -1,5 +1,6 @@
 "use client";
 
+import { isDifyContainerComponentEnabled } from "@repo/core";
 import { reportCaughtError as observeCaughtError } from "@repo/core/diagnostics";
 import { Icon as UiIcon, type IconName } from "@repo/ui/icons";
 
@@ -38,7 +39,9 @@ function useInfraIssuesCount(): number {
     systemApi
       .containerIssues()
       .then((r) => {
-        if (!cancelled) setCount(r.total);
+        if (!cancelled) {
+          setCount((r.servers ?? []).filter(({ component }) => isDifyContainerComponentEnabled(component)).length);
+        }
       })
       .catch((diagnosticFailure) => {
         observeCaughtError(diagnosticFailure, "dashboard/app/(dashboard)/settings/_components/SettingsSidebar");
@@ -78,7 +81,7 @@ export function useSettingsTabs(): { tabs: SettingsTab[]; activeTab: SettingsTab
     { id: "mcp", label: t.settings.sidebar.tabs.mcp, icon: "mcp", visible: true },
     { id: "team", label: t.settings.sidebar.tabs.team, icon: "users", visible: true },
     { id: "notifications", label: t.settings.sidebar.tabs.notifications, icon: "bell", visible: true },
-    // The servers this install runs — edge/mail container versions + global scan
+    // The servers this install runs — container versions + global scan
     // + untracked edge routes. Self-hosted/desktop only (the SaaS has no
     // operator-managed infra). See settings/page.tsx.
     { id: "infrastructure", label: t.settings.sidebar.tabs.infrastructure, icon: "server-settings", visible: selfHosted || deployMode === "desktop", requiresRole: "admin" },

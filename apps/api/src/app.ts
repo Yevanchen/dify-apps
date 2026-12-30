@@ -250,6 +250,7 @@ app.route("/api/notifications", notificationsRoutes);
 app.route("/api/updates", updatesRoutes);
 // Org-wide issue feed — reads the caches the jobs above write; no detection of its own.
 app.route("/api/issues", issuesRoutes);
+// Monitoring health still reads individual system jobs through /api/jobs/:key.
 app.route("/api/jobs", jobRoutes);
 app.route("/api/actions", actionRoutes);
 app.route("/api/actions/runtime", actionRuntimeRoutes);

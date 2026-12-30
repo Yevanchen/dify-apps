@@ -7,6 +7,7 @@ import {
   actionRunnerMismatch,
   actionContainerPlatform,
   generateId,
+  isDifyModuleEnabled,
   safeErrorMessage,
   type ActionWorkerRequest,
   type ActionGitHubAdmissionRequest,
@@ -28,6 +29,7 @@ const owner = `github-runners-${randomUUID()}`;
 const idleMs = 10 * 60_000;
 
 async function reserveDemand(signal?: AbortSignal) {
+  if (!isDifyModuleEnabled("actions")) return;
   for (const { job, run, workflow } of await repos.actions.queuedGitHubJobs()) {
     if (signal?.aborted) return;
     if (!job.spec || !requestsOpenshipRunner(job.spec.labels)) continue;
@@ -336,6 +338,8 @@ async function reconcileSession(
     runner = await repos.actions.runner(org, session.runnerId);
     workflow = await repos.actions.workflow(org, session.workflowId);
     if (!runner || !workflow) throw new Error("GitHub runner owner is missing");
+    if (!isDifyModuleEnabled("actions") || !runner.enabled || !workflow.enabled || session.cancelRequestedAt)
+      await update({ state: "stopping" });
     const ctx = await resolveExecutionAuthority(workflow.authority, `github-runner:${session.id}`);
     const api = new GitHubActionsApi(ctx, session.repoOwner, session.repoName);
     // A disabled workflow drains its registration; it does not make a new job.
@@ -351,8 +355,6 @@ async function reconcileSession(
       );
       await update({ state: "stopping", error: safeErrorMessage(error) });
     }
-    if (!runner.enabled || !workflow.enabled || session.cancelRequestedAt)
-      await update({ state: "stopping" });
     if (!session.workerStartedAt && session.state !== "stopping") {
       const job = await repos.actions.job(org, session.demandJobId);
       const run = job ? await repos.actions.run(org, job.runId) : undefined;

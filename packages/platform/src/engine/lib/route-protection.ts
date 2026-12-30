@@ -99,8 +99,18 @@ export async function listRouteProtection(
   }));
 }
 
-function privatePolicy(row: { enabled: boolean; secret: string | null }): RouteProtection | null {
+function privatePolicy(row: {
+  enabled: boolean;
+  secret: string | null;
+  secretCorrupt?: boolean;
+}): RouteProtection | null {
   if (!row.enabled) return null;
+  if (row.secretCorrupt)
+    throw new AppError(
+      "The saved route protection is invalid. Save a new protection policy before publishing it.",
+      409,
+      "ROUTE_PROTECTION_SECRET_INVALID",
+    );
   if (!row.secret)
     throw new AppError(
       "This private route has no restored policy. Save a new protection policy before publishing it.",
@@ -328,7 +338,35 @@ export async function changeRouteProtection(
         );
       if (domain) await domainExecution(ctx, domain.id);
       const prior = await repos.routeProtection.readPrivate(projectId, hostname);
-      if ((input.action === "revoke" || input.action === "configure") && !prior?.secret)
+      if (input.action === "protect" && prior?.enabled && prior.secret) {
+        let existing: RouteProtection | null = null;
+        try {
+          existing = privatePolicy(prior);
+        } catch (error) {
+          // Missing/corrupt stored secrets (e.g. restored backups) must remain
+          // recoverable by saving a fresh protection policy.
+          if (
+            !(error instanceof AppError) ||
+            !["ROUTE_PROTECTION_SECRET_MISSING", "ROUTE_PROTECTION_SECRET_INVALID"].includes(
+              error.code ?? "",
+            )
+          ) {
+            throw error;
+          }
+        }
+        if (existing?.mode === "forward_auth") {
+          throw new AppError(
+            "Unlock ForwardAuth before configuring password protection.",
+            409,
+            "FORWARD_AUTH_ACTIVE",
+          );
+        }
+      }
+      if (
+        (input.action === "revoke" || input.action === "configure") &&
+        !prior?.secret &&
+        !prior?.secretCorrupt
+      )
         throw new AppError(
           "This route has no saved protection policy.",
           400,

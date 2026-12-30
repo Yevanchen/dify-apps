@@ -42,6 +42,8 @@ function target(over: Partial<ContainerApplyActive> = {}): ContainerApplyActive 
 function render(
   over: {
     counts?: Partial<Counts>;
+    blocked?: { update?: boolean; repair?: boolean };
+    scanning?: boolean;
     active?: ContainerApplyActive[];
     outcome?: ApplyOutcome | null;
     onViewLogs?: (t: ContainerApplyActive) => void;
@@ -51,7 +53,8 @@ function render(
     <I18nProvider>
       <InfraFleetCard
         counts={{ ...IDLE, ...over.counts }}
-        scanning={false}
+        blocked={over.blocked}
+        scanning={over.scanning ?? false}
         applying={null}
         active={over.active ?? []}
         outcome={over.outcome ?? null}
@@ -82,14 +85,16 @@ describe("resting state", () => {
     expect(out).not.toContain("Updating");
   });
 
-  it("leaves only the safe bulk action available in a mixed fleet", () => {
+  it("keeps both bulk actions available alongside a server that needs setup", () => {
     const out = text(render({
-      counts: { updates: 1, behind: 1, attention: 1, stopped: 1, blocked: new Set(["update"]) },
+      counts: { updates: 1, behind: 1, attention: 2, stopped: 1 },
+      active: [target({ component: "mail", serverName: "hidden-server" })],
     }));
     expect(out).toContain("1 with updates");
-    expect(out).not.toContain("Update all");
+    expect(out).toContain("Update all (1)");
     expect(out).toContain("Restart stopped (1)");
     expect(out).toContain("Open the server");
+    expect(out).not.toContain("hidden-server");
   });
 
   it("offers the bulk actions for work that is not underway", () => {
@@ -105,6 +110,29 @@ describe("resting state", () => {
     const out = text(render({ counts: { attention: 1, healthy: 2 } }));
     expect(out).toContain("1 needs attention");
     expect(out).not.toContain("1 need attention");
+  });
+
+  it("guides operators to individual servers when bulk update is blocked by disabled components", () => {
+    const out = text(
+      render({
+        counts: { updates: 1, behind: 1, attention: 0, stopped: 0 },
+        blocked: { update: true },
+      }),
+    );
+    expect(out).not.toContain("Update all");
+    expect(out).toContain("Open the server");
+  });
+
+  it("keeps the individual server hint visible while scanning when bulk update is blocked", () => {
+    const out = text(
+      render({
+        counts: { updates: 1, behind: 1, attention: 0, stopped: 0 },
+        blocked: { update: true },
+        scanning: true,
+      }),
+    );
+    expect(out).not.toContain("Update all");
+    expect(out).toContain("Open the server");
   });
 });
 
@@ -133,6 +161,7 @@ describe("in flight", () => {
   it("does not claim everything is up to date while a swap is running", () => {
     const out = text(render({ counts: { applying: 1 }, active: [target()] }));
     expect(out).not.toContain("All components up to date");
+    expect(text(render({ counts: { applying: 1 } }))).not.toContain("All components up to date");
   });
 
   it("follows the step model", () => {
