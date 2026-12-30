@@ -120,8 +120,8 @@ it("issues a workspace key and prints one importable JSON line after a successfu
   expect(result.stderr).not.toContain("TrustedPrincipal=");
   expect(result.stderr).not.toContain(secretAccessKey);
   const lines = result.stdout.trim().split("\n");
-  expect(lines.at(-4)).toContain("OpenShip · AWS credentials ready");
-  expect(lines.at(-3)).toContain("Credentials in OpenShip");
+  expect(lines.at(-4)).toContain("Dify Apps · AWS credentials ready");
+  expect(lines.at(-3)).toContain("Credentials in Dify Apps");
   expect(lines.at(-2)).toBe("");
   expect(result.stdout).not.toContain("\x1b");
   expect(parseAwsConnection(lines.at(-1)!)).toEqual(credentials);

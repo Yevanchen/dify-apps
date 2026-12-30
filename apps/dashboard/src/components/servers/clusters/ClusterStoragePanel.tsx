@@ -367,7 +367,7 @@ function NativeClusterStoragePanel({
               <DisclosureSummary className="cursor-pointer text-muted-foreground">Disk options</DisclosureSummary>
               <div className="mt-4 space-y-4">
                 <p className="text-sm text-muted-foreground">
-                  OpenShip uses a dedicated folder on each selected server. A mounted data disk can
+                  Dify Apps uses a dedicated folder on each selected server. A mounted data disk can
                   be used here. Disks are never formatted during setup.
                 </p>
                 {config.disks.map((disk) => (
@@ -503,7 +503,7 @@ function NativeClusterStoragePanel({
               </p>
             )}
             <Link
-              href="/projects"
+              href="/apps"
               className="inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline"
             >
               Add shared files from a project's topology
@@ -540,7 +540,7 @@ function NativeClusterStoragePanel({
             <div className="mt-3 space-y-2 text-xs leading-relaxed text-muted-foreground">
               <p>
                 Longhorn provides replicated disks and shared file access inside this cluster.
-                OpenShip manages the installation, disk selection and checks.
+                Dify Apps manages the installation, disk selection and checks.
               </p>
               <p>
                 File volumes use shared access. Each database instance keeps its own separate disk.

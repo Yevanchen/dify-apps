@@ -61,7 +61,7 @@
     "support": "Поддержка",
     "scale": "Масштабирование",
     "home": "Главная",
-    "new-project": "Новый проект",
+    "new-project": "Новое приложение",
     "projects": "Проекты",
     "apps": "Приложения",
     "deployments": "Деплои",
@@ -154,7 +154,7 @@
       "addCustom": "Добавить свое",
       "howToAddApp": "Как добавить приложение",
       "removeCustomApp": "Удалить пользовательское приложение",
-      "needsUpdateDesc": "Обновите инстанс OpenShip для установки этого приложения.",
+      "needsUpdateDesc": "Обновите инстанс Dify Apps для установки этого приложения.",
       "needsUpdateBadge": "Требуется обновление",
       "needsVersionBadge": "Требуется v{version}",
       "removedToast": "Приложение «{name}» удалено.",
@@ -172,19 +172,19 @@
       }
     },
     "projects": {
-      "title": "Проекты",
+      "title": "Приложения",
       "description": "Простое развертывание и управление вашими приложениями",
-      "createButton": "Создать проект",
+      "createButton": "Новое приложение",
       "stats": {
         "totalProjects": "Всего проектов",
         "liveNow": "Работают сейчас",
         "avgPerDay": "В среднем за день",
         "successRate": "Успешность"
       },
-      "searchPlaceholder": "Поиск проектов...",
+      "searchPlaceholder": "Поиск приложений…",
       "pinnedProjects": "Закрепленные проекты",
       "otherProjects": "Другие проекты",
-      "noResultsFound": "Проекты по запросу «{query}» не найдены",
+      "noResultsFound": "Приложения по запросу «{query}» не найдены",
       "emptyState": {
         "title": "Создайте свой первый проект",
         "description": "Импортируйте Git-репозиторий, используйте шаблон или выполните деплой из CLI. Ваши проекты появятся здесь.",
@@ -342,6 +342,8 @@
     "guardrailAudit": "Полный журнал аудита",
     "guardrailAuditDesc": "Фиксируется каждое развёртывание, токен и изменение конфигурации.",
     "guardrailOn": "Включено",
-    "viewAudit": "Открыть журнал аудита"
+    "viewAudit": "Открыть журнал аудита",
+    "forwardAuthHint": "Пока единый вход через Dify Portal недоступен, настройте ForwardAuth через API или переменные окружения.",
+    "selfHostedDeployment": "Для самостоятельного размещения выберите подключенный сервер и собственный домен."
   }
 }

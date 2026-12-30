@@ -74,7 +74,7 @@ describe("getNavSections (the Dify Apps control plane rail)", () => {
       getNavSections(false, true).flatMap((section) => section.items).map((item) => [item.key, item.href]),
     );
     expect(hrefs).toEqual({
-      apps: "/projects",
+      apps: "/apps",
       monitoring: "/monitoring",
       providers: "/providers",
       servers: "/servers",
@@ -120,6 +120,7 @@ describe("getNavSections (the Dify Apps control plane rail)", () => {
     const items = getNavSections(false, true).flatMap((section) => section.items);
     const apps = items.find((item) => item.key === "apps")!;
     const monitoring = items.find((item) => item.key === "monitoring")!;
+    expect(apps.alsoAt).toEqual(["/", "/projects"]);
     expect(isNavItemActive(apps, "/", null)).toBe(true);
     expect(isNavItemActive(apps, "/projects", null)).toBe(true);
     expect(isNavItemActive(apps, "/projects/proj-1", null)).toBe(true);

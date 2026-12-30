@@ -79,7 +79,6 @@ vi.mock("./useLibraryRepos", () => ({
   }),
 }));
 vi.mock("@/context/ToastContext", () => ({ useToast: () => ({ showToast: vi.fn() }) }));
-vi.mock("@/components/HelpMenu", () => ({ HelpMenu: () => null }));
 vi.mock("@/components/github/GitHubConnectionStatus", () => ({ GitHubConnectionStatus: () => null }));
 vi.mock("@/lib/api/git", async (original) => ({
   ...(await original<typeof import("@/lib/api/git")>()),
@@ -167,7 +166,15 @@ async function submitUrl(url: string) {
   );
 }
 
-describe("New Project source actions", () => {
+describe("New App source actions", () => {
+  it("distinguishes Templates from Apps and links to CLI & MCP", async () => {
+    await render();
+    expect(container.querySelector("h1")?.textContent).toBe("New App");
+    expect(container.querySelector('a[href="/settings?tab=mcp"]')?.textContent).toBe("CLI & MCP");
+    expect(button("Templates")).toBeTruthy();
+    expect([...container.querySelectorAll("button")].some(el => el.textContent === "Apps")).toBe(false);
+  });
+
   it("opens the Cloud folder upload without connecting a Git provider", async () => {
     h.connected = false;
     await render();
@@ -188,7 +195,7 @@ describe("New Project source actions", () => {
     expect(gitlab.getAttribute("aria-pressed")).toBe("true");
     expect(github.getAttribute("aria-pressed")).toBe("false");
     expect(sidebar.querySelector("a")?.getAttribute("href")).toBe("/settings?tab=git&provider=gitlab");
-    await click("Apps");
+    await click("Templates");
     expect(sidebar.querySelector("h2")?.textContent).toBe("Connection");
     expect(button("GitLab").getAttribute("aria-pressed")).toBe("true");
     expect(sidebar.querySelector("a")?.getAttribute("href")).toBe("/settings?tab=git&provider=gitlab");
@@ -233,13 +240,13 @@ describe("New Project source actions", () => {
     expect(container.textContent).toContain("Upload source folder");
   });
 
-  it("opens Apps from the disconnected prompt and transfers focus to its tab", async () => {
+  it("opens Templates from the disconnected prompt and transfers focus to its tab", async () => {
     h.connected = false;
     await render();
     await click("Deploy app");
     expect(container.textContent).toContain("App catalog");
-    expect(button("Apps").getAttribute("aria-pressed")).toBe("true");
-    expect(document.activeElement).toBe(button("Apps"));
+    expect(button("Templates").getAttribute("aria-pressed")).toBe("true");
+    expect(document.activeElement).toBe(button("Templates"));
     expect(h.connect).not.toHaveBeenCalled();
   });
 
@@ -269,7 +276,7 @@ describe("New Project source actions", () => {
     const url = new URL(createToken.href);
     expect(url.origin + url.pathname).toBe("https://gitlab.com/-/user_settings/personal_access_tokens");
     expect(url.searchParams.get("scopes")).toBe("read_api,read_repository");
-    expect(url.searchParams.get("name")).toBe("OpenShip");
+    expect(url.searchParams.get("name")).toBe("Dify Apps");
     expect(modal.textContent).toContain("also select api");
     await act(async () => action("Use GitLab CLI").click());
     expect(modal.textContent).toContain("glab auth login");
@@ -277,7 +284,7 @@ describe("New Project source actions", () => {
     const cancel = [...modal.querySelectorAll("button")].find((btn) => btn.textContent === "Cancel")!;
     await act(async () => cancel.click());
     await click("Deploy app");
-    expect(document.activeElement).toBe(button("Apps"));
+    expect(document.activeElement).toBe(button("Templates"));
     expect(h.connect).not.toHaveBeenCalled();
   });
 
@@ -595,7 +602,7 @@ describe("New Project source actions", () => {
     const wizard = container.querySelector('[aria-label="Migration"]');
     expect(wizard?.getAttribute("data-variant")).toBe("tab");
     expect(container.querySelector('[role="dialog"]')).toBeNull();
-    await click("Apps");
+    await click("Templates");
     expect(h.href).toBe("/library");
     await click("Import existing project");
     expect(h.href).toBe("/library/migrate?from=server");
@@ -617,7 +624,7 @@ describe("New Project source actions", () => {
     expect(h.connect).not.toHaveBeenCalled();
     const draft = container.querySelector<HTMLInputElement>('[aria-label="Connection name"]')!;
     draft.value = "My connection";
-    await click("Apps");
+    await click("Templates");
     await click("Import existing project");
     expect(container.querySelector('[aria-label="Connection name"]')).toBe(draft);
     expect(draft.value).toBe("My connection");

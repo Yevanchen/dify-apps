@@ -65,7 +65,7 @@ export function PlatformImportReview({
                 <p className="truncate text-sm font-medium">
                   {targetName || copy.selectedDestination}
                 </p>
-                <p className="text-xs text-muted-foreground">OpenShip</p>
+                <p className="text-xs text-muted-foreground">Dify Apps</p>
               </div>
             </div>
           </div>

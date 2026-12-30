@@ -158,7 +158,7 @@ describe("service domain controls", () => {
     async (target) => {
       context.projectData.deployTarget = target;
       await render({ serviceId: service.id, port: 3000, add: true });
-      await click(domains.addRoute.custom);
+      expect(host.textContent).not.toContain(domains.addRoute.free);
       await selectManualDns();
       await input(domains.add.domainName, "www.example.com");
       expect(host.querySelector('input[aria-label="Exposed port"]')).toBeNull();
@@ -192,7 +192,7 @@ describe("service domain controls", () => {
       { ...service, exposed: false, publicEndpoints: [], customDomain: null },
     ];
     await render({ serviceId: service.id, port: 3000, add: true });
-    await click(domains.addRoute.custom);
+    expect(host.textContent).not.toContain(domains.addRoute.free);
     await selectManualDns();
     await input(domains.add.domainName, "first.example.com");
     await submitAdd();
@@ -210,6 +210,7 @@ describe("service domain controls", () => {
     context.projectData.deployTarget = "server";
     context.projectData.framework = "nextjs";
     context.projectData.serviceCount = 0;
+    context.projectData.publicEndpoints = [primary];
     context.servicesData.services = [];
     const domain = {
       id: "new-project-domain",
@@ -270,7 +271,7 @@ describe("service domain controls", () => {
     context.projectData.deployTarget = "server";
     context.projectData.activeDeploymentId = null;
     await render({ serviceId: service.id, port: 3000, add: true });
-    await click(domains.addRoute.custom);
+    expect(host.textContent).not.toContain(domains.addRoute.free);
     await selectManualDns();
     await input(domains.add.domainName, "later.example.com");
     await submitAdd();
@@ -279,7 +280,8 @@ describe("service domain controls", () => {
     expect(mocks.retry).not.toHaveBeenCalled();
   });
 
-  it("adds a managed free hostname without retrying certificates for existing custom siblings", async () => {
+  it("adds a managed free hostname on a hosted installation without retrying certificates for existing custom siblings", async () => {
+    mocks.selfHosted = false;
     await render({ serviceId: service.id, port: 3000, add: true });
     await input(domains.add.domainName, "new-api");
     await submitAdd();
@@ -294,7 +296,7 @@ describe("service domain controls", () => {
 
   it("rejects an existing service hostname without saving or retrying HTTPS", async () => {
     await render({ serviceId: service.id, port: 3000, add: true });
-    await click(domains.addRoute.custom);
+    expect(host.textContent).not.toContain(domains.addRoute.free);
     await selectManualDns();
     await input(domains.add.domainName, primary.customDomain);
     await submitAdd();
@@ -310,7 +312,7 @@ describe("service domain controls", () => {
       verified: false, status: "pending", domainType: "custom", sslStatus: "none", sslChallenge: "dns-01", isPrimary: false };
     mocks.listDomains.mockResolvedValue({ data: [...context.domainsData.domains, wildcard] });
     await render({ serviceId: service.id, port: 3000, add: true });
-    await click(domains.addRoute.custom);
+    expect(host.textContent).not.toContain(domains.addRoute.free);
     await selectManualDns();
     await input(domains.add.domainName, wildcard.hostname);
     await submitAdd();
@@ -352,7 +354,7 @@ describe("service domain controls", () => {
   it("keeps the add form and its values when the API rejects the change", async () => {
     mocks.update.mockRejectedValue(new Error("Domain is already in use"));
     await render({ serviceId: service.id, port: 9000, add: true });
-    await click(domains.addRoute.custom);
+    expect(host.textContent).not.toContain(domains.addRoute.free);
     await selectManualDns();
     await input(domains.add.domainName, "new.example.com");
     await submitAdd();
@@ -430,7 +432,7 @@ describe("service domain controls", () => {
     expect(button(copy.service).textContent).toContain("webmail");
     const port = () => host.querySelector<HTMLInputElement>('input[aria-label="Exposed port"]')?.value;
     expect(port()).toBe("4080");
-    await click(domains.addRoute.custom);
+    expect(host.textContent).not.toContain(domains.addRoute.free);
     await selectManualDns();
     await input(domains.add.domainName, "mail.example.com");
     await render(null);
@@ -448,7 +450,7 @@ describe("service domain controls", () => {
     expect(host.textContent).toContain("metrics.example.com");
     expect(host.textContent).toContain("other.example.com");
     await click(domains.actions.addDomain);
-    await click(domains.addRoute.custom);
+    expect(host.textContent).not.toContain(domains.addRoute.free);
     await selectManualDns();
     await input(domains.add.domainName, "another.example.com");
     await input(baseDictionary.widgets.routing.settingsCard.exposedPort, "3000");
@@ -519,7 +521,7 @@ describe("service domain controls", () => {
 it.each(["cloud", "server"] as const)("adds apex and www together on %s through the shared form", async target => {
   context.projectData.deployTarget = target;
   await render({ serviceId: service.id, port: 3000, add: true });
-  await click(domains.addRoute.custom);
+  expect(host.textContent).not.toContain(domains.addRoute.free);
   await selectManualDns();
   await input(domains.add.domainName, "example.com");
   await click(domains.add.includeWww);

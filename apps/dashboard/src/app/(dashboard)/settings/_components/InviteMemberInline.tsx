@@ -2,16 +2,13 @@
 
 import { reportCaughtError as observeCaughtError } from "@repo/core/diagnostics";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import Link from "next/link";
 import { Icon } from "@repo/ui/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs } from "@/components/ui/Tabs";
-import DropdownMenu from "@/components/ui/DropdownMenu";
 import { OptionCard } from "@/components/shared/OptionCard";
 import { systemApi } from "@/lib/api/system";
 import {
-  api,
   getApiErrorMessage,
   permissionsApi,
   type PickerGrant,
@@ -35,18 +32,14 @@ export function InviteMemberInline({
   availableTypes,
   selfHosted,
   initialMailSource,
-  cloudConnected,
   instanceUrl,
-  onConnectCloud,
   onInvited,
   onClose,
 }: {
   availableTypes: ResourceType[];
   selfHosted: boolean;
   initialMailSource: "platform" | "cloud";
-  cloudConnected: boolean;
   instanceUrl: string | null;
-  onConnectCloud: () => void;
   onInvited: () => void;
   onClose: () => void;
 }) {
@@ -60,8 +53,6 @@ export function InviteMemberInline({
   const [grants, setGrants] = useState<PickerGrant[]>([]);
   const [delivery, setDelivery] = useState<"email" | "link" | null>(null);
   const [emailDeliverable, setEmailDeliverable] = useState<boolean | null>(null);
-  const [mailSource, setMailSource] = useState(initialMailSource);
-  const [savingMailSource, setSavingMailSource] = useState(false);
   const [inviting, setInviting] = useState(false);
   const submitting = useRef(false);
   const [error, setError] = useState("");
@@ -87,7 +78,7 @@ export function InviteMemberInline({
     };
   }, [selfHosted]);
 
-  const canEmail = !selfHosted || (mailSource === "cloud" ? cloudConnected : emailDeliverable);
+  const canEmail = !selfHosted || (initialMailSource === "platform" && emailDeliverable);
   const linkOnly = (delivery ?? (canEmail === true ? "email" : "link")) === "link";
   const roles = [
     { key: "member", icon: "users", title: copy.roleMemberTitle, description: copy.roleMemberDesc },
@@ -100,23 +91,9 @@ export function InviteMemberInline({
     },
   ] as const;
 
-  async function changeMailSource(next: "platform" | "cloud") {
-    if (next === mailSource || savingMailSource || submitting.current) return;
-    setSavingMailSource(true);
-    setError("");
-    try {
-      await api.patch("system/settings", { invitationMailSource: next });
-      setMailSource(next);
-    } catch (err) {
-      setError(getApiErrorMessage(err, copy.toast.updateMailSourceFailed));
-    } finally {
-      setSavingMailSource(false);
-    }
-  }
-
   async function handleInvite(event: FormEvent) {
     event.preventDefault();
-    if (submitting.current || savingMailSource || !email.trim() || (!linkOnly && canEmail !== true))
+    if (submitting.current || !email.trim() || (!linkOnly && canEmail !== true))
       return;
     submitting.current = true;
     setInviting(true);
@@ -270,36 +247,6 @@ export function InviteMemberInline({
               <p className="text-xs leading-relaxed text-muted-foreground">
                 {copy.emailDeliveryHint}
               </p>
-              {selfHosted && (
-                <DropdownMenu
-                  align="left"
-                  disabled={inviting || savingMailSource}
-                  triggerLabel={copy.sendVia}
-                  className="mt-2 inline-block"
-                  triggerClassName="inline-flex items-center gap-1.5 rounded-lg py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  trigger={
-                    <>
-                      <Icon name={mailSource === "cloud" ? "cloud" : "send"} className="size-3.5" />
-                      {mailSource === "cloud" ? copy.openshipCloud : copy.yourMailServer}
-                      <Icon name="chevron-down" className="size-3" />
-                    </>
-                  }
-                  actions={[
-                    {
-                      id: "platform",
-                      label: copy.yourMailServer,
-                      icon: <Icon name="send" className="size-4" />,
-                      onClick: () => void changeMailSource("platform"),
-                    },
-                    {
-                      id: "cloud",
-                      label: copy.openshipCloud,
-                      icon: <Icon name="cloud" className="size-4" />,
-                      onClick: () => void changeMailSource("cloud"),
-                    },
-                  ]}
-                />
-              )}
             </div>
             <div
               role="tabpanel"
@@ -313,24 +260,7 @@ export function InviteMemberInline({
             </div>
             {selfHosted && canEmail !== true && (
               <p className="text-xs leading-relaxed text-muted-foreground">
-                {canEmail === null ? copy.checkingEmail : copy.emailUnavailable}{" "}
-                {canEmail === false &&
-                  (mailSource === "cloud" ? (
-                    <button
-                      type="button"
-                      onClick={onConnectCloud}
-                      className="font-medium text-foreground underline underline-offset-2"
-                    >
-                      {copy.connectCloud}
-                    </button>
-                  ) : (
-                    <Link
-                      href="/settings?tab=email"
-                      className="font-medium text-foreground underline underline-offset-2"
-                    >
-                      {copy.setUpEmail}
-                    </Link>
-                  ))}
+                {canEmail === null ? copy.checkingEmail : copy.emailUnavailable}
               </p>
             )}
           </fieldset>
@@ -384,7 +314,6 @@ export function InviteMemberInline({
           type="submit"
           disabled={
             inviting ||
-            savingMailSource ||
             !email.trim() ||
             !instanceUrl ||
             (!linkOnly && canEmail !== true)

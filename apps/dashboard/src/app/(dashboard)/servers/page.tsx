@@ -141,7 +141,7 @@ function ServerInventoryPage() {
           id: s.id,
           name: s.name || s.sshHost || s.id,
           cloudResource: s.cloudResource,
-          host: s.connection === "oblien" ? "Oblien VM" : s.sshHost ?? "",
+          host: s.connection === "oblien" ? "VM" : s.sshHost ?? "",
           port: s.sshPort ?? 22,
           user: s.sshUser ?? "root",
           auth: (s.sshAuthMethod as "key" | "password" | null) ?? null,
@@ -378,7 +378,7 @@ function ServerInventoryPage() {
           <h1 className="text-2xl font-medium text-foreground/80" style={{ letterSpacing: "-0.2px" }}>
             {t.servers.list.title}
           </h1>
-          <p className="text-sm text-muted-foreground/70 mt-1">{selfHosted ? t.servers.list.subtitle : "Your infrastructure, managed from OpenShip Cloud."}</p>
+          <p className="text-sm text-muted-foreground/70 mt-1">{t.servers.list.subtitle}</p>
         </div>
         <div className="flex items-center gap-2">
         {activeTab === "servers" && <Button variant="ghost" size="icon" disabled={refreshing} aria-label={t.servers.networks.refresh} onClick={() => void fetchServers()}><UiIcon name="refresh" className={`size-4 ${refreshing ? "animate-spin" : ""}`} /></Button>}

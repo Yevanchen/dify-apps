@@ -11,7 +11,6 @@ import { Icon as UiIcon } from "@repo/ui/icons";
  */
 
 import { useCallback, useEffect, useState } from "react";
-import { changelogUrl } from "@repo/core";
 import { SettingsSection } from "./SettingsSection";
 import { SettingsToggleRow } from "./SettingsToggleRow";
 import { useUpdates } from "@/components/updates/useUpdates";
@@ -119,16 +118,6 @@ export function UpdatesTab() {
             description={t.settings.updates.notificationsDesc}
           />
         </div>
-
-        <a
-          href={changelogUrl()}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="mt-5 inline-flex items-center gap-1.5 text-[13px] font-medium text-foreground underline-offset-4 hover:underline"
-        >
-          <UiIcon name="external-link" className="size-3.5" />
-          {t.settings.updates.viewChangelog}
-        </a>
       </SettingsSection>
 
       {/* Security disclosure */}
@@ -140,11 +129,7 @@ export function UpdatesTab() {
         iconColor="text-success"
       >
         <p className="text-[13.5px] leading-relaxed text-muted-foreground">
-          {t.settings.updates.security1} <span className="font-medium text-foreground">{t.settings.updates.securityOnlyGithub}</span> {t.settings.updates.security2}
-          <a href="https://github.com/oblien/openship" target="_blank" rel="noopener noreferrer" className="text-foreground underline underline-offset-4">
-            github.com/oblien/openship
-          </a>
-          {t.settings.updates.security3} <span className="font-medium text-foreground">{t.settings.updates.securityPulls}</span> {t.settings.updates.security4}
+          {t.settings.updates.security1} <span className="font-medium text-foreground">{t.settings.updates.securityOnlyGithub}</span> {t.settings.updates.security2}{t.settings.updates.security3} <span className="font-medium text-foreground">{t.settings.updates.securityPulls}</span> {t.settings.updates.security4}
         </p>
       </SettingsSection>
     </div>

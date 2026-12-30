@@ -209,7 +209,7 @@ describe("project deletion completion", () => {
       await act(async () =>
         outcome.error ? request.reject(outcome.error) : request.resolve(outcome.result),
       );
-      expect(h.replace).toHaveBeenCalledExactlyOnceWith("/");
+      expect(h.replace).toHaveBeenCalledExactlyOnceWith("/apps");
       expect(h.invalidate).toHaveBeenCalledWith(["project-a"]);
       expect(h.sidebar).toHaveBeenCalledOnce();
     },
@@ -314,7 +314,7 @@ describe("project deletion completion", () => {
     await act(async () => vi.advanceTimersByTimeAsync(9000));
     expect(h.info).toHaveBeenCalledExactlyOnceWith("project-a");
     await act(async () => poll.reject(new ApiError(404, "Not Found", {})));
-    expect(h.replace).toHaveBeenCalledExactlyOnceWith("/");
+    expect(h.replace).toHaveBeenCalledExactlyOnceWith("/apps");
     expect(h.sidebar).toHaveBeenCalledOnce();
     await act(async () => vi.advanceTimersByTimeAsync(6000));
     expect(h.info).toHaveBeenCalledOnce();
@@ -334,7 +334,7 @@ describe("project deletion completion", () => {
       request.resolve({ ok: true });
       poll.reject(new ApiError(404, "Not Found", {}));
     });
-    expect(h.replace).toHaveBeenCalledExactlyOnceWith("/");
+    expect(h.replace).toHaveBeenCalledExactlyOnceWith("/apps");
     expect(h.sidebar).toHaveBeenCalledOnce();
   });
 });
@@ -394,7 +394,7 @@ it("follows AWS cleanup after the delete request times out and offers recovery i
   expect(host.textContent).toContain(baseDictionary.projects.delete.retryCleanup);
   h.info.mockRejectedValue(new ApiError(404, "Not Found", {}));
   await act(async () => vi.advanceTimersByTimeAsync(3000));
-  expect(h.replace).toHaveBeenCalledExactlyOnceWith("/");
+  expect(h.replace).toHaveBeenCalledExactlyOnceWith("/apps");
 });
 
 it("recognizes a completed deletion when its response was lost", async () => {
@@ -402,7 +402,7 @@ it("recognizes a completed deletion when its response was lost", async () => {
   h.info.mockRejectedValue(new ApiError(404, "Not Found", {}));
   await renderProject("project-a");
   await startDelete();
-  expect(h.replace).toHaveBeenCalledExactlyOnceWith("/");
+  expect(h.replace).toHaveBeenCalledExactlyOnceWith("/apps");
   expect(h.sidebar).toHaveBeenCalledOnce();
 });
 

@@ -69,10 +69,10 @@ const HELP_SECTION: NavSection = {
 /**
  * The Dify Apps control plane rail (Shape Up 1-month MVP, Option B — Zeabur-aligned).
  * Two sections, five entries — each 1:1 backed by a real OpenShip API/route:
- *   - Main: Apps (/projects, also / and /apps), Monitoring (/monitoring).
+ *   - Main: Apps (/apps, also / and /projects), Monitoring (/monitoring).
  *   - Infrastructure: Cloud providers (/providers), Servers (/servers), Backups (/backups).
  *
- * One-click databases/templates live under + New Project / project topology instead
+ * One-click databases/templates live under + New App / project topology instead
  * of a second rail tab. Low-frequency entries (CLI & MCP,
  * Settings, Audit log) live under the bottom-left account menu popover.
  *
@@ -87,7 +87,7 @@ export function getNavSections(
     {
       section: "main",
       items: [
-        { key: "apps", href: "/projects", icon: "project", alsoAt: ["/", "/apps"] },
+        { key: "apps", href: "/apps", icon: "project", alsoAt: ["/", "/projects"] },
         { key: "monitoring", href: "/monitoring", icon: "activity", alsoAt: ["/issues"] },
       ],
     },

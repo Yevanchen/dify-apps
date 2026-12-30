@@ -14,12 +14,11 @@ import { UnverifiedBadge } from "@/components/apps/UnverifiedBadge";
 import { AddCustomAppModal } from "@/components/apps/AddCustomAppModal";
 import { useI18n, interpolate } from "@/components/i18n-provider";
 import { useToast } from "@/context/ToastContext";
-import { HelpMenu } from "@/components/HelpMenu";
 
 /**
  * Create App — the one-click catalog. Clicking an app opens its clean, business-
  * only install wizard (/apps/new/<id>), which creates the project on confirm and
- * wraps the deploy. Flow apps (mail) hand off to their own wizard.
+ * wraps the deploy. The separate system mail setup is outside this catalog.
  */
 
 // Stable display order for the category tab bar; only categories actually
@@ -45,7 +44,13 @@ export function AppCatalog({ embedded = false }: { embedded?: boolean } = {}) {
   const loadCatalog = () =>
     appsApi
       .catalog()
-      .then((r) => setCatalog(r.data ?? []))
+      .then(({ data }) => {
+        const entries = (data ?? []).filter((app) => {
+          if (app.kind !== "flow") return true;
+          return app.id !== "mail" && !/^\/(?:emails|apps\/new\/mail)(?:[/?#]|$)/.test(app.flowHref ?? "");
+        });
+        setCatalog(entries);
+      })
       .catch((diagnosticFailure) => {
         observeCaughtError(diagnosticFailure, "dashboard/components/apps/AppCatalog");
       });
@@ -91,7 +96,7 @@ export function AppCatalog({ embedded = false }: { embedded?: boolean } = {}) {
 
   const install = (app: AppCatalogEntry) => {
     if (isLocked(app)) return;
-    // Flow apps (mail) own a bespoke wizard.
+    // Keep the controller-provided wizard for supported flow apps.
     if (app.kind === "flow" && app.flowHref) {
       router.push(app.flowHref);
       return;
@@ -146,7 +151,6 @@ export function AppCatalog({ embedded = false }: { embedded?: boolean } = {}) {
             <p className="mt-1 text-sm text-muted-foreground/70">{ap.catalogDescription}</p>
           </div>
         )}
-        {/* Add-custom button + the 3-dots menu (guide / support). */}
         <div className="ms-auto flex shrink-0 items-center gap-2">
           <button
             type="button"
@@ -155,23 +159,6 @@ export function AppCatalog({ embedded = false }: { embedded?: boolean } = {}) {
           >
             <UiIcon name="plus" className="size-4" /> {ap.addCustom || "Add custom"}
           </button>
-          {/* The shared help menu, with this page's own guide link on top —
-              so Support / Report issue / Docs read identically everywhere. */}
-          <HelpMenu
-            extraActions={[
-              {
-                id: "guide",
-                label: ap.howToAddApp || "How to add an app",
-                icon: <UiIcon name="book" className="size-4" />,
-                onClick: () =>
-                  window.open(
-                    "https://github.com/oblien/openship/tree/main/packages/core/src/apps",
-                    "_blank",
-                    "noopener,noreferrer",
-                  ),
-              },
-            ]}
-          />
         </div>
       </div>
 
@@ -259,7 +246,7 @@ export function AppCatalog({ embedded = false }: { embedded?: boolean } = {}) {
                     </div>
                     <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
                       {needsUpdate
-                        ? (ap.needsUpdateDesc || "Update your OpenShip instance to install this app.")
+                        ? (ap.needsUpdateDesc || "Update your Dify Apps instance to install this app.")
                         : (t.library as any)?.catalog?.apps?.[app.id] || app.description}
                     </p>
                   </div>

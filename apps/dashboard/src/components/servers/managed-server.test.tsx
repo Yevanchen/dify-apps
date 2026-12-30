@@ -131,21 +131,14 @@ it.each([1, 2])("defers explicit choice among %i connected servers until Deploy"
   expect(deploy).toHaveBeenCalledExactlyOnceWith(hosts[count - 1]!.id);
 });
 
-it("keeps confirmation blocked if linking the new target fails, then allows an explicit retry", async () => {
-  const local = { ...server, id: "connected", name: "Connected", managed: null };
-  h.list.mockResolvedValue({ servers: [local, { ...server, source: "cloud" }] });
-  h.connect.mockRejectedValueOnce(new Error("Could not connect"));
+it("deploys to the connected server without linking a managed destination on self-hosted", async () => {
+  h.list.mockResolvedValue({ servers: [connectedServer, { ...server, source: "cloud" }] });
   const deploy = vi.fn();
   await render(<FirstDeploy onDeploy={deploy} />, true);
   await clickDeploy();
-  await pickLastServer(currentDialog()!);
-  expect(currentDialog()?.querySelector('[role="alert"]')?.textContent).toContain("Could not connect");
-  expect(confirmButton().disabled).toBe(true);
-  expect(deploy).not.toHaveBeenCalled();
-  await act(async () => currentDialog()!.querySelector<HTMLButtonElement>('button[aria-haspopup="listbox"]')!.click());
-  await act(async () => document.querySelector<HTMLElement>('[role="option"]')!.click());
-  await act(async () => confirmButton().click());
-  expect(deploy).toHaveBeenCalledExactlyOnceWith("connected");
+  expect(currentDialog()).toBeNull();
+  expect(deploy).toHaveBeenCalledExactlyOnceWith(connectedServer.id);
+  expect(h.connect).not.toHaveBeenCalled();
 });
 
 it("deploys directly with a single ready default", async () => {
@@ -285,13 +278,19 @@ it.each(["railway", "vercel"] as const)(
     expect(h.ensure).not.toHaveBeenCalled();
   },
 );
-it.each([true, false])("uses an acquired server for catalog apps (self-hosted: %s)", async selfHosted => {
+it.each([true, false])("uses managed destinations only for hosted catalog apps (self-hosted: %s)", async selfHosted => {
   const changed = vi.fn(), ready = vi.fn();
   function Picker() {
     const [value, setValue] = useState<AppDestination | null>(null);
     return <AppDestinationPicker value={value} onReadyChange={ready} onChange={next => { changed(next); setValue(next); }} />;
   }
   await render(<Picker />, selfHosted);
+  if (selfHosted) {
+    expect(changed).not.toHaveBeenCalled();
+    expect(ready).toHaveBeenLastCalledWith(false);
+    expect(h.ensure).not.toHaveBeenCalled();
+    return;
+  }
   expect(changed).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
     deployTarget: "cloud", serverId: server.id, workspaceId: workspace.id,
   }));
@@ -469,47 +468,35 @@ it("keeps a saved binding readable without listing other servers", async () => {
   expect(ready).toHaveBeenLastCalledWith(true);
 });
 
-it("uses the existing verified link flow before selecting a discovered Cloud deployment server", async () => {
-  const pending = deferred<CloudWorkspaceSummary>();
-  h.list.mockResolvedValue({ servers: [{ ...server, source: "cloud" }] });
-  h.connect.mockReturnValueOnce(pending.promise);
-  const changed = vi.fn(), ready = vi.fn();
-  function Picker() {
-    const [value, setValue] = useState<AppDestination | null>(null);
-    return <AppDestinationPicker value={value} onReadyChange={ready} onChange={next => { changed(next); setValue(next); }} />;
-  }
-  await render(<Picker />, true);
-  expect(h.connect).toHaveBeenCalledExactlyOnceWith({ serverId: server.id });
-  expect(ready).toHaveBeenLastCalledWith(false);
-  expect(changed).not.toHaveBeenCalled();
-  const linked = { ...workspace, id: "linked-workspace", serverId: "linked-server" };
-  h.list.mockResolvedValue({ servers: [{ ...server, id: linked.serverId, source: "local", managed: linked,
-    cloudReference: { serverId: server.id, workspaceId: workspace.id } }] });
-  await act(async () => pending.resolve(linked));
-  expect(changed).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ deployTarget: "cloud", serverId: linked.serverId, workspaceId: linked.id }));
-  expect(ready).toHaveBeenLastCalledWith(true);
+it("ignores a stale cloud query and only offers connected servers on self-hosted", async () => {
+  h.list.mockResolvedValue({ servers: [
+    { ...server, source: "cloud" }, { ...server, id: "linked", source: "local" },
+    { ...server, id: "vm", managed: null, connection: "oblien" }, connectedServer,
+  ] });
+  const changed = vi.fn();
+  await render(<ServerSelector forDeployment destinationKind="cloud" onSelect={changed} />, true);
+  expect(changed).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: connectedServer.id }));
+  expect(host.textContent).not.toContain(server.name);
+  expect(h.connect).not.toHaveBeenCalled();
   expect(h.ensure).not.toHaveBeenCalled();
 });
 
-it("shows a saved Cloud destination through its local alias without making another link", async () => {
-  h.list.mockResolvedValue({ servers: [{ ...server, id: "linked-server", source: "local", cloudReference: { serverId: server.id, workspaceId: workspace.id } }] });
-  const ready = vi.fn();
-  await render(<ServerSelector value={server.id} forDeployment onSelect={vi.fn()} onReadyChange={ready} />, true);
-  expect(host.textContent).toContain("Production");
-  expect(ready).toHaveBeenLastCalledWith(true);
+it("keeps a saved target readable without attempting to reconnect it on self-hosted", async () => {
+  await render(<ServerSelector readOnly value={server.id} selectedName={workspace.name ?? "Production"} onSelect={vi.fn()} />, true);
+  expect(host.textContent).toContain(workspace.name);
+  expect(h.list).not.toHaveBeenCalled();
   expect(h.connect).not.toHaveBeenCalled();
 });
 
-it("ignores a pending server selection completed after switching the Cloud account", async () => {
-  const pending = deferred<CloudWorkspaceSummary>(), changed = vi.fn();
-  h.list.mockResolvedValue({ servers: [{ ...server, source: "cloud" }] });
-  h.connect.mockReturnValueOnce(pending.promise);
+it("ignores a pending destination list completed after switching account", async () => {
+  const pending = deferred<{ servers: ServerDetail[] }>(), changed = vi.fn();
+  h.list.mockReturnValueOnce(pending.promise);
   await render(<CloudResourceContext.Provider value="account-a"><ServerSelector forDeployment onSelect={changed} /></CloudResourceContext.Provider>, true);
   h.list.mockResolvedValue({ servers: [] });
   await render(<CloudResourceContext.Provider value="account-b"><ServerSelector forDeployment onSelect={changed} /></CloudResourceContext.Provider>, true);
-  await act(async () => pending.resolve({ ...workspace, id: "previous-workspace", serverId: "previous-server" }));
+  await act(async () => pending.resolve({ servers: [connectedServer] }));
   expect(changed).not.toHaveBeenCalled();
-  expect(host.textContent).not.toContain("Production");
+  expect(host.textContent).not.toContain(connectedServer.name);
 });
 
 function Actions({ initial = workspace }: { initial?: CloudWorkspaceSummary }) {

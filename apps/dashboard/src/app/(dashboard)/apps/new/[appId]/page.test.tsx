@@ -693,6 +693,18 @@ it.each([
   }));
 });
 
+it("keeps an old cloud draft free of pricing actions on a self-hosted controller", async () => {
+  h.info.mockResolvedValue({ data: { project: { slug: "saved-app", deployTarget: "cloud", serverId: "managed-host", workspaceId: "legacy" } } });
+  h.hostFit.mockResolvedValue({ data: {
+    minResources: null, capacity: { cpuCores: 0, memoryMb: 0, source: "unknown" },
+    fit: { ok: true }, cloud: { status: "upgrade", message: "Limited by plan" },
+  } });
+  await renderApp({ cloud: false, draft: true });
+  expect(container.textContent).not.toContain("Upgrade plan");
+  expect(container.textContent).not.toContain("Limited by plan");
+  expect(h.showCloudPricing).not.toHaveBeenCalled();
+});
+
 it("opens deployment pricing from the upgrade action without leaving app setup", async () => {
   const capacity = {
     minResources: null,

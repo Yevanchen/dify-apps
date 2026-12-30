@@ -43,24 +43,20 @@ export default function GlobalError({
                     padding:10px 20px; font:inherit; font-size:14px; font-weight:500; cursor:pointer; }
           .ge-btn:hover { opacity:0.85; }
           .ge-code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:11px; opacity:0.4; margin:24px 0 0; }
-          .ge-links { display:flex; align-items:center; justify-content:center; gap:16px; margin-top:24px; font-size:12px; }
-          .ge-links a { color:inherit; opacity:0.6; text-decoration:none; }
-          .ge-links a:hover { opacity:1; }
-          .ge-dot { width:4px; height:4px; border-radius:999px; background:currentColor; opacity:0.25; }
         `}</style>
       </head>
       <body>
         <div className="ge-wrap">
           <div className="ge-brand">
             <div className="ge-mark" aria-hidden="true" />
-            <span className="ge-name">OpenShip</span>
+            <span className="ge-name">Dify Apps</span>
           </div>
 
-          <h1 className="ge-title">OpenShip couldn&rsquo;t start</h1>
+          <h1 className="ge-title">Dify Apps couldn&rsquo;t start</h1>
           <p className="ge-body">
             The dashboard failed to load. Your deployments and containers keep
             running — this is only the control panel. Try again, and if it
-            persists, restart OpenShip.
+            persists, restart Dify Apps.
           </p>
 
           <button type="button" className="ge-btn" onClick={() => reset()}>
@@ -68,20 +64,6 @@ export default function GlobalError({
           </button>
 
           {error?.digest && <p className="ge-code">Ref {error.digest}</p>}
-
-          <div className="ge-links">
-            <a href="https://openship.io/docs" target="_blank" rel="noopener noreferrer">
-              Documentation
-            </a>
-            <span className="ge-dot" aria-hidden="true" />
-            <a
-              href="https://github.com/oblien/openship/issues"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Report an issue
-            </a>
-          </div>
         </div>
       </body>
     </html>

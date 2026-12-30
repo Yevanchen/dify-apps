@@ -12,11 +12,11 @@ import { sshServerProviders, sshServerSetupHref } from "./ssh-server-providers";
 
 const fromServers = new URLSearchParams({ from: "servers" });
 const links = [
-  ...VM_PROVIDER_IDS.map((id) => {
+  ...VM_PROVIDER_IDS.filter((id) => id !== "oblien").map((id) => {
     const provider = CLOUD_ACCOUNTS[id];
     return {
       id,
-      label: "shortName" in provider ? provider.shortName : provider.label,
+      label: provider.shortName,
       title: provider.label,
       href: providerComputeHref(id, fromServers),
     };

@@ -12,8 +12,8 @@
     "language": "言語"
   },
   "choose": {
-    "title": "OpenShip へようこそ",
-    "subtitle": "OpenShip の実行方法を選択してください。どちらを選んでもすべての機能をご利用いただけます。いつでも切り替え可能です。",
+    "title": "Dify Apps へようこそ",
+    "subtitle": "Dify Apps の実行方法を選択してください。どちらを選んでもすべての機能をご利用いただけます。いつでも切り替え可能です。",
     "cloud": {
       "name": "OpenShip Cloud",
       "desc": "インフラ、アップデート、バックアップはすべて当社が管理します。サインインするだけですぐにデプロイを開始できます。",
@@ -25,7 +25,7 @@
     "or": "または",
     "selfhost": {
       "name": "セルフホスト",
-      "desc": "OpenShip をご自身のハードウェアで実行します。リモートサーバーに接続するか、このマシンを利用できます。",
+      "desc": "Dify Apps をご自身のハードウェアで実行します。リモートサーバーに接続するか、このマシンを利用できます。",
       "perk1": "データを完全に自己管理",
       "perk2": "リモートサーバーまたはこの Mac",
       "perk3": "残りは当社にお任せ",
@@ -35,13 +35,13 @@
     "skip": "今はスキップ"
   },
   "selfhost": {
-    "title": "OpenShip をどこで実行しますか？",
-    "subtitleLine1": "OpenShip プラットフォームをインストールする場所を選択してください。",
+    "title": "Dify Apps をどこで実行しますか？",
+    "subtitleLine1": "Dify Apps プラットフォームをインストールする場所を選択してください。",
     "subtitleLine2": "どちらを選んでも、完全なコントロールとデータの自己管理が可能です。",
     "local": {
       "title": "このマシン",
       "badge": "ベータ",
-      "desc": "OpenShip をここに直接インストールします。SSH やリモート設定は不要です",
+      "desc": "Dify Apps をここに直接インストールします。SSH やリモート設定は不要です",
       "comingSoon": "ローカルインストールは近日公開予定です。",
       "comingSoonDesc": "現時点では、Docker がインストールされた任意の Linux サーバーでセルフホストできます。"
     },
@@ -61,7 +61,7 @@
     "methodPassword": "パスワード",
     "methodKey": "SSH キー",
     "methodAgent": "エージェント",
-    "agentHint": "VSCode のように、このマシンの SSH エージェントを使用して接続します。パスワードやキーは不要です。OpenShip を実行しているホストが、すでにこのサーバーへのアクセス権（ssh-agent に読み込まれたキー）を持っている必要があります。",
+    "agentHint": "VSCode のように、このマシンの SSH エージェントを使用して接続します。パスワードやキーは不要です。Dify Apps を実行しているホストが、すでにこのサーバーへのアクセス権（ssh-agent に読み込まれたキー）を持っている必要があります。",
     "passwordLabel": "パスワード",
     "passwordPlaceholder": "サーバーのパスワード",
     "keyPathLabel": "キーのパス",
@@ -85,7 +85,7 @@
     "subtitle": "Webhook、SSL、公開アクセスのために、サーバーがインターネットから到達可能である必要があります。",
     "providers": {
       "edge": {
-        "title": "OpenShip Edge",
+        "title": "Dify Apps Edge",
         "desc": "設定不要。自動 SSL、高可用性、DDoS 保護をすべて標準搭載しています。",
         "badge": "推奨"
       },
@@ -102,7 +102,7 @@
     "ngrokTokenLabel": "ngrok 認証トークン",
     "cloudflarePlaceholder": "トンネルトークンを貼り付けてください",
     "ngrokPlaceholder": "ngrok 認証トークンを貼り付けてください",
-    "edgeHint": "OpenShip Edge を利用するには OpenShip アカウントが必要です。続行するにはサインインしてください。",
+    "edgeHint": "Dify Apps Edge を利用するには Dify Apps アカウントが必要です。続行するにはサインインしてください。",
     "signInContinue": "サインインして続ける"
   },
   "preferences": {
@@ -136,7 +136,7 @@
     "couldNotStartAuthMsg": "デスクトップ認証フローを開始できませんでした。",
     "authFailedMsg": "もう一度お試しいただき、ブラウザでサインインを完了してください。",
     "completingSignIn": "サインインを完了しています…",
-    "returningToOpenship": "OpenShip に戻っています",
+    "returningToOpenship": "Dify Apps に戻っています",
     "redirectingCloud": "OpenShip Cloud にリダイレクトしています…",
     "newTabSignIn": "新しいタブでサインインを完了します",
     "couldNotSaveTitle": "設定を保存できませんでした",

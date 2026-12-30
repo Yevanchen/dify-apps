@@ -657,7 +657,7 @@ describe("simple backup presets", () => {
     expect(document.body.textContent).toContain(w.encryptionHint);
     expect(w.encryptionHint).toContain("organizationId");
     expect(w.encryptionHint).toContain("object keys");
-    expect(w.encryptionHint).toContain("OpenShip Cloud");
+    expect(w.encryptionHint).not.toContain("OpenShip");
     expect(document.body.textContent).not.toContain("BETTER_AUTH_SECRET");
   });
 

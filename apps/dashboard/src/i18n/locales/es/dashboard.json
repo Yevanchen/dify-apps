@@ -61,7 +61,7 @@
     "support": "Soporte",
     "scale": "Escalado",
     "home": "Inicio",
-    "new-project": "Nuevo proyecto",
+    "new-project": "Nueva app",
     "projects": "Proyectos",
     "deployments": "Despliegues",
     "issues": "Monitoreo",
@@ -154,7 +154,7 @@
       "addCustom": "Añadir personalizada",
       "howToAddApp": "Cómo añadir una aplicación",
       "removeCustomApp": "Eliminar aplicación personalizada",
-      "needsUpdateDesc": "Actualiza tu instancia de OpenShip para instalar esta aplicación.",
+      "needsUpdateDesc": "Actualiza tu instancia de Dify Apps para instalar esta aplicación.",
       "needsUpdateBadge": "Requiere actualización",
       "needsVersionBadge": "Requiere v{version}",
       "removedToast": "Se eliminó \"{name}\".",
@@ -172,19 +172,19 @@
       }
     },
     "projects": {
-      "title": "Proyectos",
+      "title": "Apps",
       "description": "Despliega y gestiona tus aplicaciones con facilidad",
-      "createButton": "Crear proyecto",
+      "createButton": "Nueva app",
       "stats": {
         "totalProjects": "Total de proyectos",
         "liveNow": "En vivo ahora",
         "avgPerDay": "Promedio por día",
         "successRate": "Tasa de éxito"
       },
-      "searchPlaceholder": "Buscar proyectos...",
+      "searchPlaceholder": "Buscar apps…",
       "pinnedProjects": "Proyectos fijados",
       "otherProjects": "Otros proyectos",
-      "noResultsFound": "No se encontraron proyectos que coincidan con \"{query}\"",
+      "noResultsFound": "No se encontraron apps para «{query}»",
       "emptyState": {
         "title": "Comienza tu primer proyecto",
         "description": "Importa un repositorio de Git, usa una plantilla o despliega desde la CLI. Tus proyectos aparecerán aquí.",
@@ -342,6 +342,8 @@
     "guardrailAudit": "Registro de auditoría completo",
     "guardrailAuditDesc": "Se registra cada despliegue, token y cambio de configuración.",
     "guardrailOn": "Activo",
-    "viewAudit": "Abrir registro de auditoría"
+    "viewAudit": "Abrir registro de auditoría",
+    "forwardAuthHint": "Hasta que esté disponible el inicio de sesión único de Dify Portal, configura ForwardAuth mediante la API o variables de entorno.",
+    "selfHostedDeployment": "Para despliegues autohospedados, elige un servidor conectado y un dominio personalizado."
   }
 }

@@ -16,7 +16,8 @@ import { FolderUpload } from "./components/FolderUpload";
 import { UrlImport } from "./components/UrlImport";
 import { RepositoryAccounts } from "./components/RepositoryAccounts";
 import { PageContainer } from "@/components/ui/PageContainer";
-import { HelpMenu } from "@/components/HelpMenu";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import { MigrationWizard } from "@/components/migration/MigrationWizard";
 import { useI18n } from "@/components/i18n-provider";
 import { AppCatalog } from "@/components/apps/AppCatalog";
@@ -92,7 +93,7 @@ export function LibraryContent() {
 
   // Every installation accepts source folders without a Git connection.
   const tabs: TabItem[] = [
-    { key: "apps", label: t.dashboard.pages.apps.title, icon: "grid" },
+    { key: "apps", label: t.library.page.tabs.templates, icon: "grid" },
     { key: "repositories", label: connection.connections.length > 1 ? t.library.page.tabs.repositories : connection.definition.name, icon: connection.connections.length > 1 ? "git-branch" : connection.icon },
     { key: "folder", label: t.library.page.tabs.folder, icon: "folder-out" },
     ...(!selfHosted
@@ -104,9 +105,6 @@ export function LibraryContent() {
   return (
     <PageContainer>
       {/* ── Header ───────────────────────────────────────────── */}
-      {/* No primary action here (the tabs below are the action), so the shared ⋮
-          help menu sits alone at the title's trailing edge — level with the
-          heading, matching the Projects / Apps headers. */}
       <div className="mb-6 flex items-start justify-between gap-4">
         <div className="min-w-0">
           <h1
@@ -117,7 +115,12 @@ export function LibraryContent() {
           </h1>
           <p className="text-sm text-muted-foreground/70 mt-1">{t.library.page.subtitle}</p>
         </div>
-        <HelpMenu className="shrink-0" />
+        <Button asChild variant="secondary" size="sm" className="shrink-0">
+          <Link href="/settings?tab=mcp">
+            <UiIcon name="terminal" className="size-4 text-muted-foreground" />
+            {t.dashboard.nav.sections.cliMcp}
+          </Link>
+        </Button>
       </div>
 
       {/* ── Tabs ─────────────────────────────────────────────── */}

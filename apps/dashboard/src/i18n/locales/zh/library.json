@@ -1,15 +1,15 @@
 {
   "ghCliConsent": {
     "title": "读取你的仓库？",
-    "body": "OpenShip 可以使用你已登录的 gh CLI 列出你的 GitHub 仓库。",
-    "bodyWithLogin": "OpenShip 可以使用以 @{login} 登录的 gh CLI 列出你的 GitHub 仓库。",
+    "body": "Dify Apps 可以使用你已登录的 gh CLI 列出你的 GitHub 仓库。",
+    "bodyWithLogin": "Dify Apps 可以使用以 @{login} 登录的 gh CLI 列出你的 GitHub 仓库。",
     "pointNoCloud": "不会向云端发送任何内容 — 列表绝不离开此机器。",
     "pointDesktopOnly": "仅在桌面应用中运行，使用你本地的 gh 认证。",
     "pointReadOnly": "只读：仅列出仓库以便你选择一个进行部署。",
     "allow": "允许"
   },
   "page": {
-    "title": "新建项目",
+    "title": "新建应用",
     "subtitle": "部署应用或导入你自己的项目。",
     "tabs": {
       "repositories": "代码仓库",
@@ -38,7 +38,7 @@
     },
     "default": {
       "title": "连接 {provider} 以部署",
-      "descSelfHosted": "选择 OpenShip 访问你的仓库的方式。",
+      "descSelfHosted": "选择 Dify Apps 访问你的仓库的方式。",
       "descSaas": "关联你的 GitHub 账户，即可浏览仓库并在每次推送时部署。",
       "recommended": "推荐",
       "cloudApp": "OpenShip Cloud App",
@@ -50,7 +50,7 @@
       "useGhCli": "使用 gh CLI",
       "connecting": "连接中…",
       "manual": "手动 GitHub 连接",
-      "manualDesc": "在设置中配置 — 您自己的 GitHub App/OAuth，或此实例的 gh CLI。无需 OpenShip 账户。",
+      "manualDesc": "在设置中配置 — 您自己的 GitHub App/OAuth，或此实例的 gh CLI。无需 Dify Apps 账户。",
       "manualCta": "在设置中配置",
       "byoc": "SSH 密钥或访问令牌",
       "byocDesc": "使用您自己的凭据 — 每个服务器的部署密钥或令牌。无需登录。",
@@ -68,7 +68,7 @@
       "failed": "无法连接此安装。",
       "tryAgain": "重新开始",
       "successTitle": "GitHub 已连接",
-      "successDescription": "仓库访问已就绪，可以返回 OpenShip。",
+      "successDescription": "仓库访问已就绪，可以返回 Dify Apps。",
       "errorTitle": "GitHub 连接需要处理",
       "returnToApp": "返回资源库"
     },
@@ -106,7 +106,7 @@
     "inspectZip": "检查 ZIP",
     "tooLarge": "每次最多上传 100,000 个文件，总大小不超过 300 MB。",
     "dropTitle": "拖入你的项目文件夹或点击浏览",
-    "dropSubtitle": "OpenShip 会自动检测项目配置，你可以在部署前确认。",
+    "dropSubtitle": "Dify Apps 会自动检测项目配置，你可以在部署前确认。",
     "filesSingular": "{count} 个文件",
     "filesPlural": "{count} 个文件",
     "clearSelection": "清除选择",
@@ -203,7 +203,7 @@
     "public": "公开",
     "private": "私有",
     "connection": "连接",
-    "openshipGithubApp": "OpenShip GitHub App",
+    "openshipGithubApp": "GitHub App",
     "connected": "已连接",
     "notConnected": "未连接",
     "ghCli": "gh CLI",

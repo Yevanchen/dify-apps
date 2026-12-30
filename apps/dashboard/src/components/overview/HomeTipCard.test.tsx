@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import HomeTipCard from "./HomeTipCard";
+import { PRODUCT_TIPS } from "./home-tips";
 
 vi.mock("@repo/ui/icons", () => ({ Icon: () => null }));
 vi.mock("next/link", () => ({
@@ -56,4 +57,10 @@ describe("HomeTipCard (#947)", () => {
 
     expect(container.querySelector("a")?.getAttribute("href")).toBe("/library");
   });
+});
+
+it("keeps quick tips on the unified app and import routes", () => {
+  expect(PRODUCT_TIPS.find(tip => tip.id === "apps")?.href).toBe("/library");
+  expect(PRODUCT_TIPS.find(tip => tip.id === "envVars")?.href).toBe("/apps");
+  expect(PRODUCT_TIPS.some(tip => ["/jobs", "/emails", "/apps/new"].includes(tip.href))).toBe(false);
 });

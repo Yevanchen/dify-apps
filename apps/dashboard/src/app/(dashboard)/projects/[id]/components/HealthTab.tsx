@@ -14,7 +14,6 @@ import { Icon as UiIcon, type IconName } from "@repo/ui/icons";
  */
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import { projectsApi, type ServiceIncidentRow } from "@/lib/api/projects";
 import { useProjectSettings } from "@/context/ProjectSettingsContext";
 import { useI18n, interpolate } from "@/components/i18n-provider";
@@ -125,11 +124,7 @@ export function HealthTab() {
             watch being off means nothing can ever appear, and an unreachable box
             means the watcher froze every row it has for this project. */}
         {!watching && (
-          <Banner tone="warning" icon={"warning"} title={c.watchOffTitle} body={c.watchOffBody}>
-            <Link href="/jobs" className="font-medium underline underline-offset-2">
-              {c.watchOffCta}
-            </Link>
-          </Banner>
+          <Banner tone="warning" icon="warning" title={c.watchOffTitle} body={c.watchOffBody} />
         )}
         {serverUnreachable && (
           <Banner
@@ -274,13 +269,11 @@ function Banner({
   icon: Icon,
   title,
   body,
-  children,
 }: {
   tone: "warning" | "danger";
   icon: IconName;
   title: string;
   body: string;
-  children?: React.ReactNode;
 }) {
   const cls =
     tone === "danger"
@@ -292,7 +285,6 @@ function Banner({
       <div className="min-w-0 text-xs">
         <p className="font-semibold">{title}</p>
         {body && <p className="mt-0.5 opacity-90">{body}</p>}
-        {children && <p className="mt-1">{children}</p>}
       </div>
     </div>
   );

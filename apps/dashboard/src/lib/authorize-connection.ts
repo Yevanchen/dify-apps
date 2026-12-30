@@ -45,7 +45,7 @@ async function waitForProviderReturn(
         unsubscribe = onDesktopReturn(({ state, code }) => {
           if (state !== grant.state) return;
           if (code) resolve({ code });
-          else reject(new Error("Authorization was cancelled. Connect again from OpenShip."));
+          else reject(new Error("Authorization was cancelled. Connect again from Dify Apps."));
         });
       }
       Promise.resolve(handle.navigate(grant.url)).catch(reject);
@@ -70,7 +70,7 @@ export async function authorizeConnection(
   const desktop = window.desktop?.isDesktop;
   const onDesktopReturn = window.desktop?.onConnectionCallback;
   if (desktop && !onDesktopReturn)
-    throw new Error("Update OpenShip Desktop to connect through the browser, or use an API token.");
+    throw new Error("Update Dify Apps Desktop to connect through the browser, or use an API token.");
   // Reserve the browser popup synchronously under the submit gesture.
   const handle = openAuthWindow();
   if (handle.blocked) throw new Error("Allow a popup to connect this platform.");

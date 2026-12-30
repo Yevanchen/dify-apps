@@ -30,16 +30,6 @@ export function ServerEmptyState({
           {copy.addThisMachine}
         </Button>
       )}
-      <Button asChild variant="ghost" size="sm">
-        <a
-          href="https://openship.io/docs/guides/custom-servers"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          {copy.seeDocs}
-          <Icon name="external-link" aria-hidden="true" />
-        </a>
-      </Button>
     </IllustratedEmptyState>
   );
 }

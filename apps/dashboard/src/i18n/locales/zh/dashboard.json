@@ -61,7 +61,7 @@
     "support": "支持",
     "scale": "扩缩容",
     "home": "首页",
-    "new-project": "新建项目",
+    "new-project": "新建应用",
     "projects": "项目",
     "deployments": "部署",
     "issues": "监控",
@@ -137,7 +137,7 @@
       "cancel": "取消",
       "install": "安装",
       "installing": "正在安装…",
-      "comingSoon": "即将推出",
+      "comingSoon": "即将上线",
       "configTitle": "配置 {app}",
       "nameLabel": "名称",
       "categories": {
@@ -154,7 +154,7 @@
       "addCustom": "添加自定义",
       "howToAddApp": "如何添加应用",
       "removeCustomApp": "删除自定义应用",
-      "needsUpdateDesc": "更新您的 OpenShip 实例以安装此应用。",
+      "needsUpdateDesc": "更新您的 Dify Apps 实例以安装此应用。",
       "needsUpdateBadge": "需要更新",
       "needsVersionBadge": "需要 v{version}",
       "removedToast": "已删除 \"{name}\"。",
@@ -172,19 +172,19 @@
       }
     },
     "projects": {
-      "title": "项目",
+      "title": "应用",
       "description": "轻松部署和管理你的应用",
-      "createButton": "创建项目",
+      "createButton": "新建应用",
       "stats": {
         "totalProjects": "项目总数",
         "liveNow": "当前运行",
         "avgPerDay": "日均",
         "successRate": "成功率"
       },
-      "searchPlaceholder": "搜索项目…",
+      "searchPlaceholder": "搜索应用…",
       "pinnedProjects": "已置顶的项目",
       "otherProjects": "其他项目",
-      "noResultsFound": "未找到与 \"{query}\" 匹配的项目",
+      "noResultsFound": "未找到与“{query}”匹配的应用",
       "emptyState": {
         "title": "开始你的第一个项目",
         "description": "导入 Git 仓库、使用模板，或从 CLI 部署。你的项目将显示在这里。",
@@ -342,6 +342,8 @@
     "guardrailAudit": "完整审计轨迹",
     "guardrailAuditDesc": "每次部署、令牌和配置变更都有记录。",
     "guardrailOn": "已启用",
-    "viewAudit": "打开审计日志"
+    "viewAudit": "打开审计日志",
+    "forwardAuthHint": "Dify Portal 单点登录上线前，请通过 API 或环境变量配置 ForwardAuth。",
+    "selfHostedDeployment": "自托管部署请使用已连接的服务器和自定义域名。"
   }
 }

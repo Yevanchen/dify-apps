@@ -30,6 +30,8 @@ vi.mock("@/components/billing/CloudDeployPlanModal", () => ({
     return <div>Plan comparison</div>;
   },
 }));
+const platform = vi.hoisted(() => ({ hosted: true }));
+vi.mock("@/hooks/useHostedServices", () => ({ useHostedServices: () => platform.hosted }));
 let root: Root;
 let dialogRoot: Root | null;
 let host: HTMLDivElement;
@@ -38,6 +40,7 @@ const copy = baseDictionary.deployments.resourceGuidance;
 const start = new Date("2026-10-19T12:00:00Z");
 
 beforeEach(() => {
+  platform.hosted = true;
   vi.clearAllMocks();
   vi.useFakeTimers();
   vi.setSystemTime(start);
@@ -207,4 +210,11 @@ it("closes the old capacity dialog when the attempt changes", async () => {
   deployment.state.deploymentId = "another-attempt";
   await render();
   expect(h.hide).toHaveBeenCalledWith("modal");
+});
+
+it("suppresses plan promotions for self-hosted deployments", async () => {
+  platform.hosted = false;
+  await render();
+  expect(host.textContent).toBe("");
+  expect(host.querySelector("button")).toBeNull();
 });

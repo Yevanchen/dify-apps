@@ -1,6 +1,5 @@
 "use client";
 
-import { Icon as UiIcon } from "@repo/ui/icons";
 
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -9,11 +8,6 @@ import { cn } from "@/lib/utils";
 
 /**
  * Branded shell for the app's dead-end screens (crash boundary, API unreachable).
- *
- * Built in the same theme-variable language as `not-found-view.tsx` so all three
- * dead ends read as one family, and — unlike the bare centered text they replace —
- * it keeps the Openship brand mark and a way out (docs / GitHub), because these
- * are exactly the screens where a self-hoster is stuck and needs a next step.
  *
  * Callers own the full-height centering wrapper, matching NotFoundView.
  */
@@ -100,9 +94,6 @@ export function ErrorView({
   code,
   codeLabel,
   actions,
-  docsHref = "https://openship.io/docs",
-  docsLabel,
-  githubLabel,
 }: {
   variant: "crash" | "offline";
   /** Product name for the brand lockup (localized by the caller). */
@@ -115,9 +106,6 @@ export function ErrorView({
   code?: string;
   codeLabel?: string;
   actions: ErrorAction[];
-  docsHref?: string;
-  docsLabel: string;
-  githubLabel: string;
 }) {
   return (
     <div className="mx-auto flex w-full max-w-md flex-col items-center text-center">
@@ -175,29 +163,6 @@ export function ErrorView({
           {code}
         </p>
       )}
-
-      {/* Escape hatches. These screens are where a self-hoster is most stuck, so
-          docs + the issue tracker are one click away. */}
-      <div className="mt-6 flex items-center gap-5 text-xs text-muted-foreground/60">
-        <a
-          href={docsHref}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="transition-colors hover:text-foreground"
-        >
-          {docsLabel}
-        </a>
-        <span aria-hidden className="size-1 rounded-full bg-muted-foreground/30" />
-        <a
-          href="https://github.com/oblien/openship/issues"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 transition-colors hover:text-foreground"
-        >
-          <UiIcon name="github" className="size-3.5" />
-          {githubLabel}
-        </a>
-      </div>
     </div>
   );
 }

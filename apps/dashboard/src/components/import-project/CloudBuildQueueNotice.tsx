@@ -1,5 +1,6 @@
 "use client";
 
+import { useHostedServices } from "@/hooks/useHostedServices";
 import { useEffect, useRef } from "react";
 import type { CloudBuildQueueStatus } from "@/context/deployment/types";
 import { useModal } from "@/context/ModalContext";
@@ -22,9 +23,10 @@ export function CloudBuildQueueNotice({ queue }: { queue: CloudBuildQueueStatus 
   );
 
   const reason = copy[queue.reason];
-  const canComparePlans =
+  if (!useHostedServices()) return null;
+  const canComparePlans = (
     queue.reason === "resources" ||
-    (queue.reason === "concurrency" && queue.simultaneousBuilds !== null);
+    (queue.reason === "concurrency" && queue.simultaneousBuilds !== null));
 
   function viewPlans() {
     if (modal.current) return;

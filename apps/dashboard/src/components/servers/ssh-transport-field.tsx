@@ -26,7 +26,8 @@ export function SshTransportField({ value, onChange, disabled }: {
         onChange={onChange}
         options={[
           { value: "direct", label: copy.direct, icon: <Icon name="server" className="size-4 text-muted-foreground" /> },
-          { value: "cloudflare", label: "Cloudflare Access", icon: <Icon name="cloud" className="size-4 text-warning" /> },
+          { value: "cloudflare", label: "Cloudflare Access", icon: <Icon name="cloud" className="size-4 text-muted-foreground" /> },
+          { value: "tunnel", label: copy.tunnel, icon: <Icon name="network" className="size-4 text-muted-foreground" /> },
         ]}
       />
       {value === "cloudflare" && (

@@ -49,7 +49,7 @@ function Harness() {
     {plan.dialog}
   </>;
 }
-const render = () => act(async () => root.render(<Harness />));
+const render = () => act(async () => root.render(<PlatformProvider selfHosted={false}><Harness /></PlatformProvider>));
 const open = async () => { await render(); await click("Add server"); };
 const dialog = () => document.querySelector('[role="dialog"]');
 const form = () => host.querySelector('form[aria-label="Server connection"]');
@@ -334,5 +334,13 @@ it("resumes server setup after an explicit trial activation without opening chec
   expect(h.startTrial).toHaveBeenCalledOnce();
   expect(h.purchase).not.toHaveBeenCalled();
   expect(h.proceed).toHaveBeenCalledOnce();
+  expect(dialog()).toBeNull();
+});
+
+it("continues server setup without a billing check on self-hosted installations", async () => {
+  await act(async () => root.render(<PlatformProvider selfHosted><Harness /></PlatformProvider>));
+  await click("Add server");
+  expect(h.proceed).toHaveBeenCalledOnce();
+  expect(h.get).not.toHaveBeenCalled();
   expect(dialog()).toBeNull();
 });

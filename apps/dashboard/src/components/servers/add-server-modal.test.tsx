@@ -9,10 +9,17 @@ import { ModalProvider } from "@/context/ModalContext";
 import { baseDictionary } from "@/i18n";
 
 const api = vi.hoisted(() => ({
+  payments: vi.fn(),
   list: vi.fn(),
   createServer: vi.fn(),
   createDestination: vi.fn(),
   toast: vi.fn(),
+}));
+vi.mock("@/components/billing/PendingCheckoutsContext", () => ({
+  DashboardPaymentsProvider: ({ children }: { children: ReactNode }) => {
+    api.payments();
+    return children;
+  },
 }));
 vi.mock("@/context/GitContext", () => ({ GitConnectionsProvider: ({ children }: { children: React.ReactNode }) => children }));
 vi.mock("@/lib/api/credentials", () => ({ credentialsApi: { providers: async () => ({ data: [] }), list: async () => ({ data: [] }) } }));
@@ -144,6 +151,8 @@ describe("add server from backup destination (#836)", () => {
     "saves and selects the new server without losing the %s destination form",
     async (view) => {
       await open(view);
+      expect(api.payments).not.toHaveBeenCalled();
+      expect(document.body.textContent).not.toContain(baseDictionary.servers.acquire.managed.label);
       await fillServer();
       await click(form.saveServer);
       expect(api.createServer).toHaveBeenCalledExactlyOnceWith(

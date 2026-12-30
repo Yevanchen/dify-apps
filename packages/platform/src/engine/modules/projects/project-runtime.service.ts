@@ -11,7 +11,7 @@ import type { ProjectRuntimeLogsInput } from "@repo/contracts";
 import { roleLogContainerId } from "./project-roles";
 import { repos, type Deployment } from "@repo/db";
 import { createSecretStreamRedactor } from "@repo/core";
-import { deploymentLogSecrets } from "../../lib/encryption";
+import { deploymentLogSecrets, type LogService } from "../../lib/encryption";
 import { AppError, NotFoundError, ValidationError, safeErrorMessage, isProviderManagedRelease } from "@repo/core";
 import { checkEdge, edgeProxy } from "@repo/adapters";
 import type { LogEntry, ImportedSite, RuntimeAdapter } from "@repo/adapters";
@@ -46,9 +46,9 @@ function safeLogEntry(entry: LogEntry, message: string): LogEntry {
   return { ...entry, message, ...(entry.rawData && { rawData: Buffer.from(message).toString("base64") }) };
 }
 
-export async function redactRuntimeLogs(dep: Deployment, logs: LogEntry[]): Promise<LogEntry[]> {
+export async function redactRuntimeLogs(dep: Deployment, logs: LogEntry[], service?: LogService): Promise<LogEntry[]> {
   if (!logs.length) return logs;
-  const filter = createSecretStreamRedactor(await deploymentLogSecrets(dep));
+  const filter = createSecretStreamRedactor(await deploymentLogSecrets(dep, { services: service && [service] }));
   // The adapters strip line endings. Restore the boundary for token matching
   // while keeping a multi-line PEM block masked across consecutive entries.
   return logs.map(entry => safeLogEntry(entry, filter.write((entry.message ?? "") + "\n").replace(/\n$/, "")));
@@ -107,25 +107,7 @@ export async function streamRuntimeLogs(
 
   const roleContainerId = roleLogContainerId(dep, opts);
   const monitor = await composeMonitor(p, dep);
-  const filter = createSecretStreamRedactor(await deploymentLogSecrets(dep));
-  let last: LogEntry | undefined;
-  let closed = false;
-  const write = (entry: LogEntry) => {
-    if (closed) return;
-    last = entry;
-    const message = filter.write(entry.message);
-    if (message) onLog(safeLogEntry(entry, message));
-  };
-  const close = (stop: () => void) => () => {
-    if (closed) return;
-    closed = true;
-    try {
-      stop();
-    } finally {
-      const tail = filter.end();
-      if (last && tail) onLog(safeLogEntry(last, tail));
-    }
-  };
+  const { write, close } = await runtimeLogStreamFilter(dep, onLog);
   if (monitor) {
     const stream = await monitor.stream(write, opts);
     return { ...stream, cleanup: close(stream.cleanup) };
@@ -161,6 +143,34 @@ export async function streamRuntimeLogs(
     disposeRuntime(runtime);
     throw error;
   }
+}
+
+export async function runtimeLogStreamFilter(dep: Deployment, onLog: (entry: LogEntry) => void, service?: LogService) {
+  const filter = createSecretStreamRedactor(await deploymentLogSecrets(dep, { services: service && [service] }));
+  let last: LogEntry | undefined;
+  let closed = false;
+  const write = (entry: LogEntry) => {
+    if (closed) return;
+    last = entry;
+    const message = filter.write(entry.message);
+    if (message) onLog(safeLogEntry(entry, message));
+  };
+  const end = () => {
+    if (closed) return;
+    closed = true;
+    const tail = filter.end();
+    if (last && tail) onLog(safeLogEntry(last, tail));
+  };
+  const close = (stop: () => void) => {
+    let stopped = false;
+    return () => {
+      if (stopped) return;
+      stopped = true;
+      try { end(); }
+      finally { stop(); }
+    };
+  };
+  return { write, end, close };
 }
 
 // ─── Enable / Disable ────────────────────────────────────────────────────────

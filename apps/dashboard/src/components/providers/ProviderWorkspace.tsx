@@ -54,7 +54,7 @@ export function ProviderWorkspace({ provider }: { provider?: string }) {
       ? accounts[0].id
       : null);
   let back: { href: string; label: string } | undefined;
-  if (provider && requestedAccount) {
+  if (selected && provider && requestedAccount) {
     if (resourceId)
       back = {
         href: providerHref(provider, requestedAccount),
@@ -152,7 +152,7 @@ function LegacyAccountLocation({
     row?.provider ??
     servers.data?.find((row) => row.credentialId === account)?.provider;
   const target =
-    provider &&
+    provider && provider !== "oblien" &&
     providerHref(
       provider,
       account ?? row?.credentialId ?? undefined,

@@ -6,7 +6,7 @@ import { VM_COMPUTE_PROVIDERS, COMPUTE_PROVIDERS } from "@repo/core";
 import { DiscoveredServerForm } from "@/components/servers/ComputeMachinePicker";
 import { Icon as UiIcon } from "@repo/ui/icons";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { ServerProviderShortcuts } from "@/components/servers/ServerProviderShortcuts";
 import { ServerSetupSkeleton } from "@/components/servers/ServerSetupSkeleton";
 import { ServerSetupColumns } from "@/components/servers/ServerSetupColumns";
@@ -14,7 +14,6 @@ import { providerHref, providerComputeHref, integrationSettingsHref } from "@/li
 import { sshServerProviders } from "@/components/servers/ssh-server-providers";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useAddServerModal } from "@/components/servers/add-server-modal";
 import { Button } from "@/components/ui/button";
 import { getApiErrorMessage, systemApi } from "@/lib/api";
 import type { ComponentStatus, ServerInfo } from "@/lib/api/system";
@@ -77,26 +76,11 @@ function getMissingComponentNames(components: ComponentState[]): string[] {
 }
 
 export default function AddServerPage() {
-  const { t } = useI18n();
   const scope = useResourceScope();
-  const addManagedServer = useAddServerModal({ initialMode: "managed" });
-  return (
-    <ConnectedServerSetup key={scope} choice={
-      <div className="flex justify-end @min-[48rem]/server-create:flex-col @min-[48rem]/server-create:items-start @min-[48rem]/server-create:gap-3 @min-[48rem]/server-create:rounded-2xl @min-[48rem]/server-create:bg-card @min-[48rem]/server-create:p-5">
-        <p className="hidden text-sm leading-relaxed text-muted-foreground @min-[48rem]/server-create:block">
-          {t.servers.providerPicker.cloudHint}
-        </p>
-        <Button type="button" variant="secondary" onClick={() => addManagedServer()}>
-          <UiIcon name="cloud" className="size-4" />
-          {t.servers.acquire.managed.label}
-          <UiIcon name="arrow-right" className="size-4 rtl:rotate-180" />
-        </Button>
-      </div>
-    } />
-  );
+  return <ConnectedServerSetup key={scope} />;
 }
 
-function ConnectedServerSetup({ choice }: { choice?: ReactNode }) {
+function ConnectedServerSetup() {
   const router = useRouter();
   const search = useSearchParams();
   const { showToast } = useToast();
@@ -485,10 +469,7 @@ function ConnectedServerSetup({ choice }: { choice?: ReactNode }) {
                 </div>
               </div>
             ) : (
-              <>
-                <ServerProviderShortcuts selectedSshProvider={sshProvider?.id} />
-                {choice}
-              </>
+              <ServerProviderShortcuts selectedSshProvider={sshProvider?.id} />
             )
           }
         >

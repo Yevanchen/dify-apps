@@ -266,6 +266,8 @@ export interface HostingDomainSetup {
 /** Config snapshot stored in deployment.meta - self-contained build+deploy config. */
 export interface DeploymentConfigSnapshot {
   openshipConfig?: Record<string, unknown>;
+  /** Names only. Compose flattens { value, secret } before the logger sees it. */
+  logSecretKeys?: { project: string[]; services: Record<string, string[]> };
   promotedFromDeploymentId?: string;
   /** Issued only by Scale, consumed by one deployment and stripped on replay. */
   dockerMigration?: DockerMigration;
@@ -2333,7 +2335,7 @@ export async function requestBuildAccess(
   let routeState = await resolveProjectRouteState(project, { projectDomains });
   const snapshot = buildConfigSnapshot(project, resolvedBranch);
   snapshot.openshipConfig = await captureOpenshipConfig(ctx, project, commitSha ?? resolvedBranch,
-    uploadSession?.stagingDir ?? (env.CLOUD_MODE ? undefined : project.localPath?.trim()));
+    uploadSession?.stagingDir ?? (env.CLOUD_MODE ? undefined : project.localPath?.trim()), snapshot);
   snapshot.envPhases = envPhases;
 
   // Release/dist source: resolve version → prebuilt dist dir → snapshot.localPath
@@ -2959,11 +2961,12 @@ export async function redeployBuildSession(
   const forwardedMeta = withoutPinnedArtifacts(meta);
   const refreshedMeta: DeploymentConfigSnapshot = {
     ...forwardedMeta,
-    openshipConfig: forwardedMeta.uploadedArtifact ? forwardedMeta.openshipConfig
-      : await captureOpenshipConfig(ctx, project, sourceRef, env.CLOUD_MODE ? undefined : project.localPath?.trim()),
     envPhases: savedEnv.phases,
     composeServices: currentComposeServices.length > 0 ? currentComposeServices : undefined,
   };
+  if (!forwardedMeta.uploadedArtifact)
+    refreshedMeta.openshipConfig = await captureOpenshipConfig(ctx, project, sourceRef,
+      env.CLOUD_MODE ? undefined : project.localPath?.trim(), refreshedMeta);
 
   const mode = await resolveServicePipelineMode(project, refreshedMeta);
   if (refreshedMeta.uploadedArtifact) {
@@ -3574,9 +3577,13 @@ async function triggerDeploymentNow(
   if (data.trigger === "promote") snapshot.promotedFromDeploymentId = data.promotedFromDeploymentId;
   if (!reuse) {
     const retained = refreshActive?.meta as DeploymentConfigSnapshot | undefined;
-    snapshot.openshipConfig = refreshActive || published
-      ? (retained ?? published)?.openshipConfig
-      : await captureOpenshipConfig(ctx, project, commitSha ?? branch, env.CLOUD_MODE ? undefined : project.localPath?.trim());
+    if (refreshActive || published) {
+      snapshot.openshipConfig = (retained ?? published)?.openshipConfig;
+      snapshot.logSecretKeys = (retained ?? published)?.logSecretKeys;
+    } else {
+      snapshot.openshipConfig = await captureOpenshipConfig(ctx, project, commitSha ?? branch,
+        env.CLOUD_MODE ? undefined : project.localPath?.trim(), snapshot);
+    }
   }
 
   // ── Resolve rollback context (shared helper — single default) ─────────

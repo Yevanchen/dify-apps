@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { PlatformProvider } from "@/context/PlatformContext";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
@@ -94,9 +95,9 @@ it.each(["aws", "azure"] as const)(
     try {
       await act(async () =>
         root.render(
-          <I18nProvider>
+          <I18nProvider><PlatformProvider selfHosted={true}>
             <ComputeDestinations initialProvider={provider} />
-          </I18nProvider>,
+          </PlatformProvider></I18nProvider>,
         ),
       );
       expect(api.inventory).toHaveBeenCalledExactlyOnceWith({
@@ -373,9 +374,9 @@ it.each(["empty", "more pages", "read error"] as const)(
     try {
       await act(async () =>
         root.render(
-          <I18nProvider>
+          <I18nProvider><PlatformProvider selfHosted={true}>
             <ComputeDestinations initialProvider="aws" />
-          </I18nProvider>,
+          </PlatformProvider></I18nProvider>,
         ),
       );
       const connect = [...host.querySelectorAll("label")]
@@ -428,9 +429,9 @@ it("reviews Google Cloud's regional size and sends one explicit create request",
   try {
     await act(async () =>
       root.render(
-        <I18nProvider>
+        <I18nProvider><PlatformProvider selfHosted={true}>
           <ComputeDestinations initialProvider="gcp" />
-        </I18nProvider>,
+        </PlatformProvider></I18nProvider>,
       ),
     );
     const field = [...host.querySelectorAll("label")]

@@ -6,5 +6,5 @@ export default async function ScaleRoute() {
   if (!session) redirect("/login");
   // The old sandbox has no project ownership. Production topology lives inside
   // a project/environment; old bookmarks lead to the real project picker.
-  redirect("/projects");
+  redirect("/apps");
 }

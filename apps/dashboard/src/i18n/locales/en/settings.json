@@ -198,8 +198,8 @@
     "manageOnGithub": "Manage on GitHub",
     "disconnect": "Disconnect",
     "disconnectTitle": "Disconnect {label}",
-    "disconnectAppLabel": "OpenShip GitHub App",
-    "disconnectAppBody": "This removes the OpenShip OAuth account row. The GitHub App installation stays until you uninstall it on GitHub.",
+    "disconnectAppLabel": "GitHub App",
+    "disconnectAppBody": "This removes the Dify Apps OAuth account row. The GitHub App installation stays until you uninstall it on GitHub.",
     "cloudExplainer": "The OpenShip GitHub App is owned by openship.io. Connect your instance to OpenShip Cloud to use scoped install tokens for cloning private repos (works for local AND remote deploys).",
     "connectCloud": "Connect OpenShip Cloud",
     "noCloudTitle": "Clone private repos without cloud",
@@ -220,8 +220,8 @@
       "usedForDeploys": "Used for deploys",
       "usedForDeploysTitle": "No cloud connection — gh CLI is the primary source for everything right now",
       "activeWarnStrong": "gh CLI is the active source.",
-      "activeWarnRest": "Deploys to remote servers will be refused — add a per-server SSH key, connect the OpenShip App, or set a per-project token to deploy to remote targets.",
-      "primaryNotePrefix": "Remote deploys use each server's own GitHub auth (SSH key or token), or the OpenShip App for cloud. gh CLI only covers",
+      "activeWarnRest": "Deploys to remote servers will be refused — add a per-server SSH key, connect the Dify Apps App, or set a per-project token to deploy to remote targets.",
+      "primaryNotePrefix": "Remote deploys use each server's own GitHub auth (SSH key or token), or the Dify Apps App for cloud. gh CLI only covers",
       "primaryNoteStrong": "local builds",
       "primaryNoteSuffix": "against repos outside your App installations.",
       "optionalPrefix": "Optional. Run",
@@ -237,11 +237,11 @@
       "forwardOnNote": "Forwarding is on — gh CLI also authenticates remote server clones. Your identity is tunneled over SSH per clone; nothing is stored on the server.",
       "forwardOffHint": "Local builds only for now. Turn on \"Forward my git identity to build servers\" to use gh CLI for remote server deploys too.",
       "manageForward": "Manage forwarding",
-      "disconnectBody": "OpenShip will remove this credential from this instance and stop using it for clones. It stays valid at GitHub until you revoke it there. You can reconnect at any time.",
+      "disconnectBody": "Dify Apps will remove this credential from this instance and stop using it for clones. It stays valid at GitHub until you revoke it there. You can reconnect at any time.",
       "recheck": "Check again"
     },
     "activeVia": "Connected via {method}",
-    "pickMethod": "Pick how OpenShip reaches your repositories.",
+    "pickMethod": "Pick how Dify Apps reaches your repositories.",
     "methodDevice": "GitHub sign-in",
     "methodApp": "GitHub App",
     "methodAppDesc": "Scoped, short-lived installation tokens for local and remote deploys.",
@@ -263,11 +263,11 @@
     "methodHostCli": "gh CLI on this host",
     "manageTokensOnGithub": "Manage tokens on GitHub",
     "manageAccessOnGithub": "Manage access on GitHub",
-    "disconnectScopeNote": "Disconnect removes this credential from OpenShip and stops using it for clones. It stays valid at GitHub until you revoke it there.",
+    "disconnectScopeNote": "Disconnect removes this credential from Dify Apps and stops using it for clones. It stays valid at GitHub until you revoke it there.",
     "credentialRejected": "GitHub rejected the stored {method}.",
     "credentialRejectedImpact": "It was revoked, expired, or lost a required scope. Deploys that clone with it will keep failing until you reconnect below.",
     "credentialUnreachable": "Couldn't reach GitHub to check the stored {method}.",
-    "credentialUnreachableImpact": "This is usually a network problem rather than a bad credential — OpenShip keeps using it. Reconnecting won't help if GitHub is unreachable.",
+    "credentialUnreachableImpact": "This is usually a network problem rather than a bad credential — Dify Apps keeps using it. Reconnecting won't help if GitHub is unreachable.",
     "credentialCheckedAt": "Last checked {time}",
     "replaceToken": "Replace GitHub token",
     "clearToken": "Clear saved token",
@@ -287,13 +287,13 @@
         "desc": "A configured SSH server"
       },
       "cloud": {
-        "label": "OpenShip Cloud",
+        "label": "Managed cloud",
         "desc": "Managed cloud infra"
       }
     },
     "labelFor": {
       "yourServer": "your server",
-      "cloud": "OpenShip Cloud"
+      "cloud": "Managed cloud"
     },
     "toast": {
       "pickServer": "Pick a server first",
@@ -329,10 +329,10 @@
   "githubSources": {
     "title": "Self-hosted GitHub Apps",
     "description": "Own the GitHub connection on this instance with encrypted App credentials, direct webhooks, and short-lived installation tokens.",
-    "publicUrlRequired": "Configure a public HTTPS URL for this OpenShip instance first. GitHub must be able to reach the setup callback and webhook.",
+    "publicUrlRequired": "Configure a public HTTPS URL for this Dify Apps instance first. GitHub must be able to reach the setup callback and webhook.",
     "createWithGithub": "Create with GitHub",
     "registerExisting": "Register existing App",
-    "manifestHelp": "OpenShip will send a least-privilege App manifest to GitHub. GitHub creates the App, returns its generated credentials once, and then opens repository installation.",
+    "manifestHelp": "Dify Apps will send a least-privilege App manifest to GitHub. GitHub creates the App, returns its generated credentials once, and then opens repository installation.",
     "nameLabel": "Source name",
     "namePlaceholder": "Acme GitHub",
     "continueOnGithub": "Continue on GitHub",
@@ -350,9 +350,9 @@
     "makeDefault": "Make default",
     "manage": "Manage on GitHub",
     "delete": "Delete",
-    "confirmDelete": "Delete {name} from OpenShip? Its local credentials and installation bindings will be removed, but the App remains installed on GitHub until you uninstall it there.",
+    "confirmDelete": "Delete {name} from Dify Apps? Its local credentials and installation bindings will be removed, but the App remains installed on GitHub until you uninstall it there.",
     "editHelp": "Leave secret fields blank to keep the encrypted values already stored.",
-    "manualHelp": "Enter an existing GitHub App's credentials. OpenShip verifies the private key against the App before storing anything.",
+    "manualHelp": "Enter an existing GitHub App's credentials. Dify Apps verifies the private key against the App before storing anything.",
     "appIdLabel": "App ID",
     "clientIdLabel": "Client ID",
     "clientSecretLabel": "Client secret",
@@ -488,11 +488,11 @@
   },
   "mcp": {
     "title": "MCP",
-    "description": "Connect AI agents to your OpenShip API over the Model Context Protocol.",
+    "description": "Connect AI agents to your Dify Apps API over the Model Context Protocol.",
     "loading": "Loading…",
     "connectAnother": "Connect another client",
     "bannerStrong": "Paste the endpoint below into your MCP client",
-    "bannerRest": "(Claude, Cursor, …) — it opens a browser window where you approve access and choose what the client can reach. No token to copy. OpenShip is a standards-compliant OAuth 2.1 MCP server.",
+    "bannerRest": "(Claude, Cursor, …) — it opens a browser window where you approve access and choose what the client can reach. No token to copy. Dify Apps is a standards-compliant OAuth 2.1 MCP server.",
     "addToClient": "Add to your client",
     "install": "Install",
     "endpoint": "Endpoint",
@@ -542,13 +542,13 @@
     "heading": "Team",
     "reachability": {
       "description": "Teammates need a public URL to reach this workspace.",
-      "notInstalledTitle": "Give OpenShip a public address",
-      "notInstalledBody": "OpenShip isn't set up with a public URL yet. Deploy it with a public address (e.g. `openship up --public-url …`), then add a domain here so teammates can reach it.",
-      "noDomainTitle": "Add a domain to OpenShip",
-      "noDomainBody": "Add a domain to the OpenShip app so teammates can reach this workspace — invites turn on automatically once it's live.",
+      "notInstalledTitle": "Give Dify Apps a public address",
+      "notInstalledBody": "Dify Apps isn't set up with a public URL yet. Deploy it with a public address (e.g. `openship up --public-url …`), then add a domain here so teammates can reach it.",
+      "noDomainTitle": "Add a domain to Dify Apps",
+      "noDomainBody": "Add a domain to the Dify Apps app so teammates can reach this workspace — invites turn on automatically once it's live.",
       "addDomain": "Add a domain",
       "pendingTitle": "Finish your domain setup",
-      "pendingBody": "Your OpenShip domain is pending verification (DNS / SSL). Invites turn on once it's live.",
+      "pendingBody": "Your Dify Apps domain is pending verification (DNS / SSL). Invites turn on once it's live.",
       "viewDomain": "View domain"
     },
     "descPersonal": "People with access to your personal workspace.",
@@ -695,7 +695,7 @@
   "teamWorkspace": {
     "title": "Invite your team",
     "description": "Move this workspace somewhere your teammates can reach.",
-    "body": "This workspace lives only on this computer, so teammates can't reach it and invites are off. Move it to a shared location — your own server, OpenShip Cloud, or a tunnel — to start inviting people.",
+    "body": "This workspace lives only on this computer, so teammates can't reach it and invites are off. Move it to a shared location — your own server, Managed cloud, or a tunnel — to start inviting people.",
     "currentMode": "Current mode",
     "singleUserLocal": "Single-user (local)",
     "migrate": "Migrate",
@@ -748,7 +748,7 @@
       "title": "Instance location",
       "thisDesktop": "This desktop",
       "thisServer": "This server",
-      "desktopHint": "Connect to use an existing instance’s live data, or move OpenShip to a server to keep it online.",
+      "desktopHint": "Connect to use an existing instance’s live data, or move Dify Apps to a server to keep it online.",
       "serverHint": "Jobs, webhooks and team access are managed here.",
       "remoteHint": "You’re using the remote instance’s live data.",
       "retiredHint": "This server no longer manages projects. Move an instance here to use it again.",
@@ -763,7 +763,7 @@
       "receiveInstance": "Move an instance here",
       "disconnect": "Return to local instance",
       "moreOptions": "More instance options",
-      "memberTitle": "Use OpenShip from Desktop",
+      "memberTitle": "Use Dify Apps from Desktop",
       "memberHint": "Connect your Desktop with the same access you have here.",
       "loading": "Loading instance…",
       "sendHint": "Create a move code, then choose {action} from More options in Desktop’s Instance settings. Control stays here until Desktop completes the handoff.",
@@ -776,9 +776,9 @@
       "pairHint": "Use your other Desktop with this instance’s live data and your current permissions. Nothing is moved.",
       "pairOwnDevice": "This code signs in as you. Use Team to invite another person.",
       "teamAccessTitle": "Enable team invitations",
-      "teamAccessHint": "Team invitations need a reachable instance. Give OpenShip a public address, or move it to an always-on server.",
+      "teamAccessHint": "Team invitations need a reachable instance. Give Dify Apps a public address, or move it to an always-on server.",
       "adminRequired": "Ask your instance administrator to set this up.",
-      "webhookAccessHint": "GitHub needs a reachable OpenShip API to send deployment events. Move this instance to an always-on server, or give its API a public address."
+      "webhookAccessHint": "GitHub needs a reachable Dify Apps API to send deployment events. Move this instance to an always-on server, or give its API a public address."
     },
     "transfer": {
       "installOnServer": "New installation",
@@ -806,7 +806,7 @@
     "descCloud": "Cloud",
     "descSelfHosted": "Self-hosted",
     "typeDesktop": "Desktop",
-    "typeCloud": "OpenShip Cloud",
+    "typeCloud": "Managed cloud",
     "typeSelfHosted": "Self-Hosted",
     "deployMode": "Deploy mode: {mode}",
     "authNone": "Zero Auth",
@@ -835,7 +835,7 @@
       "invitationHint": "Your local instance pauses while connected. Nothing is moved."
     },
     "recovery": {
-      "title": "Your OpenShip instance",
+      "title": "Your Dify Apps instance",
       "subtitle": "Finish the move or reconnect to continue managing your projects.",
       "checkConnection": "Check connection",
       "signInRemote": "Sign in to remote instance"
@@ -843,7 +843,7 @@
   },
   "upgradeAuth": {
     "title": "Add a password",
-    "description": "Set an email and password to protect access to OpenShip. Your projects and history stay intact.",
+    "description": "Set an email and password to protect access to Dify Apps. Your projects and history stay intact.",
     "close": "Close",
     "name": "Name",
     "namePlaceholder": "Jane Doe",
@@ -1126,7 +1126,7 @@
       },
       "security.advisory": {
         "label": "Security advisories",
-        "description": "A published security advisory affects OpenShip or a deployed service. Includes the cause and available update."
+        "description": "A published security advisory affects Dify Apps or a deployed service. Includes the cause and available update."
       }
     }
   },
@@ -1384,9 +1384,9 @@
   },
   "updates": {
     "title": "Updates",
-    "description": "How OpenShip checks for and applies new releases",
+    "description": "How Dify Apps checks for and applies new releases",
     "checking": "Checking for updates…",
-    "available": "OpenShip {version} is available",
+    "available": "Dify Apps {version} is available",
     "upToDate": "You're on the latest version",
     "current": "Current: {version}",
     "rerunToUpdate": " · re-run your install to update",
@@ -1399,12 +1399,12 @@
     "viewChangelog": "View changelog & releases",
     "securityTitle": "How update checks work",
     "securityDescription": "Full transparency over what talks to your install",
-    "security1": "OpenShip checks for updates and security advisories",
+    "security1": "Dify Apps checks for updates and security advisories",
     "securityOnlyGithub": "only from the public GitHub releases",
-    "security2": "of the open-source repository (",
-    "security3": "). It only ever",
+    "security2": "of the open-source repository",
+    "security3": ". It only ever",
     "securityPulls": "pulls",
-    "security4": "this data — no third-party service and no OpenShip-operated server can push updates or signals to your install. Advisories are pinned to each release, so unreleased changes never reach you. Critical security advisories are always shown once; everything else respects the toggle above."
+    "security4": "this data — no third-party service and no Dify Apps-operated server can push updates or signals to your install. Advisories are pinned to each release, so unreleased changes never reach you. Critical security advisories are always shown once; everything else respects the toggle above."
   },
   "infrastructure": {
     "title": "Platform components",
@@ -1420,8 +1420,8 @@
     "allHealthy": "All platform components are up to date",
     "manageLink": "Manage in Servers",
     "hostControlLabel": "Deploy to this machine",
-    "hostControlDesc": "Let OpenShip deploy apps to the server it runs on, alongside your connected servers. Off when installed with --no-host-control (control plane only) — turn it on to add this machine as a deploy target.",
-    "hostControlEnvNote": "This machine was set to control plane only at install (--no-host-control). Turning this on overrides that so OpenShip can deploy here.",
+    "hostControlDesc": "Let Dify Apps deploy apps to the server it runs on, alongside your connected servers. Off when installed with --no-host-control (control plane only) — turn it on to add this machine as a deploy target.",
+    "hostControlEnvNote": "This machine was set to control plane only at install (--no-host-control). Turning this on overrides that so Dify Apps can deploy here.",
     "hostControlError": "Couldn't change host control — only the owner of this machine's workspace can."
   },
   "dataTransfer": {
@@ -1457,7 +1457,7 @@
     "import": {
       "title": "Import data",
       "description": "Restore an exported file onto this instance.",
-      "intro": "Load a file exported from another OpenShip install. If it contains credentials, enter the transfer secret saved during export; the destination re-encrypts them with its own instance key.",
+      "intro": "Load a file exported from another Dify Apps install. If it contains credentials, enter the transfer secret saved during export; the destination re-encrypts them with its own instance key.",
       "importFromFile": "Import from file…",
       "modalTitle": "Import instance data",
       "modalSubtitle": "Restore an exported snapshot.",
@@ -1475,7 +1475,7 @@
       "importing": "Importing…",
       "import": "Import",
       "confirmWipe": "Replace ALL data on this instance with the imported snapshot? This cannot be undone, and you'll be signed out.",
-      "notExport": "That doesn't look like an OpenShip export file.",
+      "notExport": "That doesn't look like a Dify Apps export file.",
       "cantRead": "Could not read that file — is it a valid export?",
       "importFailed": "Import failed.",
       "rowsRestored": "{count} rows restored",
@@ -1484,13 +1484,13 @@
     },
     "backupTitle": "Backup & recovery",
     "backupDesc": "Export a file or restore an existing backup.",
-    "backupWarning": "Archive files include the OpenShip database and credentials. Docker volume contents remain on their servers; use project backups for service data.",
+    "backupWarning": "Archive files include the Dify Apps database and credentials. Docker volume contents remain on their servers; use project backups for service data.",
     "exportInstanceTitle": "Export instance or projects",
     "exportInstanceDesc": "Choose a complete instance or selected projects, with their environments and dependencies.",
     "exportProjectTitle": "Export project",
     "exportProjectDesc": "Download all project settings, environment values, and credentials as plain JSON.",
     "exportProjectIntro": "Includes all environments, services, deployment history, analytics, connections, domains, backup settings, environment values, and keys. The JSON file is unencrypted and imports without a password.",
-    "exportProjectReconnection": "The destination needs the same servers or OpenShip Cloud account to reconnect to existing workloads. Their details will be shown after download.",
+    "exportProjectReconnection": "The destination needs the same servers or managed cloud account to reconnect to existing workloads. Their details will be shown after download.",
     "exportInstanceIntro": "Export the control plane, including stored environment values, server keys, credentials, configuration, and history. The JSON file is unencrypted and needs no password. Workloads on the same servers keep their existing target bindings.",
     "scopeLabel": "Export scope",
     "scopeInstance": "Entire instance",
@@ -1517,7 +1517,7 @@
     "recordsSelected": "{count} records selected.",
     "recordsAcrossEnvsSelected": "{count} records across {envs} environments selected.",
     "selectAtLeastOne": "Select at least one project or environment.",
-    "cloudNotice": "Cloud projects will not work until the destination workspace is connected to the same OpenShip Cloud account. This export preserves cloud workspace references; it cannot transfer a cloud server between accounts."
+    "cloudNotice": "Cloud projects will not work until the destination workspace is connected to the same Managed cloud account. This export preserves cloud workspace references; it cannot transfer a cloud server between accounts."
   },
   "migrate": {
     "chooseTitle": "Move to multi-user mode",
@@ -1621,7 +1621,7 @@
     "heading": "Switch back to single-user",
     "intro": "Pull this instance out of {mode} and put it back in solo mode on this machine.",
     "modeServer": "your server",
-    "modeCloud": "OpenShip Cloud",
+    "modeCloud": "Managed cloud",
     "modeTunnel": "the tunnel",
     "current": "Current",
     "noUrl": "(no URL recorded)",
@@ -1664,13 +1664,13 @@
   },
   "edgeOrphans": {
     "title": "Untracked edge routes",
-    "description": "Hostnames this machine still serves that OpenShip has no record of",
+    "description": "Hostnames this machine still serves that Dify Apps has no record of",
     "scan": "Scan",
     "scanning": "Scanning…",
     "allClear": "Every hostname the edge serves is accounted for.",
     "comparedTo": "Compared against {count} tracked hostnames.",
     "unavailable": "Couldn't check the edge",
-    "explain": "Removing a project with \"Remove from OpenShip only\" deliberately leaves its route running. A leftover app route then returns 502 once its container is gone, but a leftover STATIC route keeps serving the old files with a 200 — even on a hostname since given to another project.",
+    "explain": "Removing a project with \"Remove from Dify Apps only\" deliberately leaves its route running. A leftover app route then returns 502 once its container is gone, but a leftover STATIC route keeps serving the old files with a 200 — even on a hostname since given to another project.",
     "kindStatic": "Static files",
     "kindProxy": "App route",
     "staticWarning": "Still serving files. This answers requests today.",
@@ -1712,12 +1712,12 @@
       "useToken": "Use an access token",
       "useCli": "Use GitLab CLI",
       "createToken": "Create token on GitLab",
-      "oauthHelp": "Authorize OpenShip to read your repositories and manage deployment webhooks with your GitLab account.",
-      "cliHelp": "Sign in on the machine running OpenShip. Connecting shares that CLI account with this workspace for repository access and builds on this machine.",
+      "oauthHelp": "Authorize Dify Apps to read your repositories and manage deployment webhooks with your GitLab account.",
+      "cliHelp": "Sign in on the machine running Dify Apps. Connecting shares that CLI account with this workspace for repository access and builds on this machine.",
       "connectionName": "Connection name (optional)"
     },
-    "verifyNote": "OpenShip checks the connection with the provider before saving it.",
-    "confirmDelete": "OpenShip will remove the saved credentials from this workspace. Resources at the provider will stay in place.",
+    "verifyNote": "Dify Apps checks the connection with the provider before saving it.",
+    "confirmDelete": "Dify Apps will remove the saved credentials from this workspace. Resources at the provider will stay in place.",
     "toast": {
       "loadFailed": "Could not load connections",
       "created": "Connection added",
@@ -1788,13 +1788,13 @@
           },
           "accountId": {
             "label": "Workers account ID",
-            "help": "The Cloudflare account where OpenShip publishes Workers."
+            "help": "The Cloudflare account where Dify Apps publishes Workers."
           }
         }
       },
       "digitalocean": {
         "label": "DigitalOcean",
-        "summary": "Let OpenShip write the DNS records a custom domain needs on DigitalOcean DNS.",
+        "summary": "Let Dify Apps write the DNS records a custom domain needs on DigitalOcean DNS.",
         "fields": {
           "apiToken": {
             "label": "API token",

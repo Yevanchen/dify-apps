@@ -1,5 +1,4 @@
 "use client";
-import { oblienVmConsoleUrl } from "@repo/core";
 import { providerHref } from "@/lib/integration-navigation";
 import { ServerIngressCard } from "@/components/ingress/ServerIngressCard";
 
@@ -583,7 +582,16 @@ function ServerDetail({ serverId }: { serverId: string }) {
 
   // Edit view shares the same route as the detail page (?edit=true) and reuses
   // the credentials form so add/edit stay in sync.
-  if (Boolean(managed)) return <ManagedResourceDetail server={server} onRefresh={fetchData} refreshing={refreshing} error={loadError} />;
+  if (managed && (selfHosted || isDesktop)) {
+    return (
+      <PageContainer>
+        <h1 className="text-xl font-medium">{server.name}</h1>
+        <p className="mt-2 text-sm text-muted-foreground">{t.dashboard.controlPlane.selfHostedDeployment}</p>
+        <Button className="mt-4" variant="secondary" onClick={() => router.push("/servers")}>{t.dashboard.nav.servers}</Button>
+      </PageContainer>
+    );
+  }
+  if (managed) return <ManagedResourceDetail server={server} onRefresh={fetchData} refreshing={refreshing} error={loadError} />;
 
   if (editing && !connectionIssue) {
     return (
@@ -689,8 +697,6 @@ function ServerDetail({ serverId }: { serverId: string }) {
             </h1>
           </div>
           <div className="flex items-center gap-1.5">
-            {server.providerConsole && <a href={oblienVmConsoleUrl(server.providerConsole.vmId)} target="_blank" rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium hover:bg-muted">Open VM in Oblien <UiIcon name="external-link" className="size-3.5" /></a>}
             <button
               onClick={() => router.push(`/servers/${serverId}?edit=true`)}
               disabled={!!connectionIssue}
@@ -701,12 +707,12 @@ function ServerDetail({ serverId }: { serverId: string }) {
               <span className="hidden sm:inline">{t.servers.detail.edit}</span>
             </button>
             <Button variant="ghost" size="icon" disabled={refreshing || checking} aria-label={t.servers.networks.refresh} onClick={() => { void fetchData(); void runHealthCheck(); monitor.reconnect(); }}><UiIcon name="refresh" className={`size-4 ${refreshing || checking ? "animate-spin" : ""}`} /></Button>
-            {server.cloudResource && <Button size="sm" onClick={() => router.push(providerHref(server.cloudResource!.provider, server.cloudResource!.credentialId, server.cloudResource?.destinationId))}>{t.billing.providerReports.account}</Button>}
+            {server.cloudResource && server.cloudResource.provider !== "oblien" && <Button size="sm" onClick={() => router.push(providerHref(server.cloudResource!.provider, server.cloudResource!.credentialId, server.cloudResource?.destinationId))}>{t.billing.providerReports.account}</Button>}
             {serverActions.length > 0 && <DropdownMenu triggerLabel={t.actions.title} actions={serverActions} />}
           </div>
           <div className="col-span-2 col-start-2 flex min-w-0 flex-wrap items-center gap-2 [.is-desktop_&]:col-start-1">
             <>
-              <p className="min-w-0 break-all text-sm text-muted-foreground font-mono">{server.connection === "oblien" ? <>{server.destination ? `Connected through Oblien · ${server.destination.regionLabel}` : "Connected through Oblien"}</> : <>{server.sshUser ?? "root"}@<BlurIp>{server.sshHost ?? ""}</BlurIp></>}</p>
+              <p className="min-w-0 break-all text-sm text-muted-foreground font-mono">{server.connection === "oblien" ? server.destination?.regionLabel ?? "VM" : <>{server.sshUser ?? "root"}@<BlurIp>{server.sshHost ?? ""}</BlurIp></>}</p>
               {allHealthy ? <span className="rounded-full bg-success/10 px-2 py-0.5 text-xs font-medium text-success">{t.servers.detail.healthy}</span> : components.length > 0 ? <span className="rounded-full bg-warning/10 text-xs px-2 py-0.5 text-warning">{t.servers.detail.issues}</span> : null}
             </>
           </div>

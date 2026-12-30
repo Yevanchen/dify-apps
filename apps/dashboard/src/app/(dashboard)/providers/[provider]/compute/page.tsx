@@ -11,7 +11,7 @@ export default async function ProviderComputePage({
 }) {
   const [{ provider: slug }, query] = await Promise.all([params, searchParams]);
   const provider = CLOUD_ACCOUNT_PROVIDER_IDS.find((id) => id === slug);
-  if (!provider) notFound();
+  if (!provider || provider === "oblien") notFound();
   return (
     <ComputeDestinations
       initialProvider={provider}

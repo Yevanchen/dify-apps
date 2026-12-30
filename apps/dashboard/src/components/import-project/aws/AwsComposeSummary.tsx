@@ -9,7 +9,7 @@ const database = {
   icon: "rds",
   product: "Amazon RDS",
   use: "Create an empty database",
-  help: "AWS runs the database for you. Your app connects using the service name. OpenShip supplies the address and credentials when the app starts.",
+  help: "AWS runs the database for you. Your app connects using the service name. Dify Apps supplies the address and credentials when the app starts.",
 };
 
 const services = {

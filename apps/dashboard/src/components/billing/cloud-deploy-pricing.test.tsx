@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 
+import { PlatformProvider } from "@/context/PlatformContext";
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -83,7 +84,7 @@ function button(label: string) {
 }
 const click = async (label: string) => { await act(async () => button(label).click()); };
 const render = async (node = <Harness />) => {
-  await act(async () => root.render(<I18nProvider><ModalProvider>{node}</ModalProvider></I18nProvider>));
+  await act(async () => root.render(<I18nProvider><PlatformProvider selfHosted={false}><ModalProvider>{node}</ModalProvider></PlatformProvider></I18nProvider>));
 };
 
 beforeEach(() => {

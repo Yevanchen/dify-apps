@@ -163,14 +163,14 @@ it("refreshes exactly the selected service through the Redeploy menu", async () 
   expect(h.push).toHaveBeenCalledExactlyOnceWith("/build/new-deployment");
 });
 
-it("routes an Actions-gated refresh to the project's existing Actions flow", async () => {
+it("keeps a gated refresh pending and returns to deployments without opening the cut Actions tab", async () => {
   h.update.mockResolvedValue({
     data: { awaiting_actions: true, action_request_id: "request-a", project_id: "project-a" },
   });
   await act(async () => root.render(<Harness />));
   await menuAction(c.refresh);
-  expect(h.push).toHaveBeenCalledExactlyOnceWith("/projects/project-a/actions");
-  expect(h.toast).not.toHaveBeenCalled();
+  expect(h.push).toHaveBeenCalledExactlyOnceWith("/projects/project-a/deployments");
+  expect(h.toast).toHaveBeenCalledWith(baseDictionary.actions.integration.requestStatus.waiting, "info");
 });
 
 it("deduplicates repeated refresh clicks while admission is pending", async () => {
@@ -414,14 +414,7 @@ it("shows one actionable manual review for all affected services without startin
     (item) => item.textContent === guidance,
   )!;
   expect(instructions.closest("details")?.parentElement?.closest("details")).toBeNull();
-  const link = element.querySelector<HTMLAnchorElement>('a[aria-label="Fix with AI"]')!;
-  expect(link).not.toBeNull();
-  const destination = new URL(link.href);
-  expect(destination.searchParams.get("investigate")).toBe("security");
-  expect(destination.searchParams.get("project")).toBe("project-a");
-  expect(destination.searchParams.get("advisory")).toBe("php-config-review");
-  expect(destination.searchParams.get("scope")).toMatch(/^[a-f0-9]{64}$/);
-  expect(destination.searchParams.has("chat")).toBe(false);
+  expect(element.querySelector('a[href^="/assistant"]')).toBeNull();
   await click(copy.openRuntimeConfiguration);
   const configuration = new URL(h.push.mock.calls[0][0], "http://localhost");
   expect(configuration.searchParams.get("projectId")).toBe("project-a");

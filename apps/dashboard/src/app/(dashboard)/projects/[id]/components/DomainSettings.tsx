@@ -542,7 +542,7 @@ function HostedProjectRoutes({
     };
     return {
       description: workerCredentialId ? undefined :
-        "This will stop routing this domain to your project. OpenShip removes only DNS records it created and still manages.",
+        "This will stop routing this domain to your project. Dify Apps removes only DNS records it created and still manages.",
     };
   }
   const options = removal && removalOptions(removal.hostname);
@@ -592,8 +592,8 @@ function HostedProjectRoutes({
             {!workerCredentialId && model.hostname && !problem && (
               <p className="text-sm text-muted-foreground">
                 {model.route.dnsCredentialId
-                  ? "OpenShip verifies HTTPS and updates DNS after CloudFront is ready."
-                  : "OpenShip prepares HTTPS. Add the DNS records shown here to finish connecting your domain."}
+                  ? "Dify Apps verifies HTTPS and updates DNS after CloudFront is ready."
+                  : "Dify Apps prepares HTTPS. Add the DNS records shown here to finish connecting your domain."}
                 {liveUrl === url && model.route.dnsCredentialId && " This domain will become your primary URL."}
               </p>
             )}
@@ -941,7 +941,7 @@ const OpenShipDomainSettings = ({ applicationScope = false, serviceScope, onRout
   const defaultRoutePort = portFilter ?? defaultServiceRoutePort(addRouteService);
   // A free *.<baseDomain> subdomain only routes through the Openship Cloud edge,
   // so it's a usable default only on a cloud-connected (or SaaS) instance.
-  const freeDomainsAvailable = !selfHosted || cloudConnected;
+  const freeDomainsAvailable = !selfHosted && cloudConnected;
   const initialRouteDraft = useMemo(() => [createPublicEndpoint({
     domainType: freeDomainsAvailable ? "free" : "custom",
     port: defaultRoutePort,
@@ -2609,7 +2609,7 @@ const OpenShipDomainSettings = ({ applicationScope = false, serviceScope, onRout
             free={newDomainType === "free" ? { suffix: baseDomain, placeholder: projectLabel } : undefined}
             fieldError={newDomainHasWww ? t.projectSettings.domains.add.noWww : undefined}
             description={t.projectSettings.domains.add.description}
-            typePicker={(
+            typePicker={freeDomainsAvailable && (
               <div className="flex items-center gap-2">
                 {(["free", "custom"] as const).map((type) => (
                   <button

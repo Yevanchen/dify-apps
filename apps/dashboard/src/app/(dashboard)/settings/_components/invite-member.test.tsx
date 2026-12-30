@@ -64,11 +64,9 @@ async function render(props: Partial<Parameters<typeof InviteMemberInline>[0]> =
           availableTypes={["server", "project"]}
           selfHosted
           initialMailSource="platform"
-          cloudConnected={false}
           instanceUrl="https://ops.example.test"
           onInvited={h.refresh}
           onClose={h.close}
-          onConnectCloud={() => {}}
           {...props}
         />
       </I18nProvider>,

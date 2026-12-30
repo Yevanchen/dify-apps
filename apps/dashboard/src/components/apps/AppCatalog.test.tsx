@@ -7,13 +7,13 @@ import { AppCatalog } from "./AppCatalog";
 
 const h = vi.hoisted(() => ({ catalog: vi.fn(), push: vi.fn() }));
 vi.mock("@/lib/api", () => ({ appsApi: { catalog: h.catalog } }));
+vi.mock("@/lib/api/apps", () => ({ appsApi: { catalog: h.catalog } }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: h.push }), useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/components/i18n-provider", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/components/i18n-provider")>(),
   useI18n: () => ({ t: baseDictionary, locale: "en" }),
 }));
 vi.mock("@/context/ToastContext", () => ({ useToast: () => ({ showToast: vi.fn() }) }));
-vi.mock("@/components/HelpMenu", () => ({ HelpMenu: () => null }));
 vi.mock("./AddCustomAppModal", () => ({ AddCustomAppModal: () => null }));
 
 let root: Root;
@@ -23,6 +23,7 @@ beforeEach(() => {
   h.push.mockReset();
   h.catalog.mockResolvedValue({ data: [
     { id: "n8n", name: "Automation app", category: "automation", kind: "template", description: "Workflow engine" },
+    { id: "setup", name: "Service wizard", category: "other", kind: "flow", flowHref: "/library/migrate" },
     { id: "mail", name: "Mail setup", category: "mail", kind: "flow", flowHref: "/emails/setup", description: "Existing mail wizard" },
     { id: "future", name: "Future app", category: "other", kind: "template", comingSoon: true },
     { id: "newer", name: "Newer app", category: "other", kind: "template", requiresUpdate: { minVersion: "99.0.0" } },
@@ -50,8 +51,10 @@ it("uses existing template and flow install routes without starting an installat
   await act(async () => root.render(<AppCatalog />));
   await act(async () => button("Automation app").click());
   expect(h.push).toHaveBeenLastCalledWith("/apps/new/n8n");
-  await act(async () => button("Mail setup").click());
-  expect(h.push).toHaveBeenLastCalledWith("/emails/setup");
+  expect(button("Mail setup")).toBeUndefined();
+  expect(container.querySelector('a[href*="oblien"], a[href*="openship.io"]')).toBeNull();
+  await act(async () => button("Service wizard").click());
+  expect(h.push).toHaveBeenLastCalledWith("/library/migrate");
   expect(container.querySelector("input")?.placeholder).toBe(baseDictionary.dashboard.pages.apps.catalogSearchPlaceholder);
   expect(button("Add custom")).toBeDefined();
 });

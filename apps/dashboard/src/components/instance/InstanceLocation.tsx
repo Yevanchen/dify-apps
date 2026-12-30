@@ -29,7 +29,7 @@ export function instanceProgress(state: InstanceStatus): string {
   if (state.handoff.status === "complete") return "Connected to the active instance";
   if (state.role === "quiescing") return "Waiting for current operations to finish";
   if (state.handoff.provisioning && state.role === "active")
-    return "Preparing OpenShip on your server";
+    return "Preparing Dify Apps on your server";
   return {
     offered: "Waiting for the other instance",
     frozen: "Transferring your instance",
@@ -112,7 +112,7 @@ export function InstanceProgress({
         {instanceProgress(state)}
       </div>
       <p className="text-xs leading-relaxed text-muted-foreground">
-        Your apps stay on their servers. OpenShip pauses new operations while control moves.
+        Your apps stay on their servers. Dify Apps pauses new operations while control moves.
       </p>
       {(error || h?.error) && (
         <p role="alert" className="whitespace-pre-line text-sm text-destructive">
@@ -423,7 +423,6 @@ export function InstanceMoveDialog({
   const [server, setServer] = useState<ServerOption | null>(null);
   const [source, setSource] = useState<ServerOption | null>(null);
   const [access, setAccess] = useState<"desktop" | "browser">("desktop");
-  const [kind, setKind] = useState<"custom" | "free">("custom");
   const [hostname, setHostname] = useState("");
   const [code, setCode] = useState("");
   const [generated, setGenerated] = useState("");
@@ -518,7 +517,7 @@ export function InstanceMoveDialog({
         await instanceApi.provision({
           serverId: server!.id,
           access,
-          domain: { kind, hostname: hostname.trim() },
+          domain: { kind: "custom", hostname: hostname.trim() },
           mapping,
         });
       }
@@ -638,35 +637,18 @@ export function InstanceMoveDialog({
                     />
                   </div>
                   <div className="space-y-3">
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="text-sm font-medium">Instance address</span>
-                      <Tabs
-                        tabs={[
-                          { key: "custom", label: "Custom" },
-                          { key: "free", label: "Free" },
-                        ]}
-                        value={kind}
-                        onChange={setKind}
-                        size="sm"
-                        ariaLabel="Domain type"
-                      />
-                    </div>
-                    <div className="flex items-center gap-2">
+                    <label className="block space-y-2 text-sm font-medium">
+                      <span>Instance address</span>
                       <Input
                         aria-label="Instance address"
                         value={hostname}
                         onChange={(e) => setHostname(e.target.value)}
-                        placeholder={kind === "custom" ? "openship.example.com" : "my-openship"}
+                        placeholder="apps.example.com"
                         variant="filled"
                       />
-                      {kind === "free" && (
-                        <span className="text-sm text-muted-foreground">.opsh.io</span>
-                      )}
-                    </div>
+                    </label>
                     <p className="text-xs text-muted-foreground">
-                      {kind === "custom"
-                        ? "Point this domain to the selected server. HTTPS is checked before your data moves."
-                        : "Uses the selected server’s Cloud routing connection."}
+                      Point this domain to the selected server. HTTPS is checked before your data moves.
                     </p>
                   </div>
                 </div>

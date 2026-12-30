@@ -339,7 +339,7 @@ it.each(["cloud", "docker", "desktop"])("opens the Activity tab directly for cus
 });
 
 describe("managed resources on retained server links", () => {
-  it.each(["desktop", "docker"])("shows the named plan instead of a requested host terminal in %s", async deployMode => {
+  it.each(["desktop", "docker"])("hides plan and terminal actions on a retained managed link in %s", async deployMode => {
     searchParams = new URLSearchParams({ tab: "terminal" });
     const text = await mountOfflineServer(CHECK_FAILURES[0]!, {
       ...OFFLINE_SERVER, connection: "cloud",
@@ -349,18 +349,18 @@ describe("managed resources on retained server links", () => {
         projectCount: 0, operation: null, createdAt: "2026-10-01T00:00:00Z" },
     }, deployMode);
     expect(errors).toEqual([]);
-    expect(container.querySelector("h1")?.textContent).toBe("Starter");
-    expect(text).toContain(baseDictionary.servers.resources.capacity);
+    expect(container.querySelector("h1")?.textContent).toBe(OFFLINE_SERVER.name);
+    expect(text).toContain(baseDictionary.dashboard.controlPlane.selfHostedDeployment);
     expect(text).not.toContain(baseDictionary.servers.detail.tabs.terminal);
     expect(container.querySelector('a[href^="/servers/srv_1?tab=activity"]')).toBeNull();
-    expect(container.querySelector('a[href^="/resources?tab=activity"]')).not.toBeNull();
+    expect(container.querySelector('a[href^="/resources"]')).toBeNull();
     const calls = vi.mocked(fetch).mock.calls.map(([url]) => String(url));
     expect(calls.some(url => /terminal|managed\/(ssh|runtime-api|outbound|workloads)|system\/check|tunnels/.test(url))).toBe(false);
   });
 });
 
 describe("linked Cloud server connection recovery", () => {
-  it.each(["ssh", "networking", "settings", "overview", "activity"])("shows sign-in and skips server control reads on %s", async tab => {
+  it.each(["ssh", "networking", "settings", "overview", "activity"])("omits cloud sign-in and skips server control reads on %s", async tab => {
     searchParams = new URLSearchParams({ tab, remove: "true" });
     const text = await mountOfflineServer(CHECK_FAILURES[0]!, {
       ...OFFLINE_SERVER, connection: "cloud", capabilities: { networkSettings: true, hostConfiguration: false },
@@ -370,8 +370,8 @@ describe("linked Cloud server connection recovery", () => {
     });
     expect(errors).toEqual([]);
     const copy = baseDictionary.servers.managedControls.cloudConnection;
-    expect(text).toContain(copy.labels.not_connected);
-    expect(text).toContain(copy.titles.not_connected);
+    expect(text).not.toContain(copy.labels.not_connected);
+    expect(text).not.toContain(copy.titles.not_connected);
     expect(text).not.toContain(baseDictionary.billing.workspaces.deleteHint);
     expect(text).not.toContain(baseDictionary.billing.workspaces.provisioned);
     expect(container.querySelector('[aria-label="Remove server"]')).toBeNull();

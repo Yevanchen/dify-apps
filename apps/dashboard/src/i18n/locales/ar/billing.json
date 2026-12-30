@@ -172,7 +172,7 @@
     "planLabel": "خطة {name}",
     "usedThisPeriod": "المُستخدَم هذه الفترة",
     "resets": "التجديد",
-    "resetsInDay": "خلال يوم واحد",
+    "resetsInDay": "خلال {n} يوم",
     "resetsInDays": "خلال {n} يوم",
     "none": "—",
     "recentActivity": "النشاط الأخير",

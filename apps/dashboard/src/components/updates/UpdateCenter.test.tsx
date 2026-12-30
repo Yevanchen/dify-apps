@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { I18nProvider } from "@/components/i18n-provider";
 import { useUpdates } from "./useUpdates";
 import { UpdateCenter } from "./UpdateCenter";
+import { ExternalLinkBtn } from "./AdvisoryBanner";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/",
@@ -40,15 +41,26 @@ function UpdateHarness() {
 }
 
 describe("UpdateCenter changelog links", () => {
-  it("sends the post-update toast to that version on the OpenShip website", () => {
+  it("keeps the version toast local without an upstream changelog", () => {
     const html = renderToStaticMarkup(
       <I18nProvider>
         <UpdateHarness />
       </I18nProvider>,
     );
 
-    expect(html).toContain("Updated to OpenShip 0.6.9");
-    expect(html).toContain('href="https://openship.io/changelog/v0-6-9"');
+    expect(html).toContain("Updated to Dify Apps 0.6.9");
+    expect(html).not.toContain("openship.io");
     expect(html).not.toContain("github.com/oblien/openship");
   });
+});
+
+it.each(["https://openship.io/docs", "https://app.oblien.com/dashboard", "https://github.com/oblien/openship/releases"])(
+  "does not offer upstream advisory links (%s)", href => {
+    expect(renderToStaticMarkup(<ExternalLinkBtn href={href}>Notes</ExternalLinkBtn>)).toBe("");
+  },
+);
+
+it("retains third-party security advisory references", () => {
+  const href = "https://example.org/security";
+  expect(renderToStaticMarkup(<ExternalLinkBtn href={href}>Advisory</ExternalLinkBtn>)).toContain(href);
 });

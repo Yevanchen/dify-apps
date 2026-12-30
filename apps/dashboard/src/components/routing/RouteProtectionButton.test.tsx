@@ -169,3 +169,18 @@ it("keeps the wizard editor in place with custom HTML and clears it when disable
   expect(document.querySelector("textarea")).toBeNull();
   expect(api.changeRouteProtection).not.toHaveBeenCalled();
 });
+
+it.each([false, true])("keeps Portal SSO read-only and preserves existing ForwardAuth policies (%s)", async (configured) => {
+  if (configured) api.listRouteProtection.mockResolvedValue({
+    data: [{ hostname: "private.test", enabled: true, status: "applied", options: { mode: "forward_auth" } }],
+  });
+  await act(async () => root.render(<RouteProtectionPanel hostname="private.test" projectId="proj" />));
+  const section = container.querySelector<HTMLElement>('section[aria-disabled="true"]')!;
+  expect(section.textContent).toContain("Dify Portal SSO (ForwardAuth)");
+  expect(section.textContent).toContain("Coming soon");
+  expect(section.textContent).toContain("API");
+  expect(section.querySelector("button, input, a, [role=switch]")).toBeNull();
+  section.click();
+  expect(!!container.querySelector('input[type="password"]')).toBe(!configured);
+  expect(api.changeRouteProtection).not.toHaveBeenCalled();
+});

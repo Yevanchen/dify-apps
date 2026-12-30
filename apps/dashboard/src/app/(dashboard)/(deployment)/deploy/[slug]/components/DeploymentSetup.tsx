@@ -99,7 +99,7 @@ function AwsRouteNotice() {
     if (!live?.length) return null;
     const next = awsComposeRoutes(config.awsRelease?.compose);
     if (!next.length) return <WarningCallout title="This deployment will take the project offline"
-        description="All services will be private. AWS will remove the public address and load balancer. OpenShip will remove its matching DNS records. Remove any records you set up manually." />;
+        description="All services will be private. AWS will remove the public address and load balancer. Dify Apps will remove its matching DNS records. Remove any records you set up manually." />;
     const removed = live.flatMap(route => route.hostnames ?? [])
         .filter(host => !next.some(route => route.hostnames?.includes(host)));
     if (removed.length) return <WarningCallout title="These hostnames will use the shared routes"

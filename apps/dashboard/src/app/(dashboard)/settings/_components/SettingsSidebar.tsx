@@ -9,7 +9,6 @@ import { Icon as UiIcon, type IconName } from "@repo/ui/icons";
  * Tabs are URL-driven via the `tab` query param so deep-linking works:
  *   /settings              → general (default)
  *   /settings?tab=team     → team / workspace management
- *   /settings?tab=cloud    → cloud connection (self-hosted only)
  *   /settings?tab=instance → instance info
  *
  * Mirror of the project sidebar pattern at
@@ -51,13 +50,13 @@ function useInfraIssuesCount(): number {
   return enabled ? count : 0;
 }
 
-export type SettingsTabId = "general" | "security" | "git" | "tokens" | "mcp" | "assistant" | "chat-apps" | "team" | "notifications" | "email" | "credentials" | "connections" | "dns" | "cloud" | "infrastructure" | "instance";
+export type SettingsTabId = "general" | "security" | "git" | "tokens" | "mcp" | "team" | "notifications" | "connections" | "infrastructure" | "instance";
 
 export interface SettingsTab {
   id: SettingsTabId;
   label: string;
   icon: IconName;
-  /** Hidden when false (e.g. cloud tab is self-hosted only). */
+  /** Hidden when false. */
   visible: boolean;
   /** Disabled when the user lacks the required role within the active org. */
   requiresRole?: "owner" | "admin" | "member";
@@ -67,15 +66,8 @@ export function useSettingsTabs(): { tabs: SettingsTab[]; activeTab: SettingsTab
   const { selfHosted, deployMode, productView, authMode } = usePlatform();
   const { t } = useI18n();
   const searchParams = useSearchParams();
-  const raw = (searchParams.get("tab") ?? "general") as SettingsTabId;
-  // Keep DNS and Credentials bookmarks working under Connections.
-  const allowedTabs: SettingsTabId[] = ["general", "security", "git", "tokens", "mcp", "assistant", "chat-apps", "team", "notifications", "email", "credentials", "connections",
-    "dns", "cloud", "infrastructure", "instance"];
-  const requested: SettingsTabId = allowedTabs.includes(raw) ? raw : "general";
-  const activeTab: SettingsTabId = requested === "dns" || requested === "credentials"
-      ? "connections"
-    : requested === "security" && authMode !== "local" ? "general" : requested;
-
+  const raw = (searchParams.get("tab") ?? "general");
+  const requested = raw === "dns" || raw === "credentials" ? "connections" : raw;
   const tabs: SettingsTab[] = [
     { id: "general", label: t.settings.sidebar.tabs.general, icon: "settings", visible: true },
     { id: "security", label: t.settings.sidebar.tabs.security, icon: "shield-check", visible: authMode === "local" },
@@ -84,24 +76,8 @@ export function useSettingsTabs(): { tabs: SettingsTab[]; activeTab: SettingsTab
     { id: "connections", label: t.settings.sidebar.tabs.credentials, icon: "key", visible: true, requiresRole: "admin" },
     { id: "tokens", label: t.settings.sidebar.tabs.tokens, icon: "terminal", visible: true },
     { id: "mcp", label: t.settings.sidebar.tabs.mcp, icon: "mcp", visible: true },
-    { id: "assistant", label: "Assistant", icon: "assistant", visible: productView !== "mail" },
-    { id: "chat-apps", label: "Chat apps", icon: "message", visible: productView !== "mail" },
     { id: "team", label: t.settings.sidebar.tabs.team, icon: "users", visible: true },
     { id: "notifications", label: t.settings.sidebar.tabs.notifications, icon: "bell", visible: true },
-    // Instance SMTP transport — self-hosted only (the SaaS uses its own mailer).
-    // In Openship Mail it sits next to a whole rail of mail-server surfaces, where
-    // "Email" would read as the mail server's own config; "System sender" says
-    // what it actually is (where invites and alerts are sent FROM).
-    {
-      id: "email",
-      label: productView === "mail"
-        ? t.settings.sidebar.tabs.systemSender
-        : t.settings.sidebar.tabs.email,
-      icon: "mail",
-      visible: selfHosted,
-      requiresRole: "admin",
-    },
-    { id: "cloud", label: t.settings.sidebar.tabs.cloud, icon: "cloud", visible: selfHosted },
     // The servers this install runs — edge/mail container versions + global scan
     // + untracked edge routes. Self-hosted/desktop only (the SaaS has no
     // operator-managed infra). See settings/page.tsx.
@@ -109,7 +85,9 @@ export function useSettingsTabs(): { tabs: SettingsTab[]; activeTab: SettingsTab
     { id: "instance", label: t.settings.sidebar.tabs.instance, icon: "server", visible: true },
   ];
 
-  return { tabs: tabs.filter((t) => t.visible), activeTab };
+  const visible = tabs.filter((tab) => tab.visible);
+  const activeTab = visible.find((tab) => tab.id === requested)?.id ?? "general";
+  return { tabs: visible, activeTab };
 }
 
 export function SettingsSidebar() {

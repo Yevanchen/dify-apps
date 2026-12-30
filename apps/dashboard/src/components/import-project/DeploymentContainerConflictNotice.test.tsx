@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { baseDictionary } from "@/i18n";
+import { PlatformProvider } from "@/context/PlatformContext";
 import {
   DEFAULT_CONFIG,
   INITIAL_STATE,
@@ -45,30 +46,30 @@ afterEach(async () => {
   host.remove();
   vi.unstubAllGlobals();
 });
-async function render() {
-  await act(async () => root.render(<DeploymentContainerConflictNotice />));
+async function render(selfHosted = true) {
+  await act(async () => root.render(<PlatformProvider selfHosted={selfHosted}><DeploymentContainerConflictNotice /></PlatformProvider>));
 }
 
-it("explains the conflict and links to the recorded server and support, without destructive actions", async () => {
+it("explains the conflict and links only to the recorded server, without destructive actions", async () => {
   await render();
   expect(host.textContent).toContain(copy.title);
   expect(host.textContent).toContain("app-duplicate");
   expect(host.textContent).toContain("attempt-original");
   expect(host.querySelector('a[href="/servers/server-original"]')).not.toBeNull();
-  expect(host.querySelector('a[href="/support"]')).not.toBeNull();
+  expect(host.querySelector('a[href="/support"]')).toBeNull();
   expect(host.querySelectorAll("button")).toHaveLength(0);
   expect(host.querySelector("img")).toBeNull();
 });
-it("opens the recorded managed space when no standalone server was recorded", async () => {
+it.each([true, false])("only links to a managed space on hosted controllers (self-hosted: %s)", async selfHosted => {
   deployment.state.errorDetails = { containerNames: ["a", "b"], workspaceId: "space-original" };
-  await render();
-  expect(host.querySelector('a[href="/resources?pool=space-original"]')).not.toBeNull();
+  await render(selfHosted);
+  expect(Boolean(host.querySelector('a[href="/resources?pool=space-original"]'))).toBe(!selfHosted);
 });
 it("does not guess a missing historical target from current configuration", async () => {
   deployment.state.errorDetails = null;
   await render();
-  expect(host.querySelectorAll("a")).toHaveLength(1);
-  expect(host.querySelector('a[href="/support"]')).not.toBeNull();
+  expect(host.querySelectorAll("a")).toHaveLength(0);
+  expect(host.querySelector('a[href="/support"]')).toBeNull();
 });
 it.each(["building", "verifying", "ready", "cancelled"] as const)(
   "clears the notice for %s",

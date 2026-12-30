@@ -5,6 +5,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { I18nProvider } from "@/components/i18n-provider";
 import { ModalProvider } from "@/context/ModalContext";
 import ProjectsPage from "./page";
+import AppsPage from "../apps/page";
+import DashboardHomeClient from "../DashboardHomeClient";
 import { baseDictionary } from "@/i18n";
 
 const h = vi.hoisted(() => ({ home: vi.fn(), updates: vi.fn() }));
@@ -12,12 +14,14 @@ vi.mock("@/lib/api", () => ({ projectsApi: { getHome: h.home }, getApiErrorMessa
 vi.mock("@/lib/api/updates", () => ({ updatesApi: { list: h.updates } }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/context/PlatformContext", () => ({ usePlatform: () => ({ selfHosted: true }) }));
-vi.mock("@/components/HelpMenu", () => ({ HelpMenu: () => null }));
+vi.mock("@/hooks/useAttentionFeed", () => ({ useAttentionFeed: () => ({ cards: 1 }) }));
+vi.mock("@/components/overview/UpdatesBlock", () => ({ default: () => <section>Updates</section> }));
 
 let root: Root;
 let container: HTMLDivElement;
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.clearAllMocks();
   localStorage.clear();
   const common = { framework: "docker", createdAt: "2026-09-01T00:00:00Z", deployTarget: "server", serverId: "server1", serverName: "Server" };
   h.home.mockResolvedValue({ success: true, projects: [
@@ -36,9 +40,23 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-it.each(["grid", "list"])("shows both custom projects and template-installed apps in the unified project %s view (Option B)", async (view) => {
+it.each([
+  ["grid", AppsPage], ["list", AppsPage],
+  ["grid", ProjectsPage], ["list", ProjectsPage],
+  ["grid", DashboardHomeClient], ["list", DashboardHomeClient],
+] as const)("shows every app and its config in the shared %s collection (%s)", async (view, Page) => {
   localStorage.setItem("openship-projects-view", view);
-  await act(async () => root.render(<I18nProvider><ModalProvider><ProjectsPage /></ModalProvider></I18nProvider>));
+  await act(async () => root.render(<I18nProvider><ModalProvider><Page /></ModalProvider></I18nProvider>));
+  expect(container.querySelector("h1")?.textContent).toBe("Apps");
+  expect(container.textContent).toContain("3 apps");
+  expect(container.querySelector('a[href="/library"]')?.textContent).toBe("New App");
+  expect(container.querySelector("aside")?.textContent).toContain("All apps");
+  expect(container.querySelector("aside")?.textContent).toContain("Updates");
+  expect(container.querySelector('aside a[href="/settings?tab=mcp"]')).toBeTruthy();
+  expect(container.querySelector('a[href="/apps/new"]')).toBeNull();
+  for (const id of ["custom", "catalog", "draft"]) {
+    expect(container.querySelector(`a[href="/projects/${id}/deployments?tab=config"]`)?.textContent).toBe("openship.json");
+  }
   expect(container.textContent).toContain("Custom website");
   expect(container.textContent).toContain("Catalog automation");
   expect(container.textContent).toContain("Draft catalog app");
@@ -66,4 +84,29 @@ it("filters managed destinations independently of named servers with the same pr
     expect([...container.querySelectorAll("a")].map(el => el.getAttribute("href")).filter(value => /^\/projects\/[^/]+$/.test(value ?? "")))
       .toEqual([`/projects/${id}`]);
   }
+});
+
+it("keeps the complete server-rendered inventory and filters it without a duplicate home read", async () => {
+  const projects = Array.from({ length: 8 }, (_, i) => ({
+    id: String(i), slug: `app-${i}`, name: `App ${i}`, framework: "docker", createdAt: "2026-09-01T00:00:00Z",
+  }));
+  await act(async () => root.render(<I18nProvider><ModalProvider>
+    <DashboardHomeClient initialData={{ projects }} />
+  </ModalProvider></I18nProvider>));
+  expect(h.home).not.toHaveBeenCalled();
+  expect(container.querySelectorAll('a[href$="?tab=config"]')).toHaveLength(8);
+  const search = container.querySelector<HTMLInputElement>('input[type=search]')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search, "app 7");
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect(container.textContent).toContain("App 7");
+  expect(container.textContent).not.toContain("App 0");
+});
+
+it("shows one onboarding state instead of a second catalog when empty", async () => {
+  h.home.mockResolvedValue({ success: true, projects: [] });
+  await act(async () => root.render(<I18nProvider><ModalProvider><AppsPage /></ModalProvider></I18nProvider>));
+  expect(container.textContent).toContain(baseDictionary.dashboard.controlPlane.emptyTitle);
+  expect(container.querySelector('input[type="search"], a[href="/apps/new"]')).toBeNull();
 });

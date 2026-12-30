@@ -14,6 +14,7 @@ import { useModal } from "@/context/ModalContext";
 import { useToast } from "@/context/ToastContext";
 import { projectsApi, getApiErrorMessage } from "@/lib/api";
 import { timeAgo } from "@/lib/time";
+import { ConfigDiffLink } from "./ConfigDiffLink";
 import { getHostingLabel } from "./project-hosting";
 
 /* ── Component ────────────────────────────────────────────────────── */
@@ -118,12 +119,7 @@ const ProjectCard: React.FC<Props> = ({ project, updateAvailable, onChanged }) =
             <span className="truncate">{fw.name}</span>
           </span>}
 
-          {/* App marker — catalog-installed (Convex, webmail, …) */}
-          {project.isApp && (
-            <span className="hidden min-w-0 max-w-[30%] shrink-0 items-center gap-1.5 px-2 py-0.5 rounded-md bg-primary/10 text-xs font-medium text-primary @2xl/project-row:inline-flex" title={t.projects.card.appBadge}>
-              <span className="truncate">{t.projects.card.appBadge}</span>
-            </span>
-          )}
+          <ConfigDiffLink project={project} />
 
           {/* Hosting target */}
           {hosting && (

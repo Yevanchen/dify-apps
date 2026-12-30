@@ -1,5 +1,6 @@
 "use client";
 
+import { useHostedServices } from "@/hooks/useHostedServices";
 import { useEffect, useRef } from "react";
 import { SYSTEM, isDeploymentResourceIssue } from "@repo/core";
 import { Icon as UiIcon } from "@repo/ui/icons";
@@ -17,7 +18,7 @@ import { DeploymentConfigurationAction } from "./DeploymentActions";
  * made until the user opens capacity review; the existing build clock is local. */
 export function CloudDeploymentResourceNotice() {
   const { config } = useDeployment();
-  return config.deployTarget === "cloud" ? <ResourceNotice /> : null;
+  return useHostedServices() && config.deployTarget === "cloud" ? <ResourceNotice /> : null;
 }
 
 function ResourceNotice() {

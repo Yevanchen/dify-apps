@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { LogEntry } from "../types";
 import { BuildLogger } from "./build-pipeline";
+import { buildSecretValues } from "./build-log-redactor";
 import { DockerRuntime } from "./docker";
 import { BuildKitTraceDecoder } from "./docker-buildkit-trace";
 import { statusResponse } from "../../test/fixtures/docker-buildkit";
@@ -13,6 +14,30 @@ function fixture(secret: string) {
 }
 
 describe("build log confidentiality", () => {
+  it("keeps build settings readable and masks env, build-arg and Git secrets", () => {
+    const { logger, entries } = fixture("explicit");
+    logger.protectSecrets(buildSecretValues({
+      envVars: {
+        PORT: "1933", NODE_ENV: "production", LOG_LEVEL: "info", INDEX: "0", WORKERS: "1",
+        API_KEY: "ov-secret-value-123456", AUTH_MODE: "api_key", DEBUG: "false",
+      },
+      buildArgs: { TRACE: "true", SMOKE_SECRET: "smoke-fixture", PASSWORD: "!" },
+      gitToken: "git-fixture",
+    }));
+    const safe = "info production :1933 api_key 0 1 true false";
+    logger.log(safe + " ov-secret-value-123456 smoke-fixture ! git-fixture explicit");
+    expect(entries[0]?.message).toBe(safe + " *** *** *** *** ***");
+    expect(logger.observeBuildOutput(safe + " ov-secret-") + logger.observeBuildOutput("value-123456\n"))
+      .toBe(safe + " ***\n");
+  });
+
+  it("masks credential syntax even with no registered environment values", () => {
+    const logger = new BuildLogger();
+    expect(logger.redact("1933 ghp_example enc1:opaque Bearer xyz")).toBe("1933 *** *** Bearer ***");
+    expect(logger.observeBuildOutput("info opsh_") + logger.observeBuildOutput("pat_example\n"))
+      .toBe("info ***\n");
+  });
+
   it("filters all log methods while retaining step, service and resource metadata", () => {
     const { logger, entries } = fixture("example-private-value");
     logger.log("printed example-private-value", "warn", { serviceId: "api", serviceName: "api" });

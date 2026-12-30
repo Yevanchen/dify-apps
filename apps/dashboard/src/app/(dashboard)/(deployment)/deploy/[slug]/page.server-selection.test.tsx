@@ -123,6 +123,6 @@ it("requires a user choice and retries the same source with that server, retaini
   h.initialize.mockResolvedValueOnce({ success: true });
   await act(async () => retry().click());
   expect(host.querySelector("h1")?.textContent).toBe(baseDictionary.billing.workspaces.destination);
-  expect(h.selection.selfHostedOnly).toBe(false);
+  expect(h.selection.selfHostedOnly).toBe(true);
   expect(h.selection.value).toBe("working-server");
 });

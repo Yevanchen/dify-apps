@@ -6,8 +6,26 @@
 | 维度 | 地址 / 基线 | 说明 |
 | --- | --- | --- |
 | 产品仓 | `https://github.com/Yevanchen/dify-apps` | `main`（基于 `8050f9e` 完成 6 路并发改造、回归修复与 Mac mini 验收，2026-12-29），Fork 自 `oblien/openship@6106bac0816b04be9f8a70d91b100175b1f42106`（Apache-2.0） |
-| 总仓（原型 / Token / 决策） | `https://github.com/Mairuis/dify-entrepreneur-meta` | `main@8d2f137`，决策与验收归档见 `iteration/2026-12-28-dify-apps-openship/` |
-| 离线原型 | `demo/Dify-Apps.html` | 由总仓构建后单向同步，**勿手改** |
+| 总仓（橱窗 / Token / 历史归档） | `https://github.com/Mairuis/dify-entrepreneur-meta` | 历史基线 `main@8d2f137`，过往决策与验收见 `iteration/2026-12-28-dify-apps-openship/` |
+| 离线展示 | `demo/Dify-Apps.html` | 静态橱窗副本，**勿手改**。同步方向见 D5 |
+
+## 2026-12-30 增量 · Route 1 决策基线（D1–D11）
+
+以下是本次确认的产品决定，英文版见 [DIFY_APPS.md](DIFY_APPS.md)。第 8 节的测试数字和 Mac mini 实测、第 9 节的原型审计均保留 2026-12-29 的记录，不能据此判定本次改动已通过验收。
+
+| 编号 | 范围 | 确认决定 |
+| --- | --- | --- |
+| D1 | 统一应用列表 | 主入口为 `/apps`。`/` 和 `/projects` 显示完全相同的列表，合并代码仓与模板服务，详情继续兼容 `/projects/[id]`。移除 `HomeAppsCard` 按 `isApp` 筛选并引向 `/apps/new` 的旧入口。统一视图保留 `CliMcpQuickConnect` 和通过 `openship.json` 打开 `ConfigDiff` 的入口。 |
+| D2 | 清理内页 | 移除 `HelpMenu`（Support、Report issue、Feedback、Docs、Community）、硬编码的 `openship.io/docs` 链接、`oblien` / OpenShip Cloud 推销入口和自托管版账单轮询。项目详情隐藏 `Actions`，`/settings` 隐藏 `Assistant`、`Chat apps`、`Email`、`Cloud`、`ProductView` / `MailMode`。禁用跳往 `/assistant` 的 `InvestigationLink`。 |
+| D3 | 统一命名 | 列表标题用 `Apps` / `应用`，主按钮用 `New App` / `新建应用`。`/library` 首个页签改为 `Templates` / `模板`，另加 `CLI & MCP` 快捷入口。清除 `/login` 和在用页面的 OpenShip 品牌文案，保留 `openship.json` 和 `openship` CLI 技术标识。 |
+| D4 | 接通隧道与修复误脱敏 | 在 `/servers` 的 `SshTransportField` 中开放 `"tunnel"`。修复短值或非敏感环境变量引起的日志误遮盖，以及 `ConfigDiff` 遮盖全部 `env` 条目的问题。非敏感项应可读，密钥仍须脱敏。 |
+| D5 | 决策归属 | `Yevanchen/dify-apps` 是产品和决策的唯一依据。达成共识后才将结果同步至 `Mairuis/dify-entrepreneur-meta` 的静态橱窗 `Dify-Apps.html`，不再要求两套界面逐像素一致。 |
+| D6 | 项目详情 | 隐藏 `Actions` 后保留 OpenShip 原生 9 个页签，放弃 HTML 原型合并为 4 个页签的方案。 |
+| D7 | 新建应用 | 保留原生 `/library` 的 Templates、GitHub、Folder upload、Migrate 和单独的 `CLI & MCP` 快捷入口，放弃原型的三页签向导。 |
+| D8 | 拓扑、日志与筛选 | 保留 `ProjectTopologyPage`、`LogsSettings` 和 `ProjectFilters`，放弃自绘 Railway 风格画布与 `All/Live/Preview` 筛选。 |
+| D9 | 侧栏 | 保留原生 `Sidebar` 的 DOM 结构，通过 `dify-theme-bridge.css` 应用 Dify Token，减少合并上游代码时的冲突。 |
+| D10 | Portal 入口 | Dify Portal 上游契约就绪前，路由保护中的 Dify Portal SSO（ForwardAuth）和左下角账号菜单中的 Dify Portal 链接均禁用并标注 `Coming soon`。通用 ForwardAuth 引擎仍可通过 API 或环境变量配置。 |
+| D11 | 企业集群 | 当前 OpenShip 底座不支持接入企业已有的 Kubernetes（K8s）或 EKS 集群。后续阶段再讨论，本期不承诺 EKS 支持。 |
 
 ---
 
@@ -25,7 +43,7 @@
 |   Drizzle ORM 0.45: 默认 PGlite(本地) -> 生产外置 PostgreSQL (pg)  |
 |   敏感字段: AES-GCM (enc1:, packages/db/src/encryption.ts)         |
 +----------------------------------+--------------------------------+
-                                   | SSH (direct | cloudflare) / Local
+                                   | SSH (direct | cloudflare | tunnel) / Local
 +----------------------------------v--------------------------------+
 | 数据面（企业自有宿主机 / BYOC，packages/adapters + platform）     |
 |   Docker / Compose · OpenResty + ACME/certbot · 自有 S3/R2 备份    |
@@ -74,7 +92,7 @@ Git Webhook / CLI / MCP
   -> project (proj_*, 部署环境实例; project.isApp 仅是来源标签, 与代码仓同表)
   -> 创建 deployment (queued)
   -> 构建镜像 (零配置探测 或 读 openship.json + compose.yaml)
-  -> SSH (direct | cloudflare) 或本机执行器 (servers.isLocal) 下发容器
+  -> SSH (direct | cloudflare | tunnel) 或本机执行器 (servers.isLocal) 下发容器
   -> 刷新 OpenResty 路由与 route_protection
   -> 原子更新 project.activeDeploymentId
 ```
@@ -118,13 +136,18 @@ enabled + revision (期望态) --[OpenResty 下发]--> appliedRevision === revis
 
 ## 4. 在 OpenShip 之上：我们要改哪些东西
 
-### 已完成（前端 + Dashboard）
+### 当前导航（2026-12-30 决策）
+
+侧栏保留 **2 组 5 项**（`apps/dashboard/src/lib/sidebar-nav.ts`、`apps/dashboard/src/components/sidebar.tsx`）。
+
+- **主要**包括 `应用`（`key: "apps"`，`href: "/apps"`，统一数量角标）和 `监控`（`/monitoring`）。`/` 与 `/projects` 共用应用列表，`/projects/[id]` 详情继续高亮 `应用`。
+- **基础设施**包括 `云服务商`（`/providers`）、`服务器`（`/servers`）、`备份`（`/backups`）。
+- **左下角账号菜单**保留 `CLI & MCP`（`/settings?tab=mcp`）、`设置`（`/settings`）和 `审计日志`（`/audit`）。Dify Portal 入口按 D10 禁用并标注 `Coming soon`。
+
+### 已完成（前端 + Dashboard，2026-12-29）
 
 - 接入 Dify 统一 Design System Token（`apps/dashboard/src/styles/dify-tokens/` + `dify-theme-bridge.css`），移除 Gellix CDN 外链字体，0 硬编码色，10 个语言包对齐。
-- 原版 16 项侧栏收敛为 **2 组 5 项**（`apps/dashboard/src/lib/sidebar-nav.ts`、`apps/dashboard/src/components/sidebar.tsx`），主 Tab 已统一改名为 **`Apps`**（`key: "apps"`，`href: "/projects"`，`alsoAt: ["/", "/apps"]`，含统一数量角标）：
-  - **主要**：`Apps` (`/projects`，`alsoAt: ["/", "/apps"]`)、`监控` (`/monitoring`)
-  - **基础设施**：`云服务商` (`/providers`)、`服务器` (`/servers`)、`备份` (`/backups`)
-  - **左下角头像菜单**：`CLI & MCP` (`/settings?tab=mcp`)、`设置` (`/settings`)、`审计日志` (`/audit`)
+- 原版 16 项侧栏收敛为 **2 组 5 项**，主 Tab 统一改名为 **`Apps`** 并显示统一数量角标。
 - `apps/dashboard/src/app/(dashboard)/projects/page.tsx` 移除 `!project.isApp` 过滤，统一展示代码仓项目与模板部署服务。
 - `apps/dashboard/src/components/overview/ManagedAppRow.tsx` 的 `openship.json` 标签改为跳转 `/projects/:id/deployments?tab=config`。
 - 新增真实配置差异对比组件（`apps/dashboard/src/app/(dashboard)/projects/[id]/components/ConfigDiff.tsx`）、ready 预览部署一键晋级生产确认弹窗、PAT 四档权限预设（`read` / `preview` / `promote` / `destructive`，编译为 OpenShip `resource:action` 细粒度授权，`apps/dashboard/src/app/(dashboard)/settings/_components/PersonalAccessTokens.tsx`）以及 `sshTransport: "tunnel"` 表单/类型兼容。
@@ -166,10 +189,10 @@ enabled + revision (期望态) --[OpenResty 下发]--> appliedRevision === revis
 
 | 类别 | 被砍 / 降级项 | 理由 |
 | --- | --- | --- |
-| 原版 OpenShip 导航 | `Apps` (`/apps`) 与 `Projects` (`/projects`) 平行双 Tab | 同表拆两菜单易混淆；现已合并为单一主 Tab **`Apps`**（路由 `/projects`，别名 `/` 与 `/apps`），模板服务收进 `+ 新建项目` 与拓扑 `+ 添加服务` |
+| 原版 OpenShip 导航 | `Apps` 与 `Projects` 平行双 Tab | 统一为 **`Apps`**（主入口 `/apps`，别名 `/` 与 `/projects`），模板服务从 `新建应用` → `模板` 或拓扑中的 `+ 添加服务` 进入 |
 | 原版 OpenShip 导航 | `Emails` / `Assistant` | 企业已有飞书 / M365；对话 Agent 归 Dify Teams / Agent |
 | 原版 OpenShip 导航 | `Billing` / `Referrals` / `Support` | 面向内部团队的非零售 SaaS；账单归 Dify Portal，支持走内部 IT |
-| 原版 OpenShip 导航 | `Actions` (CI) / `Jobs` (Cron) / `Home` | CI 用 GitHub / GitLab；定时编排归 Dify Workflow；`/` 直接落 `Projects` |
+| 原版 OpenShip 导航 | `Actions` (CI) / `Jobs` (Cron) / `Home` | CI 用 GitHub / GitLab，定时编排归 Dify Workflow，`/` 与 `/apps` 显示同一应用列表 |
 | 原版 OpenShip 导航 | `Settings` / `CLI & MCP` / `Audit` | 低频动作，收进左下角头像菜单释放主导航 |
 | 曾试错并删除的假页 | `治理告警` | OpenShip 无规则引擎；运行故障交原生 `/monitoring` |
 | 曾试错并删除的假页 | 顶层 `/resources` | 原版源码实际 `redirect("/billing")` |
@@ -237,7 +260,7 @@ enabled + revision (期望态) --[OpenResty 下发]--> appliedRevision === revis
 - **单端口代理模式**：`NEXT_PUBLIC_API_PROXY=true` 须在 `next build` 与 `node server.js` 启动时同时传入，并配 `INTERNAL_API_URL=http://127.0.0.1:4000` 与 `OPENSHIP_PUBLIC_URL`；否则 `/api/proxy/*` 返回 `503` 且浏览器登录可能误指 `localhost:4000`。
 - **macOS 非 root 与 API 源码启动**：非 root 用户无法创建 `/opt/openship`（无 `compose.yaml` 的纯静态解压会 `EACCES`）；裸跑 `node apps/api/dist/index.js` 会触发 `@repo/core/diagnostics/node` `.ts` 解析报错，须用 `node --import tsx src/index.ts`。
 - **刷新 Token 快照**：更新 `dify-tokens/tokens.css` 后必须保留 `html[data-theme="dim"]` 暗色选择器别名补丁。
-- **原型同步**：改 `demo/Dify-Apps.html` 请去总仓 `prototype/products/apps/src/` 改完再同步（本机无 ImageMagick 时缩略图用 Homebrew `cwebp` 生成）。
+- **橱窗同步**按 D5 执行。先在产品仓确认变更，达成共识后再更新总仓 `prototype/products/apps/src/` 并构建离线展示（本机无 ImageMagick 时缩略图用 Homebrew `cwebp` 生成）。
 
 ```bash
 bun run lint && bun run errors:check                                 # 全仓类型检查 + 错误边界
@@ -249,7 +272,7 @@ git fetch upstream && git log HEAD..upstream/main --oneline          # 检查上
 
 ## 9. 原型 Mock / 硬编码与真实后端差距审计（2026-12-29）
 
-> 离线原型 `demo/Dify-Apps.html`（源码位于总仓 `prototype/products/apps/src/services.jsx`）**100% 为纯浏览器内存 / `localStorage` 模拟、零网络请求**。以下按真实 OpenShip 后端是否存在拆成三档，供后续排期与对齐使用。
+> 2026-12-29 审计时，离线原型 `demo/Dify-Apps.html`（源码位于总仓 `prototype/products/apps/src/services.jsx`）**100% 为纯浏览器内存 / `localStorage` 模拟、零网络请求**。以下三档保留当日差异，后续产品范围以 D1–D11 为准。
 
 ### 9.1 原型有展示/交互，但原版 OpenShip 后端缺失项（7 项现状更新）
 
@@ -270,9 +293,9 @@ git fetch upstream && git log HEAD..upstream/main --oneline          # 检查上
 - **拓扑 / 日志 / 监控 / 运维动作**：纯前端 SVG 拓扑与内存挂载资源；假日志数组 + `Math.sin`/`Math.cos` 生成的假 P95 曲线 + 写死 `incident: [17, 18]`；本地假重启、假回滚、假监控扫描。
 - **基础设施 / 备份 / Token / 审计**：8 家云服务商静态状态（仅品牌 Logo 为原仓真资产）；固定 CPU/内存百分比的 3 个假集群与无连通校验 / 无私钥输入的 SSH 绑定；2 个写死 S3/R2 桶与假快照恢复；`Math.random()` 假 `dsa_live_*` Token 与静态 MCP 调用流；内存审计样例。
 
-### 9.3 产品仓 `Yevanchen/dify-apps`（Next.js Dashboard + API）实查现状
+### 9.3 产品仓 `Yevanchen/dify-apps`（Next.js Dashboard + API）实查快照（2026-12-29）
 
-- 全部前端页面均直连 OpenShip 真实 hooks/API，无 mock 数据表；侧栏主 Tab 已统一改名为 **`Apps`**（`/projects`），页面内部分文案仍保留 OpenShip 原生 `Projects` / `Create Project`。
+- 当日全部前端页面均直连 OpenShip 真实 hooks/API，无 mock 数据表。当时 **`Apps`** 指向 `/projects`，部分页面仍显示 `Projects` / `Create Project`。2026-12-30 起按 D1、D3 统一为 `/apps` 与 `Apps` / `New App`。
 - 第 4 节全部非阻塞后端 P0/P1 能力已落地（0 新增 npm 依赖），`apps/dashboard` + `apps/api` + PG 17 + Redis 7 + Colima Docker 已在 Mac mini 完成真机全栈端到端验收（见第 8 节 A–G）。
 - `apps/dashboard/src/components/overview/ManagedAppRow.tsx` 的 `openship.json` 标签已改为跳转 `/projects/:id/deployments?tab=config`（直达真实 `ConfigDiff`）。
 - `ControlPlaneCards.tsx` 中的 3 条 CLI 命令与动态 `getMcpEndpointUrl()` 与真实 `apps/cli` 一致；唯一未实测闭环的是依赖同事 Dify Portal 上游与公网域名/外部云设施的联调项。

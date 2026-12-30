@@ -805,7 +805,7 @@ export function CleanDeployProgressCard({
           className="flex min-w-0 items-center gap-3 text-sm text-muted-foreground"
         >
           <Link
-            href="/apps/new"
+            href="/apps"
             className="inline-flex shrink-0 items-center gap-1.5 transition-colors hover:text-foreground"
           >
             <UiIcon name="arrow-left" aria-hidden className="size-4 rtl:rotate-180" />

@@ -20,6 +20,8 @@ vi.mock("@/components/i18n-provider", async (importOriginal) => ({
 }));
 vi.mock("@/context/ModalContext", () => ({ useModal: () => modal }));
 vi.mock("@/components/billing/CloudDeployPlanModal", () => ({ CloudDeployPlanModal: () => null }));
+const platform = vi.hoisted(() => ({ hosted: true }));
+vi.mock("@/hooks/useHostedServices", () => ({ useHostedServices: () => platform.hosted }));
 let root: Root;
 let host: HTMLDivElement;
 const queue: CloudBuildQueueStatus = {
@@ -30,6 +32,7 @@ const queue: CloudBuildQueueStatus = {
   workspaceId: "ws-1",
 };
 beforeEach(() => {
+  platform.hosted = true;
   vi.clearAllMocks();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   dictionary = baseDictionary;
@@ -134,3 +137,10 @@ it.each(locales)(
     expect(host.textContent).toContain(copy.unlimited);
   },
 );
+
+it("suppresses plan promotions for self-hosted deployments", async () => {
+  platform.hosted = false;
+  await render();
+  expect(host.textContent).toBe("");
+  expect(host.querySelector("button")).toBeNull();
+});

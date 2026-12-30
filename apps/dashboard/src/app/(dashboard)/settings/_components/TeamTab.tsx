@@ -38,7 +38,6 @@ import { InviteMemberInline } from "./InviteMemberInline";
 import DropdownMenu, { type MenuAction } from "@/components/ui/DropdownMenu";
 import { serversNewlyGranted, hasNewServerGrant, confirmServerAccess } from "@/components/permissions/confirm-server-access";
 import { usePlatform } from "@/context/PlatformContext";
-import { useCloud } from "@/context/CloudContext";
 import { TeamReachabilityCard, type TeamReachability } from "./TeamReachabilityCard";
 import { WorkspaceManageModal } from "./WorkspaceManageModal";
 import { WorkspaceNameSetting } from "./WorkspaceNameSetting";
@@ -112,10 +111,6 @@ export function TeamTab() {
   // invite gate + inline guidance (loaded from /system/settings).
   const [reachability, setReachability] = useState<TeamReachability | null>(null);
   const { selfHosted } = usePlatform();
-  // Read here (inside CloudProvider) and passed into the invite modal, which is
-  // rendered by the root-level modal host outside the dashboard providers.
-  const { connected: cloudConnected, startConnect: connectCloud } = useCloud();
-
   // Mode-aware grantable types: servers + mail servers are self-hosted-only,
   // billing is cloud-only. The picker collapses the two GitHub types into one tab.
   const availableTypes: ResourceType[] = grantableTypesForMode(selfHosted);
@@ -513,9 +508,7 @@ export function TeamTab() {
           availableTypes={availableTypes}
           selfHosted={selfHosted}
           initialMailSource={invitationMailSource}
-          cloudConnected={cloudConnected}
           instanceUrl={selfHosted ? reachability?.url ?? null : window.location.origin}
-          onConnectCloud={connectCloud}
           onInvited={() => void refresh()}
           onClose={() => setInviteOpen(false)}
         />

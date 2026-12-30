@@ -61,7 +61,7 @@
     "support": "Support",
     "scale": "Scale",
     "home": "Home",
-    "new-project": "New Project",
+    "new-project": "New App",
     "projects": "Projects",
     "apps": "Apps",
     "deployments": "Deployments",
@@ -154,7 +154,7 @@
       "addCustom": "Add custom",
       "howToAddApp": "How to add an app",
       "removeCustomApp": "Remove custom app",
-      "needsUpdateDesc": "Update your OpenShip instance to install this app.",
+      "needsUpdateDesc": "Update your Dify Apps instance to install this app.",
       "needsUpdateBadge": "Needs update",
       "needsVersionBadge": "Needs v{version}",
       "removedToast": "Removed \"{name}\".",
@@ -172,19 +172,19 @@
       }
     },
     "projects": {
-      "title": "Projects",
+      "title": "Apps",
       "description": "Deploy and manage your applications with ease",
-      "createButton": "Create Project",
+      "createButton": "New App",
       "stats": {
         "totalProjects": "Total Projects",
         "liveNow": "Live Now",
         "avgPerDay": "Avg per Day",
         "successRate": "Success Rate"
       },
-      "searchPlaceholder": "Search projects...",
+      "searchPlaceholder": "Search apps…",
       "pinnedProjects": "Pinned Projects",
       "otherProjects": "Other Projects",
-      "noResultsFound": "No projects found matching \"{query}\"",
+      "noResultsFound": "No apps found matching \"{query}\"",
       "emptyState": {
         "title": "Start your first project",
         "description": "Import a Git repository, use a template, or deploy from CLI. Your projects will appear here.",
@@ -342,6 +342,8 @@
     "guardrailAudit": "Full audit trail",
     "guardrailAuditDesc": "Every deploy, token, and config change is recorded.",
     "guardrailOn": "On",
-    "viewAudit": "Open audit log"
+    "viewAudit": "Open audit log",
+    "forwardAuthHint": "Until Dify Portal SSO is available, configure ForwardAuth through the API or environment variables.",
+    "selfHostedDeployment": "For self-hosted deployments, select a connected server and use a custom domain."
   }
 }

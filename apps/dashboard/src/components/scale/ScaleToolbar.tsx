@@ -104,7 +104,7 @@ export function ResourceMenu({
 
   const resourceButton = (
     kind: "edge" | "service",
-    title = kind === "edge" ? "OpenShip Edge" : t.scale.application,
+    title = kind === "edge" ? "Dify Apps Edge" : t.scale.application,
   ) => (
     <button
       type="button"

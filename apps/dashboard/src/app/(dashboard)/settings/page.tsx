@@ -1,6 +1,4 @@
 "use client";
-import { AssistantSettings } from "@/components/assistant/AssistantSettings";
-import { ChatAppsSettings } from "@/components/chat-apps/ChatAppsSettings";
 
 import { Icon as UiIcon } from "@repo/ui/icons";
 
@@ -16,8 +14,6 @@ import { Icon as UiIcon } from "@repo/ui/icons";
  *   - mcp             → MCP connection (endpoint + client config)
  *   - team           → organization members + invitations (moved from /members)
  *   - connections    → registry, DNS and migration connections
- *   - audit          → audit log feed (moved from /audit), admin+ only
- *   - cloud          → cloud connection (self-hosted only)
  *   - infrastructure → edge/mail container versions + scan, untracked edge
  *                      routes (self-hosted/desktop)
  *   - instance       → instance info, updates, data export/import
@@ -28,17 +24,12 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { gitProviderDefinition, gitProviderSettingsHref } from "@repo/core";
 import { usePlatform } from "@/context/PlatformContext";
-import { useCloud } from "@/context/CloudContext";
-import { useToast } from "@/context/ToastContext";
 import { useI18n } from "@/components/i18n-provider";
 
 import { BuildPreferences } from "./_components/BuildPreferences";
 import { AppearanceSetting } from "./_components/AppearanceSetting";
 import { ProfileSetting } from "./_components/ProfileSetting";
 import { AppearanceEditor } from "@/components/appearance/AppearanceEditor";
-import { RoutePreferences } from "./_components/RoutePreferences";
-import { DeployDefaults } from "./_components/DeployDefaults";
-import { CloudConnection } from "./_components/CloudConnection";
 import { GitProviderSettings } from "./_components/GitProviderSettings";
 import { PersonalAccessTokens } from "./_components/PersonalAccessTokens";
 import { McpConnection } from "./_components/McpConnection";
@@ -48,14 +39,11 @@ import { LanguageSetting } from "./_components/LanguageSetting";
 import { PreferencesSetting } from "./_components/PreferencesSetting";
 import { PasskeysSetting } from "./_components/PasskeysSetting";
 import { TwoFactorSetting } from "./_components/TwoFactorSetting";
-import { ProductViewSetting } from "./_components/ProductViewSetting";
-import { MailModeSetting } from "./_components/MailModeSetting";
 import { UpdatesTab } from "./_components/UpdatesTab";
 import { SecurityAdvisorySettings } from "./_components/SecurityAdvisorySettings";
 import { InfrastructureTab } from "./_components/InfrastructureTab";
 import { TeamTab } from "./_components/TeamTab";
 import { NotificationsTab } from "./_components/NotificationsTab";
-import { EmailSettings } from "./_components/EmailSettings";
 import { Connections } from "./_components/Connections";
 import { DataTransferTab } from "./_components/DataTransferTab";
 import { InstanceLocation } from "@/components/instance/InstanceLocation";
@@ -66,7 +54,6 @@ import {
 } from "./_components/SettingsSidebar";
 import { PageContainer } from "@/components/ui/PageContainer";
 import SettingsSkeleton from "./loading";
-import { HelpMenu } from "@/components/HelpMenu";
 
 export default function SettingsPage() {
   return (
@@ -78,8 +65,6 @@ export default function SettingsPage() {
 
 function SettingsPageInner() {
   const { selfHosted, deployMode, productView, authMode } = usePlatform();
-  const { refresh } = useCloud();
-  const { showToast } = useToast();
   const { t } = useI18n();
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -88,16 +73,6 @@ function SettingsPageInner() {
   const customizeAppearance = activeTab === "general" &&
     (searchParams.get("view") === "appearance" || searchParams.get("tab") === "appearance");
 
-  /**
-   * Openship Mail drops the cards that only a deploy platform has a use for —
-   * GitHub, build preferences, clone credentials. An operator running this box as
-   * a mail server has no repository in the picture.
-   *
-   * Presentation only, like the rail: Settings → General → "Full platform" brings
-   * every card straight back, and nothing hidden here is load-bearing for mail.
-   * Webmail installs from a published image (the `webmail` catalog app), so a
-   * mail-only box needs no stored git credential to deploy or update it.
-   */
   const mailOnly = productView === "mail";
 
   useEffect(() => {
@@ -113,25 +88,9 @@ function SettingsPageInner() {
 
   // Build preferences: only self-hosted — SaaS manages builds.
   const showBuildPreferences = selfHosted && !mailOnly;
-  // Deploy defaults: only meaningful where the picker exists (desktop / self-hosted)
-  const showDeployDefaults = selfHosted;
-
-  /* ── Cloud callback (redirect after connect) ── */
-  useEffect(() => {
-    if (searchParams.get("cloud") === "connected") {
-      refresh();
-      showToast(t.settings.page.cloudConnectedToast, "success", t.settings.common.toast.cloud);
-      window.history.replaceState({}, "", "/settings?tab=cloud");
-    }
-  }, [searchParams, showToast, refresh, t]);
 
   return (
     <PageContainer>
-      {/* Settings is where people land when something needs explaining, so the
-          shared ⋮ (support / report issue / feedback / docs / community) sits at
-          the page title's trailing edge. A section inside a tab may carry its own
-          ⋮ for its own actions (e.g. Team's workspace menu) — different level,
-          different scope. */}
       <div className="mb-6 flex items-start justify-between gap-4">
         <div className="min-w-0">
           <h1
@@ -142,7 +101,6 @@ function SettingsPageInner() {
           </h1>
           <p className="text-sm text-muted-foreground/70 mt-1">{t.settings.page.subtitle}</p>
         </div>
-        <HelpMenu className="shrink-0" />
       </div>
 
       <SettingsMobileTabs />
@@ -154,16 +112,8 @@ function SettingsPageInner() {
             <>
               <ProfileSetting />
               <AppearanceSetting />
-              {/* Deploy Defaults + Routing hidden for now — advanced/rarely-needed,
-                  reduces general-settings noise. The edge defaults to loopback-port
-                  and both keep a per-project override; re-enable by uncommenting. */}
-              {/* {showDeployDefaults && <DeployDefaults />} */}
               {showBuildPreferences && <BuildPreferences />}
-              {/* {showBuildPreferences && <RoutePreferences />} */}
               <LanguageSetting />
-              {/* Per-user shell: full platform vs Openship Mail's mail-only rail.
-                  Renders nothing on the SaaS. */}
-              <ProductViewSetting />
               <PreferencesSetting />
             </>
           )}
@@ -189,8 +139,6 @@ function SettingsPageInner() {
           {activeTab === "tokens" && <PersonalAccessTokens />}
 
           {activeTab === "mcp" && <McpConnection />}
-          {activeTab === "assistant" && !mailOnly && <AssistantSettings />}
-          {activeTab === "chat-apps" && <ChatAppsSettings />}
 
           {activeTab === "team" && <TeamTab />}
 
@@ -201,13 +149,9 @@ function SettingsPageInner() {
             </>
           )}
 
-          {activeTab === "email" && selfHosted && <EmailSettings />}
-
           {activeTab === "git" && !mailOnly && <GitProviderSettings />}
 
           {activeTab === "connections" && <Connections />}
-
-          {activeTab === "cloud" && selfHosted && <CloudConnection />}
 
           {/* Infrastructure — the servers this install runs: edge/mail container
               versions across the fleet + scan + auto-update toggle, and the
@@ -240,9 +184,6 @@ function SettingsPageInner() {
                 />
               )}
               <InstanceInfo />
-              {/* Instance-wide default product mode (Openship Mail vs the full
-                  platform). Owner-gated inside; self-hosted only. */}
-              <MailModeSetting />
               {/* Updates to this install — not on the SaaS, where the managed
                   cloud has nothing for the user to update. */}
               {(selfHosted || deployMode === "desktop") && <UpdatesTab />}

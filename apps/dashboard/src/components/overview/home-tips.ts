@@ -8,7 +8,7 @@
  * `overview.homeTip.tips.<id>` → { text, label } (see the locale files). To add
  * a tip, add the `{ id, href }` here AND the matching copy under that key. Set
  * `selfHostedOnly` for guidance specific to self-hosting, such as SSH server
- * connections and mail setup, so it's never shown on cloud.
+ * connections, so it's never shown on cloud.
  */
 export interface ProductTip {
   /** i18n key under `overview.homeTip.tips.<id>` → { text, label }. */
@@ -20,14 +20,12 @@ export interface ProductTip {
 }
 
 export const PRODUCT_TIPS: ProductTip[] = [
-  { id: "envVars", href: "/projects" },
-  { id: "customDomain", href: "/projects" },
+  { id: "envVars", href: "/apps" },
+  { id: "customDomain", href: "/apps" },
   { id: "autoDeploy", href: "/settings" },
   { id: "rollback", href: "/deployments" },
-  { id: "apps", href: "/apps/new" },
+  { id: "apps", href: "/library" },
   { id: "servers", href: "/servers", selfHostedOnly: true },
-  { id: "jobs", href: "/jobs" },
   { id: "backups", href: "/backups" },
-  { id: "mail", href: "/emails", selfHostedOnly: true },
   { id: "team", href: "/settings?tab=team" },
 ];

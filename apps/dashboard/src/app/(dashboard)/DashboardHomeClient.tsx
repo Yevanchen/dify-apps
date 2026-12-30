@@ -1,121 +1,223 @@
 "use client";
 
-import { Icon as UiIcon } from "@repo/ui/icons";
-
+import { reportCaughtError as observeCaughtError } from "@repo/core/diagnostics";
+import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
+import { Icon } from "@repo/ui/icons";
+import ProjectCard from "./projects/components/ProjectCard";
+import ProjectGridCard from "./projects/components/ProjectGridCard";
+import { ViewToggle, type ProjectView } from "./projects/components/ViewToggle";
+import { ProjectFilters, buildProjectFilterOptions, projectFilterKey, projectMatchesFilter, type ProjectFilter } from "./projects/components/ProjectFilters";
+import { CliMcpQuickConnect, OnboardingEmptyState } from "@/components/overview/ControlPlaneCards";
 import UpdatesBlock from "@/components/overview/UpdatesBlock";
-import HomeAppsCard from "@/components/overview/HomeAppsCard";
-import HomeSidebar from "@/components/overview/HomeSidebar";
-import ManagedAppRow from "@/components/overview/ManagedAppRow";
-import {
-  CliMcpQuickConnect,
-  OnboardingEmptyState,
-} from "@/components/overview/ControlPlaneCards";
-import { useI18n, interpolate } from "@/components/i18n-provider";
-import { DIFY_APPS_BRAND } from "@/lib/product-view";
-import { PageContainer } from "@/components/ui/PageContainer";
-import { useDashboardHome } from "@/hooks/useDashboardHome";
 import { useAttentionFeed } from "@/hooks/useAttentionFeed";
+import { FeatureIllustration } from "@repo/ui/illustrations";
+import { useDashboardHome } from "@/hooks/useDashboardHome";
+import { updatesApi } from "@/lib/api/updates";
+import { useI18n, interpolate } from "@/components/i18n-provider";
+import { PageContainer } from "@/components/ui/PageContainer";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 
-/** Rows shown before "View all" hands off to /projects. */
-const HOME_APP_LIMIT = 6;
-
-interface DashboardHomeClientProps {
-  initialData?: any;
-}
-
-/**
- * The Dify Apps control-plane home (Shape Up MVP): governed application list
- * alongside real OpenShip-backed updates, catalog apps, and CLI/MCP connect.
- * Fabricated governance KPI strips and guardrail cards were removed.
- */
-export default function DashboardHomeClient({ initialData }: DashboardHomeClientProps) {
+export default function DashboardHomeClient({ initialData }: { initialData?: unknown }) {
   const { t } = useI18n();
-  const cp = t.dashboard.controlPlane;
-  const { projects, loading } = useDashboardHome(initialData);
-  const sourceProjects = projects;
+  const { projects, loading, removeProject } = useDashboardHome(initialData);
   const attention = useAttentionFeed();
+  const copy = t.dashboard.pages.projects;
+  const countCopy = t.projects.list;
+  const searchLabel = copy.searchPlaceholder;
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<ProjectFilter>({ kind: "all" });
+  const [view, setView] = useState<ProjectView>("grid");
+  const [updatesBehind, setUpdatesBehind] = useState<Set<string>>(new Set());
+  const viewKey = "openship-projects-view";
+
+  // Read after hydration so the server and initial client render agree.
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(viewKey);
+      if (saved === "grid" || saved === "list") setView(saved);
+    } catch (diagnosticFailure) {
+      observeCaughtError(diagnosticFailure, "dashboard/app/(dashboard)/DashboardHomeClient");
+    }
+  }, [viewKey]);
+  const changeView = (next: ProjectView) => {
+    setView(next);
+    try {
+      localStorage.setItem(viewKey, next);
+    } catch (diagnosticFailure) {
+      observeCaughtError(diagnosticFailure, "dashboard/app/(dashboard)/DashboardHomeClient");
+    }
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    updatesApi.list(true)
+      .then(response => {
+        if (!cancelled) setUpdatesBehind(new Set(response.data.filter(update => update.behind || update.latestInProgress).map(update => update.projectId)));
+      })
+      .catch((diagnosticFailure) => {
+        observeCaughtError(diagnosticFailure, "dashboard/app/(dashboard)/DashboardHomeClient");
+      });
+    return () => { cancelled = true; };
+  }, []);
+
+  const filters = useMemo(
+    () => buildProjectFilterOptions(projects, t),
+    [projects, t],
+  );
+  const showFilters = filters.length > 1;
+  const activeFilter = filters.find(option => option.key === projectFilterKey(filter))?.filter ?? filters[0]!.filter;
+  const query = search.trim().toLowerCase();
+  const filtered = projects.filter(project =>
+    projectMatchesFilter(project, activeFilter) &&
+    [project.name, project.slug, project.framework].some(value => value?.toLowerCase().includes(query)),
+  );
 
   return (
-    <PageContainer>
-      {/* ── Header ─────────────────────────────────────────────── */}
-      <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0">
-          <p className="text-xs font-medium text-muted-foreground">{DIFY_APPS_BRAND}</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">{cp.title}</h1>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{cp.subtitle}</p>
+    <PageContainer outerClassName="pb-20" className="@container/project-collection">
+      <header className="mb-6 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+        <div>
+          <h1 className="text-2xl font-medium tracking-tight text-foreground">{copy.title}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {loading ? countCopy.loading : interpolate(projects.length === 1 ? countCopy.countOne : countCopy.countOther, { count: String(projects.length) })}
+          </p>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <Link
-            href="/settings?tab=mcp"
-            className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3.5 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted"
-          >
-            <UiIcon name="mcp" className="size-4 text-muted-foreground" />
-            {cp.connectAgent}
-          </Link>
-          <Link
-            href="/library"
-            className="inline-flex items-center gap-2 rounded-lg bg-primary px-3.5 py-2 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
-          >
-            <UiIcon name="plus" className="size-4" />
-            {cp.onboardApp}
-          </Link>
+        <div className="flex w-full items-center gap-2 sm:w-auto">
+          <Button asChild className="flex-1 sm:flex-none">
+            <Link href="/library"><Icon name="plus" className="size-4" />{copy.createButton}</Link>
+          </Button>
         </div>
       </header>
 
-      {/* ── Main grid ──────────────────────────────────────────── */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_340px]">
-        <section className="min-w-0 self-start rounded-2xl border border-border/50 bg-card">
-          <div className="flex items-center justify-between border-b border-border/50 px-5 py-4">
-            <div className="min-w-0">
-              <h2 className="text-[15px] font-semibold text-foreground">{cp.appsTitle}</h2>
-              <p className="text-xs text-muted-foreground">
-                {loading
-                  ? t.dashboard.home.loading
-                  : interpolate(sourceProjects.length === 1 ? cp.appsCountOne : cp.appsCountOther, {
-                      count: String(sourceProjects.length),
-                    })}
-              </p>
+      {!loading && projects.length === 0 ? (
+        <section className="rounded-2xl bg-card">
+          <OnboardingEmptyState />
+        </section>
+      ) : (
+        <div className="grid grid-cols-1 gap-x-6 gap-y-4 @min-[60rem]/project-collection:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="flex min-w-0 items-center gap-3 @min-[60rem]/project-collection:col-start-1 @min-[60rem]/project-collection:row-start-1">
+            <div className="relative min-w-0 flex-1">
+              <Icon name="search" className="pointer-events-none absolute start-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input variant="filled" type="search" placeholder={searchLabel} aria-label={searchLabel} value={search} onChange={event => setSearch(event.target.value)} className="h-10 bg-muted/60 ps-10 pe-4" />
             </div>
-            <Link
-              href="/projects"
-              className="flex items-center gap-1 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
-            >
-              {t.dashboard.home.viewAll}
-              <UiIcon name="arrow-right" className="size-3.5 rtl:rotate-180" />
-            </Link>
+            <ViewToggle value={view} onChange={changeView} />
           </div>
 
-          {loading ? (
-            <div className="divide-y divide-border/50">
-              {[...Array(4)].map((_, i) => (
-                <div key={i} className="flex animate-pulse items-center gap-4 px-5 py-4">
-                  <div className="size-9 rounded-lg bg-muted" />
-                  <div className="flex-1 space-y-2">
-                    <div className="h-4 w-32 rounded bg-muted" />
-                    <div className="h-3 w-48 rounded bg-muted" />
-                  </div>
+          <div className="min-w-0 @min-[60rem]/project-collection:col-start-1 @min-[60rem]/project-collection:row-start-2">
+            {loading ? (
+              <ProjectsSkeleton view={view} />
+            ) : filtered.length > 0 ? (
+              view === "grid" ? (
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] gap-3">
+                  {filtered.map(project => <ProjectGridCard key={project.id} project={project} updateAvailable={updatesBehind.has(project.id)} />)}
                 </div>
-              ))}
-            </div>
-          ) : sourceProjects.length === 0 ? (
-            <OnboardingEmptyState />
-          ) : (
-            <div className="divide-y divide-border/50">
-              {sourceProjects.slice(0, HOME_APP_LIMIT).map((project) => (
-                <ManagedAppRow key={project.id} project={project} />
-              ))}
-            </div>
-          )}
-        </section>
+              ) : (
+                <div className="divide-y divide-border/50 rounded-2xl bg-card">
+                  {filtered.map(project => <ProjectCard key={project.id} project={project} updateAvailable={updatesBehind.has(project.id)} onChanged={() => removeProject(project.id)} />)}
+                </div>
+              )
+            ) : (
+              <div className="flex min-h-80 flex-col items-center justify-center px-6 py-12 text-center">
+                <FeatureIllustration
+                  name="app-catalog"
+                  className="illustration-color mx-auto mb-6 h-auto w-20"
+                />
+                {query ? (
+                  <p className="max-w-sm text-sm text-muted-foreground">{interpolate(copy.noResultsFound, { query: search })}</p>
+                ) : (
+                  <>
+                    <h2 className="mb-2 text-xl font-medium text-foreground">{t.projects.list.noTargetProjects}</h2>
+                    <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">{t.projects.list.noTargetDesc}</p>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
 
-        {/* ── Rail ───────────────────────────────────────────────── */}
-        <HomeSidebar tip={null}>
-          <CliMcpQuickConnect />
-          <UpdatesBlock feed={attention} />
-          <HomeAppsCard projects={projects} loading={loading} />
-        </HomeSidebar>
-      </div>
+          <aside className="min-w-0 space-y-4 @min-[60rem]/project-collection:col-start-2 @min-[60rem]/project-collection:row-span-2 @min-[60rem]/project-collection:row-start-1 @min-[60rem]/project-collection:self-start">
+            {loading ? <ProjectSidebarSkeleton /> : showFilters && (
+              <ProjectFilters options={filters} active={activeFilter} onChange={setFilter} />
+            )}
+            <CliMcpQuickConnect />
+            <UpdatesBlock feed={attention} />
+          </aside>
+        </div>
+      )}
     </PageContainer>
+  );
+}
+
+/** Keep loading in the same collection shell and selected view as the real cards. */
+function ProjectsSkeleton({ view }: { view: ProjectView }) {
+  if (view === "list") {
+    return (
+      <div className="@container/project-row divide-y divide-border/50 rounded-2xl bg-card" aria-busy="true">
+        {Array.from({ length: 5 }, (_, index) => (
+          <div key={index} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3.5 motion-safe:animate-pulse @xl/project-row:flex @xl/project-row:gap-4 @xl/project-row:px-5">
+            <div className="size-10 shrink-0 rounded-xl bg-muted" />
+            <div className="col-span-2 min-w-0 space-y-2 @xl/project-row:w-44 @3xl/project-row:w-56">
+              <div className="h-4 w-32 max-w-full rounded bg-muted" />
+              <div className="h-3 w-48 max-w-full rounded bg-muted" />
+            </div>
+            <div className="col-span-2 flex flex-1 items-center gap-2">
+              <div className="size-5 rounded-md bg-muted" />
+              <div className="h-3 w-20 rounded bg-muted" />
+            </div>
+            <div className="h-4 w-12 rounded bg-muted" />
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] gap-3" aria-busy="true">
+      {Array.from({ length: 6 }, (_, index) => (
+        <div key={index} className="@container/tile min-w-0 rounded-2xl bg-card pt-4 motion-safe:animate-pulse" aria-hidden="true">
+          <div className="mx-4 flex h-11 items-center gap-2 @min-[22rem]/tile:gap-3">
+            <div className="size-8 shrink-0 rounded-xl bg-muted @min-[22rem]/tile:size-10" />
+            <div className="min-w-0 flex-1">
+              <div className="h-4 w-24 max-w-full rounded bg-muted" />
+              <div className="mt-1.5 h-3 w-32 max-w-full rounded bg-muted" />
+            </div>
+            <div className="h-4 w-12 rounded-lg bg-muted" />
+            <div className="h-2 w-5 rounded bg-muted" />
+          </div>
+          <div className="mx-4 flex h-12 items-center gap-2 @min-[18rem]/tile:gap-5">
+            <div className="h-3 w-16 rounded bg-muted" />
+            <div className="h-3 w-24 rounded bg-muted" />
+            <div className="h-3 w-8 rounded bg-muted" />
+          </div>
+          <div className="mx-4 flex items-center gap-1.5 border-t border-border/50 py-2.5">
+            <div className="size-5 rounded-md bg-muted" />
+            <div className="h-3 w-20 rounded bg-muted" />
+            <div className="ms-auto h-3 w-12 rounded bg-muted" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ProjectSidebarSkeleton() {
+  return (
+    <div className="space-y-4" aria-busy="true">
+      <div className="rounded-2xl bg-card motion-safe:animate-pulse" aria-hidden="true">
+        <div className="space-y-2 border-b border-border/50 px-5 py-4">
+          <div className="h-5 w-24 rounded bg-muted" />
+          <div className="h-3 w-40 rounded bg-muted" />
+        </div>
+        <div className="p-2">
+          {Array.from({ length: 4 }, (_, index) => (
+            <div key={index} className="flex items-center gap-2.5 px-3 py-2">
+              <div className="size-4 rounded bg-muted" />
+              <div className="h-5 w-28 rounded bg-muted" />
+              <div className="ms-auto h-3 w-5 rounded bg-muted" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
   );
 }

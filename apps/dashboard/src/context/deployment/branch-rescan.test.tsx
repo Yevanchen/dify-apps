@@ -1962,9 +1962,15 @@ describe("Cloud pricing is offered only at deployment time", () => {
     expect(api.showModal).not.toHaveBeenCalled();
     expect(api.buildAccess).not.toHaveBeenCalled();
   });
-  it("handles a build-screen redeploy hitting a Cloud limit with the same pricing dialog", async () => {
+  it.each([false, true])("only handles a build-screen limit with pricing on hosted deployments (self-hosted: %s)", async selfHosted => {
+    if (!selfHosted) await configureCloud();
     api.buildRedeploy.mockRejectedValueOnce(new ApiError(402, "Payment Required", { code: "PLAN_UPGRADE_REQUIRED", reason: "build-minutes-exhausted" }));
     await act(async () => { await build.redeploy("previous-build"); });
+    if (selfHosted) {
+      expect(api.showModal).not.toHaveBeenCalled();
+      expect(build.state.isDeploying).toBe(false);
+      return;
+    }
     expect(api.showModal).toHaveBeenCalledOnce();
     expect(api.showModal.mock.calls[0]![0].customContent.props.restriction.reason).toBe("build-minutes-exhausted");
     expect(build.state.isDeploying).toBe(false);

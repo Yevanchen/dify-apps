@@ -364,10 +364,10 @@ const DeploymentHistory: React.FC<DeploymentsContentProps> = ({
                 </p>
                 {!isProject && (
                   <Link
-                    href="/projects"
+                    href="/apps"
                     className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:text-primary/80 mt-3 transition-colors"
                   >
-                    {t.deployments.sidebar.autoDeploy.cta}
+                    {t.dashboard.nav.apps}
                     <UiIcon name="arrow-right" className="size-3.5 rtl:rotate-180" />
                   </Link>
                 )}
@@ -387,7 +387,7 @@ const DeploymentHistory: React.FC<DeploymentsContentProps> = ({
                   href="/library"
                   className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:text-primary/80 mt-3 transition-colors"
                 >
-                  {t.deployments.sidebar.getStarted.cta}
+                  {t.dashboard.nav["new-project"]}
                   <UiIcon name="arrow-right" className="size-3.5 rtl:rotate-180" />
                 </Link>
               </div>

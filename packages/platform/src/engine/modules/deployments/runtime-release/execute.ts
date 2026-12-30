@@ -40,7 +40,7 @@ import {
   reusedReleaseRouting,
 } from "../build-execution-plan";
 import { deploymentExternalSecrets } from "../../external-secrets/runtime";
-import { decryptEnvMap, resolveVaultEnvMap } from "../../../lib/encryption";
+import { decryptEnvMap, deploymentLogSecrets, resolveVaultEnvMap } from "../../../lib/encryption";
 import { resolveRuntimeResources, resolveBuildResources } from "../../../lib/resources";
 import { cloneOnServerAvailable, resolveBuildGitCredentials } from "../../git/clone-credentials";
 import {
@@ -450,13 +450,9 @@ export async function executeRuntimeRelease({
       },
     );
     const envMap = await resolveVaultEnvMap(storedEnv, logger);
-    logger.protectSecrets([
-      ...Object.values(envMap),
-      ...serviceMode.servicePreflightServices.flatMap(service => [
-        ...Object.values(service.environment ?? {}),
-        ...Object.values(service.buildArgs ?? {}).filter((value): value is string => typeof value === "string"),
-      ]),
-    ]);
+    logger.protectSecrets(await deploymentLogSecrets(dep, {
+      buildEnv: envMap, services: serviceMode.servicePreflightServices,
+    }));
     if (snapshot.roleConfiguration && failedEnvKeys.length)
       throw new Error("The active environment could not be decrypted. Re-enter the affected variables before applying role settings.");
     // Surface dropped env in the BUILD LOG (not just the server console) so a

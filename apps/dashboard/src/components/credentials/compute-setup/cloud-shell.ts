@@ -56,7 +56,7 @@ const resultHeading = `result_heading() {
     accent=$'\\033[1;32m'
     reset=$'\\033[0m'
   fi
-  printf '\\n%s━━ OpenShip · %s ━━%s\\n' "$accent" "$1" "$reset"
+  printf '\\n%s━━ Dify Apps · %s ━━%s\\n' "$accent" "$1" "$reset"
 }`;
 
 // Check the stack-owned IAM user before changing an existing role, and resolve it
@@ -68,7 +68,7 @@ const checkWorkspaceKeySlot = `check_key_slot() {
   count=$(aws iam list-access-keys --user-name "$user" --query 'length(AccessKeyMetadata)' --output text)
   case "$count" in
     0|1) ;;
-    2) echo "Both key slots for $user are in use. Use your saved OpenShip connection or free an unused key in IAM and retry." >&2; exit 1 ;;
+    2) echo "Both key slots for $user are in use. Use your saved Dify Apps connection or free an unused key in IAM and retry." >&2; exit 1 ;;
     *) echo "AWS could not confirm how many keys exist for the workspace user." >&2; exit 1 ;;
   esac
 }`;
@@ -76,7 +76,7 @@ const checkWorkspaceKeySlot = `check_key_slot() {
 const printWorkspaceCredentials = `check_key_slot
 connection=$(aws iam create-access-key --user-name "$user" --output json | jq -ce --arg role "$role" '.AccessKey | select((.AccessKeyId | length) > 0 and (.SecretAccessKey | length) > 0) | {roleArn: $role, accessKeyId: .AccessKeyId, secretAccessKey: .SecretAccessKey}')
 result_heading "AWS credentials ready"
-echo "Paste the private JSON line below into Credentials in OpenShip, then choose Verify and connect."
+echo "Paste the private JSON line below into Credentials in Dify Apps, then choose Verify and connect."
 printf '\\n%s\\n' "$connection"`;
 
 /** A configured controller only needs the role ARN. A standalone host imports one scoped key. */
@@ -128,7 +128,7 @@ export function awsRoleCommand(
           '  aws cloudformation wait stack-update-complete --region us-east-1 --stack-name "$stack_id"',
           'elif [[ "$result" != *"No updates are to be performed"* ]]; then echo "$result" >&2; exit 1; fi',
           'result_heading "AWS permissions applied"',
-          'echo "Return to the saved OpenShip connection and verify access."',
+          'echo "Return to the saved Dify Apps connection and verify access."',
         ]
       : [
           // Adding a connection can target a role already used by other connections in this workspace.
@@ -155,7 +155,7 @@ export function awsRoleCommand(
           "role=$(aws cloudformation describe-stacks --region us-east-1 --stack-name \"$stack\" --query 'Stacks[0].Outputs[?OutputKey==`RoleArn`].OutputValue | [0]' --output text)",
           '[[ "$role" == arn:aws:iam::*:role/* ]] || { echo "AWS did not return a deployment role ARN." >&2; exit 1; }',
           trust.principalArn
-            ? 'result_heading "AWS role ready"\necho "Paste the ARN below into Deployment role ARN in OpenShip, then choose Verify and connect."\nprintf \'\\n%s\\n\' "$role"'
+            ? 'result_heading "AWS role ready"\necho "Paste the ARN below into Deployment role ARN in Dify Apps, then choose Verify and connect."\nprintf \'\\n%s\\n\' "$role"'
             : printWorkspaceCredentials,
         ]),
     ")",
@@ -176,7 +176,7 @@ if [[ -z "$project" || "$project" == "(unset)" ]]; then
   read -r -p "Google Cloud project ID to connect: " project </dev/tty
 fi
 [[ "$project" =~ ^[a-z][a-z0-9-]{4,28}[a-z0-9]$ ]] || { echo "Enter a valid Google Cloud project ID." >&2; exit 1; }
-echo "Connecting OpenShip to $project with ${role}. Keep Cloud Shell open until the credentials appear."
+echo "Connecting Dify Apps to $project with ${role}. Keep Cloud Shell open until the credentials appear."
 gcloud services enable compute.googleapis.com iam.googleapis.com cloudresourcemanager.googleapis.com --project="$project" --quiet
 account="openship-$(openssl rand -hex 6)"
 email="$account@$project.iam.gserviceaccount.com"
@@ -208,7 +208,7 @@ when_visible() {
   cat "$work/error" >&2
   return 1
 }
-gcloud iam service-accounts create "$account" --display-name="OpenShip project connection" --project="$project" --quiet
+gcloud iam service-accounts create "$account" --display-name="Dify Apps project connection" --project="$project" --quiet
 created=true
 when_visible gcloud iam service-accounts keys create "$work/key.json" --iam-account="$email" --project="$project" --key-file-type=json --quiet
 connection=$(jq -ce --arg project "$project" --arg email "$email" 'select(.project_id == $project and .client_email == $email and .type == "service_account" and (.private_key | startswith("-----BEGIN PRIVATE KEY-----"))) | {type,project_id,client_email,private_key}' "$work/key.json")
@@ -222,7 +222,7 @@ for delay in 0 5 10 20 30 30; do
 done
 result_heading "Google Cloud credentials"
 if [[ "$confirmed" != true ]]; then echo "Google has accepted the grant. If verification needs more time, retry it with this same JSON."; fi
-echo "Copy the private JSON line below, return to OpenShip and choose Verify and connect."
+echo "Copy the private JSON line below, return to Dify Apps and choose Verify and connect."
 printf '\\n%s\\n' "$connection"
 keep=true
 )`;
@@ -255,11 +255,11 @@ fi
 scope=$(az group show --name "$group" --query id --output tsv)
 [[ "$scope" =~ ^/subscriptions/[^/]+/resourceGroups/[^/]+$ ]]
 subscription=$(cut -d/ -f3 <<< "$scope")
-echo "Granting OpenShip ${owner ? 'Owner on subscription $subscription' : 'Contributor on resource group $group'}. Keep Cloud Shell open until the credentials appear."
+echo "Granting Dify Apps ${owner ? 'Owner on subscription $subscription' : 'Contributor on resource group $group'}. Keep Cloud Shell open until the credentials appear."
 connection=$(az ad sp create-for-rbac --role ${owner ? 'Owner --scopes "/subscriptions/$subscription"' : 'Contributor --scopes "$scope"'} --only-show-errors --output json |
   jq -ce --arg subscription "$subscription" --arg group "$group" '{tenantId: .tenant, subscriptionId: $subscription, resourceGroup: $group, clientId: .appId, clientSecret: .password} | select(all(.[]; type == "string" and length > 0))')
 result_heading "Azure credentials ready"
-echo "Copy the private JSON line below, paste it into Credentials in OpenShip, then choose Verify and connect."
+echo "Copy the private JSON line below, paste it into Credentials in Dify Apps, then choose Verify and connect."
 printf '%s\\n' "$connection"
 )`;
 }

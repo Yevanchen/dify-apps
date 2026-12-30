@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 // Shared with the `bun run i18n:check` CLI so the test and the tool agree on
@@ -25,6 +25,30 @@ const EXTRA_BASELINE = 0;
 describe("i18n locale parity vs the English source", () => {
   const report = checkI18nParity(defaultLocalesDir());
 
+  it("keeps every translated value nonempty and preserves each placeholder", () => {
+    const dir = defaultLocalesDir();
+    const files = readdirSync(join(dir, "en")).filter(file => file.endsWith(".json"));
+    const issues: string[] = [];
+    const tokens = (value: string) => (value.match(/\{[a-zA-Z_]\w*\}/g) ?? []).sort().join();
+    function compare(base: unknown, actual: unknown, path: string) {
+      if (typeof base === "string") {
+        if (typeof actual !== "string" || !actual.trim() || tokens(actual) !== tokens(base)) issues.push(path);
+      } else if (base && typeof base === "object") {
+        for (const [key, value] of Object.entries(base)) {
+          compare(value, (actual as Record<string, unknown> | undefined)?.[key], `${path}.${key}`);
+        }
+      }
+    }
+    for (const file of files) {
+      const load = (locale: string) => JSON.parse(readFileSync(join(dir, locale, file), "utf8"));
+      const base = load("en");
+      for (const locale of readdirSync(dir, { withFileTypes: true })) {
+        if (locale.isDirectory()) compare(base, load(locale.name), `${locale.name}/${file}`);
+      }
+    }
+    expect(issues).toEqual([]);
+  });
+
   it("keeps product names English while still flagging untranslated prose", () => {
     const directory = mkdtempSync(join(tmpdir(), "openship-i18n-brands-"));
     try {
@@ -33,6 +57,7 @@ describe("i18n locale parity vs the English source", () => {
         writeFileSync(
           join(directory, locale, "sample.json"),
           JSON.stringify({
+            dashboard: "Dify Apps",
             product: "OpenShip Cloud",
             framework: "Ruby on Rails",
             prose: "OpenShip deploys your applications.",

@@ -5,8 +5,6 @@ import {
   cloudflareInventoryEnabled,
   pendingCloudflareAccount,
   usesVmAuthorization,
-  billingProviderForCredential,
-  cloudAccountBillingAccess,
   isComputeOperationActive,
 } from "@repo/core";
 import type { ProviderResource } from "@repo/contracts";
@@ -176,14 +174,6 @@ export function ProviderAccounts({
     links.push({
       label: t.actions.completion.manageConnection,
       href: manageHref,
-    });
-  }
-  const billing = selected && billingProviderForCredential(selected.provider);
-  if (accountId && billing && (provider || billing !== "cloudflare" ||
-      cloudAccountBillingAccess(billing, selected.publicFields) !== "off")) {
-    links.push({
-      label: t.billing.providerReports.open,
-      href: "/billing/providers?account=" + encodeURIComponent(accountId),
     });
   }
   if (integration.ssh)

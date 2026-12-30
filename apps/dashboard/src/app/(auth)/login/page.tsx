@@ -236,7 +236,7 @@ function LoginPageInner() {
     );
   }
 
-  /* ── Cloud mode (desktop): redirect to OpenShip Cloud for all auth ── */
+  /* ── Cloud mode (desktop): use the configured authentication provider ── */
   if (authMode === "cloud") {
     const apiUrl = getApiOrigin(typeof window !== "undefined" ? window.location.origin : undefined);
     const callbackUrl = `${apiUrl}/api/auth/cloud-callback`;
@@ -251,7 +251,7 @@ function LoginPageInner() {
             {t.auth.login.title}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Sign in with your OpenShip account to continue.
+            {t.auth.login.subtitle}
           </p>
         </div>
 
@@ -272,7 +272,7 @@ function LoginPageInner() {
           onClick={() => { void handleCloudSignIn(callbackUrl); }}
         >
           {loading ? <UiIcon name="spinner" className="me-2 size-4 animate-spin" /> : <UiIcon name="external-link" className="me-2 size-4" />}
-          {loading ? "Opening OpenShip Cloud..." : "Sign in with OpenShip"}
+          {loading ? t.auth.login.submitting : t.auth.login.submit}
         </Button>
       </AuthShell>
     );

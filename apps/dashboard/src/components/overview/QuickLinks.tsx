@@ -31,7 +31,7 @@ const QuickLinks: React.FC = () => {
     {
       title: quickLinks.projects.title,
       description: quickLinks.projects.description,
-      href: '/projects',
+      href: '/apps',
       icon: <UiIcon name="folder-plus" className="w-5 h-5" />,
       color: '#8b5cf6',
       bgColor: 'rgba(139, 92, 246, 0.1)',

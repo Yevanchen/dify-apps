@@ -22,7 +22,7 @@ describe("deployment target links", () => {
   });
 
   it.each([
-    ["cloud", baseDictionary.importProject.deploymentProcessing.targetOpenshipCloud],
+    ["cloud", baseDictionary.projects.filters.cloud],
     ["local", baseDictionary.importProject.deploymentProcessing.targetLocal],
   ])(
     "does not link a %s target even if an old server id remains in the configuration",

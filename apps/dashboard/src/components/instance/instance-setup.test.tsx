@@ -192,6 +192,7 @@ async function chooseDestination() {
     )!,
   );
   await click(button("Desktop + browser", false));
+  expect(document.querySelector('[role="dialog"]')?.textContent).not.toContain(".opsh.io");
   await edit('input[aria-label="Instance address"]', "ops.example.test");
 }
 async function openFreshMove() {
@@ -576,6 +577,7 @@ describe("feature prerequisites share the instance move", () => {
     async (strategy) => {
       h.strategy = strategy;
       await render(<GitSettings />);
+      expect(document.querySelector('a[href$="/actions"]')).toBeNull();
       expect(document.querySelectorAll(`a[href="${INSTANCE_MOVE_HREF}"]`)).toHaveLength(
         strategy === "none" ? 1 : 0,
       );

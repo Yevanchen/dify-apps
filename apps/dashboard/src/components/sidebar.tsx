@@ -15,7 +15,6 @@ import { useBrandName, useI18n, interpolate } from "@/components/i18n-provider";
 import { Logo } from "@/components/logo";
 import { useAuth } from "@/context/AuthContext";
 import { usePlatform } from "@/context/PlatformContext";
-import { useCloud } from "@/context/CloudContext";
 import { DismissiblePopover } from "@/components/ui/Popover";
 import { MailServerSwitcher } from "@/components/mail-server-switcher";
 import { useMailScope } from "@/context/MailScopeContext";
@@ -80,32 +79,13 @@ export function Sidebar({
 } = {}) {
   const { user } = useAuth();
   const { selfHosted, deployMode, authMode, machineName, productView } = usePlatform();
-  const { connected: cloudConnected, cloudUser } = useCloud();
   const isDesktop = deployMode === "desktop";
 
-  // The primary identity in the sidebar header is ALWAYS the local Better
-  // Auth user (the "who am I on this self-hosted instance" - the operator-
-  // of-record whose org, team, audit log, and permissions every other
-  // surface in the dashboard is scoped to). A cloud connection is a
-  // CREDENTIAL the local user HOLDS (used to mint namespace tokens, proxy
-  // GitHub App, etc.) - not an identity replacement.
-  //
-  // The external SaaS profile (cloudUser.name / cloudUser.email) belongs in
-  // Settings -> CloudConnection where it lives as a "Linked to Openship
-  // Cloud as <email>" card. We surface it here only as a small secondary
-  // hint line under the local identity when a cloud session is active, so
-  // the operator can see WHICH external account is linked without ever
-  // having the local user's name swapped out from under them.
-  //
-  // Fallback for the zero-auth desktop case (Electron build where no
-  // Better Auth user exists yet, e.g. fresh install before onboarding):
-  // fall back to machineName, NEVER to the cloud profile.
   const displayName =
     user?.name || user?.email?.split("@")[0] || (isDesktop ? machineName || "Local User" : "");
   const displayEmail = user?.email || (isDesktop ? "Desktop" : "");
-  const cloudBadge = cloudConnected ? cloudUser : null;
   const displayInitial = displayName?.[0] ?? displayEmail?.[0] ?? "?";
-  const isSaaS = (!selfHosted && !isDesktop) || cloudConnected;
+  const isSaaS = !selfHosted && !isDesktop;
   const [navCounts, setNavCounts] = useState<ReturnType<typeof countProjectCollections> | null>(
     null,
   );
@@ -320,7 +300,36 @@ export function Sidebar({
     { key: "audit", href: "/audit", icon: "clipboard-list" as const },
   ];
 
-  // The primary CTA. Mail view swaps New Project for Add mailbox, but only once
+  const accountShortcuts = (
+    <>
+      {accountMenuLinks.map((item) => (
+        <Link
+          key={item.key}
+          href={item.href}
+          onClick={() => setOrgsOpen(false)}
+          className="flex w-full items-center gap-2 rounded-xl px-2 py-2 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
+        >
+          <UiIcon name={item.icon} className="size-4 shrink-0" />
+          <span className="truncate">{label(item.key)}</span>
+        </Link>
+      ))}
+      {!mailView && (
+        <button
+          type="button"
+          disabled
+          className="flex w-full cursor-not-allowed flex-wrap items-center gap-2 rounded-xl px-2 py-2 text-[13px] font-medium text-muted-foreground"
+        >
+          <UiIcon name="grid" className="size-4 shrink-0" />
+          Dify Portal
+          <span className="ms-auto rounded-md bg-muted px-1.5 py-0.5 text-xs">
+            {t.dashboard.pages.apps.comingSoon}
+          </span>
+        </button>
+      )}
+    </>
+  );
+
+  // The primary CTA. Mail view swaps New App for Add mailbox, but only once
   // there's an installed server to add one to — before that the rail's own "Set
   // up mail" entry IS the primary action, and a second button just repeats it.
   const cta: { href: string; labelKey: string } | null = mailView
@@ -585,17 +594,7 @@ export function Sidebar({
                 {/* Account shortcuts (CLI & MCP, Settings, Audit log) + sign out */}
                 <div className="border-t border-border/40 px-2 py-2">
                   <div className="mb-1 space-y-0.5">
-                    {accountMenuLinks.map((item) => (
-                      <Link
-                        key={item.key}
-                        href={item.href}
-                        onClick={() => setOrgsOpen(false)}
-                        className="flex w-full items-center gap-2 rounded-xl px-2 py-2 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
-                      >
-                        <UiIcon name={item.icon} className="size-4 shrink-0" />
-                        <span className="truncate">{label(item.key)}</span>
-                      </Link>
-                    ))}
+                    {accountShortcuts}
                   </div>
                   <div className="my-1 h-px bg-border/40" />
                   <div className="flex items-center gap-2.5 rounded-xl px-2 py-1.5">
@@ -607,16 +606,6 @@ export function Sidebar({
                       <p className="truncate text-[11px] leading-tight text-muted-foreground">
                         {displayEmail}
                       </p>
-                      {cloudBadge?.email && (
-                        <p
-                          className="truncate text-[10px] leading-tight text-muted-foreground/70"
-                          title={interpolate(t.chrome.sidebar.linkedToCloud, {
-                            email: cloudBadge.email,
-                          })}
-                        >
-                          {interpolate(t.chrome.sidebar.cloudLabel, { email: cloudBadge.email })}
-                        </p>
-                      )}
                     </div>
                   </div>
                   <button
@@ -662,16 +651,6 @@ export function Sidebar({
                     <p className="truncate text-[12px] leading-tight text-muted-foreground">
                       {displayEmail}
                     </p>
-                    {cloudBadge?.email && (
-                      <p
-                        className="truncate text-[11px] leading-tight text-muted-foreground/70"
-                        title={interpolate(t.chrome.sidebar.linkedToCloud, {
-                          email: cloudBadge.email,
-                        })}
-                      >
-                        {interpolate(t.chrome.sidebar.cloudLabel, { email: cloudBadge.email })}
-                      </p>
-                    )}
                   </div>
                   <UiIcon name="chevrons-up-down" className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" />
                 </>
@@ -686,17 +665,7 @@ export function Sidebar({
               >
                 <div className="px-2 py-2">
                   <div className="space-y-0.5">
-                    {accountMenuLinks.map((item) => (
-                      <Link
-                        key={item.key}
-                        href={item.href}
-                        onClick={() => setOrgsOpen(false)}
-                        className="flex w-full items-center gap-2 rounded-xl px-2 py-2 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
-                      >
-                        <UiIcon name={item.icon} className="size-4 shrink-0" />
-                        <span className="truncate">{label(item.key)}</span>
-                      </Link>
-                    ))}
+                    {accountShortcuts}
                   </div>
                   <div className="my-1 h-px bg-border/40" />
                   <button

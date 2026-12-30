@@ -5,8 +5,8 @@ import { Icon } from "@repo/ui/icons";
 import { cn } from "@/lib/utils";
 
 const tokenPaths = {
-  github: "/settings/tokens/new?scopes=repo,read:org&description=OpenShip",
-  gitlab: "/-/user_settings/personal_access_tokens?name=OpenShip&scopes=read_api,read_repository",
+  github: "/settings/tokens/new?scopes=repo,read:org&description=Dify%20Apps",
+  gitlab: "/-/user_settings/personal_access_tokens?name=Dify%20Apps&scopes=read_api,read_repository",
   gitea: "/user/settings/applications",
 };
 export function CreateGitTokenLink({

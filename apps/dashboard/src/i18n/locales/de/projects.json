@@ -1,10 +1,10 @@
 {
   "list": {
     "loading": "Wird geladen...",
-    "countOne": "{count} Projekt",
-    "countOther": "{count} Projekte",
-    "noTargetProjects": "Noch keine Projekte auf diesem Ziel bereitgestellt.",
-    "noTargetDesc": "Stelle eine App auf diesem Ziel bereit oder erstelle ein neues Projekt, um zu starten."
+    "countOne": "{count} App",
+    "countOther": "{count} Apps",
+    "noTargetProjects": "Auf diesem Ziel sind noch keine Apps bereitgestellt.",
+    "noTargetDesc": "Wähle ein anderes Ziel oder stelle hier eine App bereit."
   },
   "status": {
     "live": "Live",
@@ -29,8 +29,8 @@
   "filters": {
     "title": "Nach Ziel filtern",
     "subtitle": "Wo Projekte bereitgestellt werden",
-    "allProjects": "Alle Projekte",
-    "cloud": "OpenShip Cloud",
+    "allProjects": "Alle Apps",
+    "cloud": "Verwaltete Cloud",
     "local": "Lokal"
   },
   "card": {
@@ -113,7 +113,7 @@
     "cleanupPending": "Die Löschung hat begonnen. Das Projekt bleibt bis zum Abschluss der Bereinigung nicht verfügbar.",
     "alreadyDeleted": "Projekt bereits gelöscht",
     "forceModalTitle": "Entfernen an der Quelle fehlgeschlagen",
-    "forceModalBody": "Die Runtime war nicht erreichbar (oder schlug weiter fehl), daher wurde dieses Projekt nicht abgebaut. Du kannst es trotzdem aus OpenShip löschen — der Datensatz verschwindet jetzt, und übrige Ressourcen werden automatisch zurückgeholt, sobald der Server erreichbar ist.",
+    "forceModalBody": "Die Runtime war nicht erreichbar (oder schlug weiter fehl), daher wurde dieses Projekt nicht abgebaut. Du kannst es trotzdem aus Dify Apps löschen — der Datensatz verschwindet jetzt, und übrige Ressourcen werden automatisch zurückgeholt, sobald der Server erreichbar ist.",
     "forceModalConfirm": "Aus dem Speicher löschen",
     "forceModalCancel": "Abbrechen",
     "unlinked": "Verknüpfung zu {projects} entfernt – dort neu deployen, um es anzuwenden.",
@@ -204,7 +204,7 @@
     "subtextNoSource": "Verbinde eine Quelle, um dein erstes Deployment einzurichten."
   },
   "overview": {
-    "platformCloud": "OpenShip Cloud",
+    "platformCloud": "Verwaltete Cloud",
     "platformServer": "Selbst gehostet (Server)",
     "platformLocal": "Selbst gehostet (Lokal)",
     "modeStatic": "Statische Website",
@@ -461,7 +461,7 @@
     "modePublic": "Öffentlich",
     "modePublicDesc": "Verwendet den veröffentlichten host:port. Funktioniert überall; der Datenbank-Port muss offen sein.",
     "envKeyLabel": "Umgebungsvariable",
-    "redeployHint": "Wenn das Ziel bereits bereitgestellt ist, versucht OpenShip sofort, es neu bereitzustellen. Speichere zuerst andere Umgebungsänderungen.",
+    "redeployHint": "Wenn das Ziel bereits bereitgestellt ist, versucht Dify Apps sofort, es neu bereitzustellen. Speichere zuerst andere Umgebungsänderungen.",
     "cancel": "Abbrechen",
     "connect": "Verbinden",
     "connected": "Verbindung gespeichert. Prüfe den Deployment-Status des Ziels.",
@@ -577,7 +577,7 @@
     "watchOffTitle": "Die Container-Zustandsüberwachung ist aus",
     "watchOffBody": "Es werden keine Vorfälle erfasst und keine Benachrichtigungen gesendet – eine leere Liste bedeutet hier also nicht, dass alles in Ordnung ist.",
     "watchOffCta": "Unter Jobs einschalten",
-    "serverDownTitle": "OpenShip erreicht den Server dieses Projekts nicht",
+    "serverDownTitle": "Dify Apps erreicht den Server dieses Projekts nicht",
     "serverDownBody": "Auf dieser Maschine wurde seit {duration} nichts beobachtet, die Vorfälle unten können also veraltet sein.",
     "loadFailed": "Vorfälle konnten nicht geladen werden.",
     "ongoing": "läuft seit {duration}",

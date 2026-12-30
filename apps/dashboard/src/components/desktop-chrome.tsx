@@ -6,7 +6,6 @@ import { Icon as UiIcon } from "@repo/ui/icons";
 import { useEffect, useState } from "react";
 import { DesktopTitleBar } from "@repo/ui/desktop-titlebar";
 import DropdownMenu, { type MenuAction } from "@/components/ui/DropdownMenu";
-import { useHelpMenuActions } from "@/components/HelpMenu";
 import { useI18n } from "@/components/i18n-provider";
 
 type NavState = { canGoBack: boolean; canGoForward: boolean };
@@ -69,7 +68,6 @@ const bridge = (): DesktopBridge | undefined =>
  */
 export function DesktopChrome() {
   const { t } = useI18n();
-  const helpActions = useHelpMenuActions();
   const [ready, setReady] = useState(false);
   const [isMac, setIsMac] = useState(false);
   const [maximized, setMaximized] = useState(false);
@@ -106,9 +104,6 @@ export function DesktopChrome() {
 
   const w = t.chrome.window;
 
-  /* Reload + DevTools, then the standard help links. Rendered on Windows/Linux
-   * only: frameless means no menu bar, so this is the sole clickable route to
-   * what macOS gets from its View and Help menus. */
   const menuActions: MenuAction[] = [
     {
       id: "reload",
@@ -122,8 +117,6 @@ export function DesktopChrome() {
       icon: <UiIcon name="wrench" className="size-4" />,
       onClick: () => void bridge()?.window?.toggleDevTools(),
     },
-    { id: "devtools-divider", divider: true },
-    ...helpActions,
   ];
 
   const controls = bridge()?.window;

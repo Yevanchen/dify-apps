@@ -438,7 +438,7 @@ export function AwsComposeRoutes({
                       ? "CloudFront serves HTTPS. One internal load balancer routes traffic to all public apps in this project. Setup takes several minutes and adds an estimated " +
                         publicCost(current) +
                         " per month at US East rates. Actual charges vary with region and traffic."
-                      : "AWS removes the public address and load balancer. OpenShip removes the DNS records it manages. Remove manual DNS records yourself."}
+                      : "AWS removes the public address and load balancer. Dify Apps removes the DNS records it manages. Remove manual DNS records yourself."}
                   </p>
                   {waitingForDomains && (
                     <p className="text-xs text-muted-foreground">

@@ -102,9 +102,9 @@ function ProtectionEditor({
       .listRouteProtection(projectId)
       .then((result) => {
         if (active) {
-          setStatus(result.data.find((row) => row.hostname === hostname));
-          const loaded = result.data.find((row) => row.hostname === hostname)?.options;
-          // shortcut: password editor only; ForwardAuth policies are managed via API/env until Portal SSO UI lands
+          const current = result.data.find((row) => row.hostname === hostname);
+          setStatus(current);
+          const loaded = current?.options;
           const next = loaded && loaded.mode !== "forward_auth" ? loaded : defaults;
           setOptions(next);
           setCustomPage(!!next.loginHtml);
@@ -123,7 +123,9 @@ function ProtectionEditor({
   }, [projectId, hostname, unsupported, w.loadFailed, refresh, open, draft]);
 
   const enabled = !!draft || status?.enabled === true;
+  const forwardAuth = status?.options?.mode === "forward_auth";
   async function save(action: RouteProtectionInput["action"]) {
+    if (forwardAuth || loading || !known || busy) return;
     setBusy(true);
     setError("");
     try {
@@ -334,7 +336,17 @@ function ProtectionEditor({
           {w.retry}
         </Button>
       )}
-      <form
+      <section aria-disabled="true" className="space-y-1 rounded-2xl bg-muted/40 p-4 text-muted-foreground">
+        <h3 className="flex flex-wrap items-center gap-2 text-sm font-medium">
+          <Icon name="shield-check" className="size-4 shrink-0" />
+          Dify Portal SSO (ForwardAuth)
+          <span className="rounded-md bg-muted px-1.5 py-0.5 text-xs">
+            {t.dashboard.pages.apps.comingSoon}
+          </span>
+        </h3>
+        <p className="text-xs leading-relaxed">{t.dashboard.controlPlane.forwardAuthHint}</p>
+      </section>
+      {!forwardAuth && <form
         className={`grid items-start gap-5 ${showHtml ? "@3xl/protection:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]" : inline ? "@3xl/protection:grid-cols-2" : ""}`}
         aria-busy={busy}
         onSubmit={(event) => {
@@ -438,7 +450,7 @@ function ProtectionEditor({
         ) : (
           passwordControls
         )}
-      </form>
+      </form>}
     </div>
   );
 

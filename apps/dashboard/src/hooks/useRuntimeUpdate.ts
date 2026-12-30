@@ -67,9 +67,12 @@ export function useRuntimeUpdate(
         if (!isCreateDeploymentResult(data) || data.project_id !== projectId)
           throw new Error(copy.failed);
         if (advisory) refreshConsumers(resourceKey);
-        router.push(
-          data.awaiting_actions ? `/projects/${projectId}/actions` : `/build/${data.deployment_id}`,
-        );
+        if (data.awaiting_actions) {
+          showToast(t.actions.integration.requestStatus.waiting, "info");
+          router.push(`/projects/${projectId}/deployments`);
+        } else {
+          router.push(`/build/${data.deployment_id}`);
+        }
       } catch (error) {
         if (!current()) return;
         // Re-read admission failures too, so a stale refresh button becomes
@@ -102,6 +105,7 @@ export function useRuntimeUpdate(
       copy.failed,
       copy.title,
       copy.uncertain,
+      t.actions.integration.requestStatus.waiting,
       router,
       showCloudPricing,
       showComposeReview,

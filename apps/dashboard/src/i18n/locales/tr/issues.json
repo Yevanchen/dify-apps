@@ -1,6 +1,6 @@
 {
   "title": "İzleme",
-  "subtitle": "OpenShip'in projelerinde, sunucularında ve alan adlarında bulduğu her sorun.",
+  "subtitle": "Dify Apps'in projelerinde, sunucularında ve alan adlarında bulduğu her sorun.",
   "tabs": {
     "open": "Genel bakış",
     "health": "Sağlık",
@@ -23,7 +23,7 @@
     "clear": "Filtreleri temizle"
   },
   "scopes": {
-    "platform": "OpenShip",
+    "platform": "Dify Apps",
     "server": "Sunucular",
     "project": "Projeler",
     "domain": "Alan adları"
@@ -108,12 +108,12 @@
     "offlineHint": "Görüntülenen durum güncel olmayabilir. Yenilemek için tekrar bağlanın.",
     "retryStatus": "Durumu yeniden al",
     "recheck": "Yeniden kontrol et",
-    "unknownHealth": "OpenShip bu sunucuya ulaşana kadar konteynerlerin durumu bilinmiyor.",
-    "monitoringHint": "OpenShip etkilenen sunuculara erişemiyor. Güncel sağlık durumları bilinmiyor.",
+    "unknownHealth": "Dify Apps bu sunucuya ulaşana kadar konteynerlerin durumu bilinmiyor.",
+    "monitoringHint": "Dify Apps etkilenen sunuculara erişemiyor. Güncel sağlık durumları bilinmiyor.",
     "details": "Teknik ayrıntılar",
     "mailTitle": "Posta durumu alınamıyor",
-    "mailHint": "OpenShip bu posta sunucusunu kontrol edemedi. Sunucu hâlâ çalışıyor olabilir. Bağlantıyı kontrol edip yeniden deneyin.",
-    "apiTitle": "OpenShip’e ulaşılamıyor",
+    "mailHint": "Dify Apps bu posta sunucusunu kontrol edemedi. Sunucu hâlâ çalışıyor olabilir. Bağlantıyı kontrol edip yeniden deneyin.",
+    "apiTitle": "Dify Apps’e ulaşılamıyor",
     "apiHint": "Durum güncellemeleri gecikebilir."
   },
   "actionLabels": {
@@ -147,7 +147,7 @@
     "certEdgeFailed": "Sertifika doğrulanamadı ({detail}). Alan adının bu sunucuyu işaret ettiğinden ve 80/443 bağlantı noktalarının açık olduğundan emin olun.",
     "certDnsUnresolved": "{domain} henüz bu sunucuya yönlendirilmiyor — DNS A kaydı eksik veya henüz yayılmadı. Yayılmayı bekleyin, ardından Alan Adları sekmesinden tekrar deneyin.",
     "certPort80Unreachable": "{domain} için 80 numaralı bağlantı noktasına internetten erişilemiyor — bir güvenlik duvarı veya bulut güvenlik grubu engelliyor, alan adı bu sunucuyu göstermiyor ya da başka bir proxy :80 bağlantı noktasını kullanıyor.",
-    "certCloudflareProxy": "Cloudflare proxy'si sertifika doğrulamasını bu sunucuya iletmek yerine kendisi yanıtlıyor: isteği HTTPS'ye yönlendiriyor ve ardından kaynak TLS'sini reddediyor. İlk sertifika verilene kadar SSL/TLS → Overview ayarını \"Full\" yapın, turuncu bulutu kapatın ya da Alan Adları sekmesinden bir Cloudflare Origin CA sertifikası yükleyin.",
+    "certCloudflareProxy": "Cloudflare proxy'si {domain} için sertifika doğrulamasını bu sunucuya iletmek yerine kendisi yanıtlıyor: isteği HTTPS'ye yönlendiriyor ve ardından kaynak TLS'sini reddediyor. İlk sertifika verilene kadar SSL/TLS → Overview ayarını \"Full\" yapın, turuncu bulutu kapatın ya da Alan Adları sekmesinden bir Cloudflare Origin CA sertifikası yükleyin.",
     "certRedirect404": "{domain} doğrulaması HTTP'den HTTPS'ye yönlendirildi ve 404 yanıtı verdi. {domain} Cloudflare arkasındaysa \"Always Use HTTPS\" yönlendirme yapıyor olabilir: SSL/TLS ayarını \"Full\" yapın veya proxy'yi kapatın. Aksi takdirde A kaydını kontrol edin.",
     "certPort80NotAcme": "Port 80 yanıt verdi ancak ACME doğrulamamızla değil — başka bir web sunucusu hala :80'i kullanıyor. Yeniden çalıştırın ve devral/taşı seçeneğini belirleyin.",
     "certRateLimited": "{domain} için Let's Encrypt istek sınırına ulaşıldı — tekrar denemeden önce bekleyin.",
@@ -156,7 +156,7 @@
     "requestTimeout": "İstek zaman aşımına uğradı. Sunucunun yanıt vermesi çok uzun sürdü.",
     "requestCancelled": "İstek iptal edildi.",
     "requestFailed": "İstek başarısız oldu.",
-    "networkUnreachable": "OpenShip'e ulaşılamıyor. Bağlantınızı ve sunucu durumunu kontrol edin.",
+    "networkUnreachable": "Dify Apps'e ulaşılamıyor. Bağlantınızı ve sunucu durumunu kontrol edin.",
     "hostUnreachable": "Ana makineye ulaşılamıyor",
     "sshConnectionRefused": "SSH bağlantısı reddedildi"
   },
@@ -172,7 +172,7 @@
       "descCannotManage": "Bir örnek yöneticisi otomatik kontrolleri etkinleştirebilir.",
       "scheduleEveryMinute": "Her dakika",
       "scheduleCustom": "Özel zamanlama",
-      "runsWhileOpen": "OpenShip'i çalışır durumda tutun",
+      "runsWhileOpen": "Dify Apps'i çalışır durumda tutun",
       "runsInBackground": "Arka planda çalışır",
       "saving": "Kaydediliyor…",
       "disable": "İzlemeyi devre dışı bırak",

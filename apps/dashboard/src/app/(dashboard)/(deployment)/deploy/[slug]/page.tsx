@@ -16,7 +16,7 @@ import type { SetupView } from "./components/SetupLayout";
 import { useServerRuntimeSelection } from "./components/ServerRuntimePicker";
 import { decodeSlug } from "@/utils/repoSlug";
 import { useDeployment } from "@/context/DeploymentContext";
-import { usePlatform } from "@/context/PlatformContext";
+import { useHostedServices } from "@/hooks/useHostedServices";
 import SkeletonLoader from "./components/SkeletonLoader";
 import ErrorState from "@/components/shared/ErrorState";
 import { ServerSelectorView, useServerSelection } from "@/components/shared/ServerSelector";
@@ -45,7 +45,7 @@ const DeployRepository: React.FC = () => {
         updateConfig,
         rescanWithBranch,
     } = useDeployment();
-    const { selfHosted } = usePlatform();
+    const selfHosted = !useHostedServices();
     const { t } = useI18n();
     const searchParams = useSearchParams();
     const force = searchParams.get("force") || undefined;
@@ -144,7 +144,7 @@ const DeployRepository: React.FC = () => {
         needsGpu: (config.services ?? []).some(service => hasComposeGpuRequest(service.advanced)),
         autoSelectFirst: savedTargetState === "none" && !selectReadServer,
         useSavedDefault: savedTargetState === "none" && !selectReadServer,
-        selfHostedOnly: selectReadServer,
+        selfHostedOnly: selfHosted || selectReadServer,
         destinationKind: !loadsSavedTarget && !projectId ? parseDeployDestination(searchParams.get("destination")) : undefined,
         onSelect: (server) => updateConfig({
             deployTarget: server ? (server.raw.managed ? "cloud" : "server") : (selfHosted ? "server" : "cloud"),

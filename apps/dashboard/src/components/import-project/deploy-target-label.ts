@@ -31,7 +31,7 @@ export function describeBuildTarget(
   if (config.deployTarget === "cloudflare") {
     return config.cloudflareRelease ? CLOUD_ACCOUNTS.cloudflare.hosting[config.cloudflareRelease.kind] : CLOUD_ACCOUNTS.cloudflare.label;
   }
-  if (config.deployTarget === "cloud") return dp.targetOpenshipCloud;
+  if (config.deployTarget === "cloud") return t.projects.filters.cloud;
   if (config.deployTarget === "cluster") return "Server cluster";
   if (config.deployTarget === "server") {
     return config.serverName
@@ -86,7 +86,7 @@ export function resolveBuildLocation(config: BuildLocationConfig): "local" | "ta
 export function describeBuildStrategy(config: BuildLocationConfig, t: Dictionary): string {
   const dp = t.importProject.deploymentProcessing;
   if (config.deployTarget === "aws") return "AWS CodeBuild";
-  if (config.deployTarget === "cloudflare") return "OpenShip · Docker";
+  if (config.deployTarget === "cloudflare") return "Dify Apps · Docker";
   if (resolveBuildLocation(config) === "local") return dp.strategyLocal;
   if (config.deployTarget === "cloud") return dp.strategyCloud;
   if (config.deployTarget === "cluster") return "Cluster build server";

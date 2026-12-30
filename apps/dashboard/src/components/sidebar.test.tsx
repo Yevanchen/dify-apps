@@ -115,22 +115,26 @@ it("keeps Support and Billing off the enterprise rail whether or not the account
 it("renders the Dify Apps brand, exact 5 primary rail links, and moves CLI & MCP, Settings, and Audit log to the account menu", async () => {
   await render();
   expect(host.textContent).toContain("Dify Apps");
+  expect(host.querySelector('a[href="/library"]')?.textContent).toBe("New App");
   const navHrefs = [...host.querySelectorAll("nav a")].map((el) => el.getAttribute("href"));
-  expect(navHrefs).toEqual(["/projects", "/monitoring", "/providers", "/servers", "/backups"]);
-  for (const gone of ["/apps", "/resources", "/domains", "/jobs", "/actions", "/assistant", "/settings", "/audit", "/settings?tab=mcp"]) {
+  expect(navHrefs).toEqual(["/apps", "/monitoring", "/providers", "/servers", "/backups"]);
+  for (const gone of ["/projects", "/resources", "/domains", "/jobs", "/actions", "/assistant", "/settings", "/audit", "/settings?tab=mcp"]) {
     expect(host.querySelector(`nav a[href="${gone}"]`)).toBeNull();
   }
   const trigger = host.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')!;
   await act(async () => trigger.click());
+  const portal = [...host.querySelectorAll("button")].find((button) => button.textContent.includes("Dify Portal"));
+  expect(portal?.disabled).toBe(true);
+  expect(portal?.textContent).toContain("Coming soon");
   expect(host.querySelector('a[href="/settings?tab=mcp"]')?.textContent).toContain(baseDictionary.dashboard.nav.cliMcp);
   expect(host.querySelector('a[href="/settings"]')?.textContent).toContain(baseDictionary.dashboard.nav.settings);
   expect(host.querySelector('a[href="/audit"]')?.textContent).toContain(baseDictionary.dashboard.nav.audit);
 });
 
-it.each(["/", "/projects/project-a", "/apps"])("highlights Apps at %s and keeps /projects canonical", async (path) => {
+it.each(["/", "/projects", "/projects/project-a", "/apps", "/apps/new"])("highlights Apps at %s and keeps /apps canonical", async (path) => {
   mocks.pathname = path;
   await render();
-  const apps = host.querySelector('nav a[href="/projects"]');
+  const apps = host.querySelector('nav a[href="/apps"]');
   expect(apps?.textContent).toBe(baseDictionary.dashboard.nav.apps);
   expect(apps?.getAttribute("aria-current")).toBe("page");
 });
@@ -173,7 +177,7 @@ it.each([
   await render();
   expect(host.querySelector('nav a[href="/support"]')).toBeNull();
   expect(host.querySelector('nav a[href="/billing"]')).toBeNull();
-  expect(host.querySelector('nav a[href="/projects"]')).not.toBeNull();
+  expect(host.querySelector('nav a[href="/apps"]')).not.toBeNull();
   expect(mocks.projects).toHaveBeenCalledOnce();
 });
 
@@ -324,7 +328,7 @@ describe("Monitoring sidebar count", () => {
       projects: [{ id: "project-a" }, { id: "project-b", isApp: true }, { id: "project-a" }],
     });
     await render();
-    expect(host.querySelector('a[href="/projects"] .tabular-nums')?.textContent).toBe("2");
+    expect(host.querySelector('a[href="/apps"] .tabular-nums')?.textContent).toBe("2");
     expect(badge()?.textContent).toBe("3");
     expect(monitoring().textContent).toContain(baseDictionary.dashboard.nav.monitoring);
     await act(async () => sidebarToggle().click());

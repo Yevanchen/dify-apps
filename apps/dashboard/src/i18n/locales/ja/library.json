@@ -1,15 +1,15 @@
 {
   "ghCliConsent": {
     "title": "リポジトリを読み取りますか？",
-    "body": "OpenShip は、あなたが既にログインしている gh CLI を使って GitHub リポジトリを一覧表示できます。",
-    "bodyWithLogin": "OpenShip は、@{login} としてログイン中の gh CLI を使って GitHub リポジトリを一覧表示できます。",
+    "body": "Dify Apps は、あなたが既にログインしている gh CLI を使って GitHub リポジトリを一覧表示できます。",
+    "bodyWithLogin": "Dify Apps は、@{login} としてログイン中の gh CLI を使って GitHub リポジトリを一覧表示できます。",
     "pointNoCloud": "クラウドには何も送信されません — 一覧はこのマシンから外に出ません。",
     "pointDesktopOnly": "デスクトップアプリでのみ動作し、ローカルの gh 認証を使用します。",
     "pointReadOnly": "読み取り専用：デプロイするリポジトリを選べるように一覧表示するだけです。",
     "allow": "許可"
   },
   "page": {
-    "title": "新規プロジェクト",
+    "title": "新規アプリ",
     "subtitle": "アプリをデプロイするか、自分のプロジェクトをインポートします。",
     "tabs": {
       "repositories": "リポジトリ",
@@ -38,7 +38,7 @@
     },
     "default": {
       "title": "デプロイするには {provider} に接続",
-      "descSelfHosted": "OpenShip がリポジトリにアクセスする方法を選択してください。",
+      "descSelfHosted": "Dify Apps がリポジトリにアクセスする方法を選択してください。",
       "descSaas": "GitHub アカウントを連携すると、リポジトリを閲覧し、プッシュのたびにデプロイできます。",
       "recommended": "推奨",
       "cloudApp": "OpenShip Cloud App",
@@ -50,7 +50,7 @@
       "useGhCli": "gh CLI を使う",
       "connecting": "接続中…",
       "manual": "手動 GitHub 接続",
-      "manualDesc": "設定でセットアップ — 独自の GitHub App/OAuth、またはこのインスタンスの gh CLI。OpenShip アカウントは不要です。",
+      "manualDesc": "設定でセットアップ — 独自の GitHub App/OAuth、またはこのインスタンスの gh CLI。Dify Apps アカウントは不要です。",
       "manualCta": "設定でセットアップ",
       "byoc": "SSH キーまたはアクセストークン",
       "byocDesc": "独自の認証情報を使用 — サーバーごとのデプロイキーまたはトークン。サインインは不要です。",
@@ -68,7 +68,7 @@
       "failed": "このインストールを接続できませんでした。",
       "tryAgain": "やり直す",
       "successTitle": "GitHubに接続しました",
-      "successDescription": "リポジトリへのアクセスが準備できました。OpenShipに戻れます。",
+      "successDescription": "リポジトリへのアクセスが準備できました。Dify Appsに戻れます。",
       "errorTitle": "GitHub接続の確認が必要です",
       "returnToApp": "ライブラリに戻る"
     },
@@ -106,7 +106,7 @@
     "inspectZip": "ZIP を確認",
     "tooLarge": "1 回につき 100,000 ファイル、300 MB までです。",
     "dropTitle": "プロジェクトフォルダをドロップするか、クリックして参照してください",
-    "dropSubtitle": "OpenShip がプロジェクト設定を自動検出します。デプロイ前に確認できます。",
+    "dropSubtitle": "Dify Apps がプロジェクト設定を自動検出します。デプロイ前に確認できます。",
     "filesSingular": "{count} 件のファイル",
     "filesPlural": "{count} 件のファイル",
     "clearSelection": "選択をクリア",
@@ -203,7 +203,7 @@
     "public": "公開",
     "private": "非公開",
     "connection": "接続",
-    "openshipGithubApp": "OpenShip GitHub App",
+    "openshipGithubApp": "GitHub App",
     "connected": "接続済み",
     "notConnected": "未接続",
     "ghCli": "gh CLI",

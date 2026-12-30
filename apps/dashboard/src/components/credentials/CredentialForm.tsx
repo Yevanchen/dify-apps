@@ -802,7 +802,7 @@ export function CredentialForm({
                   : discoveryOnly
                     ? t.autoDns.zonePicker.consent
                     : t.autoDns.zonePicker.management
-                : "Choose the account and projects OpenShip can access in the provider's authorization window."
+                : "Choose the account and projects Dify Apps can access in the provider's authorization window."
               : copy.verifyNote}
           </p>
         )

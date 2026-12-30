@@ -114,26 +114,15 @@ describe("deployment destinations", () => {
     expect(host.querySelector('a[href="https://example.test/"]')).toBeNull();
   });
 
-  it("waits for the account and Cloud identity before making a navigable investigation link", async () => {
-    deployment.deploymentStatus = "failed";
-    mocks.scopeReady = false;
-    await render(true);
-    expect(button("Investigate with AI").disabled).toBe(true);
-    expect(host.querySelector('a[aria-label="Investigate with AI"]')).toBeNull();
-    mocks.scopeReady = true;
-    await render(true);
-    expect(host.querySelector('a[aria-label="Investigate with AI"]')).not.toBeNull();
-  });
-
-  it.each([false, true])("offers the exact failed deployment to investigate from the shared header (Compose: %s)", async isCompose => {
+  it.each([false, true])("keeps failed deployments free of assistant actions (Compose: %s)", async isCompose => {
     if (isCompose) compose();
     deployment.deploymentStatus = "failed";
-    await render(true);
-    const link = host.querySelector<HTMLAnchorElement>('a[aria-label="Investigate with AI"]')!;
-    const search = new URL(link.href).searchParams;
-    expect(search.get("deployment")).toBe("deployment");
-    expect(search.get("project")).toBe("project");
-    expect(search.get("scope")).toMatch(/^[a-f0-9]{64}$/);
+    for (const scopeReady of [false, true]) {
+      mocks.scopeReady = scopeReady;
+      await render(true);
+      expect(button("Investigate with AI")).toBeUndefined();
+      expect(host.querySelector('a[href^="/assistant"]')).toBeNull();
+    }
     expect(redeploy).not.toHaveBeenCalled();
     expect(mocks.stop).not.toHaveBeenCalled();
   });

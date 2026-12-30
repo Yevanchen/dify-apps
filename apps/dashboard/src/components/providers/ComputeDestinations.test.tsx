@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { PlatformProvider } from "@/context/PlatformContext";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -76,9 +77,9 @@ let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 const render = (initialProvider: ComputeProvider, initialResource?: string) =>
   act(async () =>
     root.render(
-      <I18nProvider>
+      <I18nProvider><PlatformProvider selfHosted={true}>
         <ComputeDestinations initialProvider={initialProvider} initialResource={initialResource} />
-      </I18nProvider>,
+      </PlatformProvider></I18nProvider>,
     ),
   );
 function button(label: string) {
@@ -325,7 +326,7 @@ it("only shows IAM instructions when editing the role's permissions", async () =
   const descriptor = getCredentialProvider("aws-compute")!;
   await act(async () =>
     root.render(
-      <I18nProvider>
+      <I18nProvider><PlatformProvider selfHosted={true}>
         <CredentialForm
           provider={{ ...descriptor, awsTrust: { externalId: "openship-" + "a".repeat(64) } }}
           existing={{
@@ -345,7 +346,7 @@ it("only shows IAM instructions when editing the role's permissions", async () =
           onCancel={vi.fn()}
           onSaved={vi.fn()}
         />
-      </I18nProvider>,
+      </PlatformProvider></I18nProvider>,
     ),
   );
   const toggle = async (label: string) =>

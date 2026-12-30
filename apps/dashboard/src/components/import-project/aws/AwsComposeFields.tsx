@@ -287,7 +287,7 @@ export function AwsComposeFields({
           <details>
             <DisclosureSummary>Connection details</DisclosureSummary>
             <p className="pt-1">
-              Use <code>{service.name}</code> as the hostname in the app’s connection URL. OpenShip
+              Use <code>{service.name}</code> as the hostname in the app’s connection URL. Dify Apps
               inserts the managed endpoint and credentials at runtime. AWS stores the generated
               password in Secrets Manager. The original image and volumes are unused.
               {database && (

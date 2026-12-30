@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { DeploymentsContent } from "@/app/(dashboard)/deployments/components/DeploymentsContent";
 import { I18nProvider } from "@/components/i18n-provider";
-import ManagedAppRow from "@/components/overview/ManagedAppRow";
+import { ConfigDiffLink } from "../../components/ConfigDiffLink";
 import { baseDictionary as t } from "@/i18n";
 import { ConfigDiff } from "./ConfigDiff";
 
@@ -52,12 +52,10 @@ const click = (text: string, scope: HTMLElement = host) => act(async () => {
   button!.click();
 });
 
-it("links the config chip to the project diff without changing the history link", async () => {
-  await render(<ManagedAppRow project={{ ...release, id: "a b", name: "App", slug: "app", framework: "docker", updatedAt: release.createdAt }} />);
-  expect(host.querySelector(`[aria-label="${t.dashboard.controlPlane.configLink}"]`)?.getAttribute("href"))
+it("links the config chip to the encoded project diff", async () => {
+  await render(<ConfigDiffLink project={{ ...release, id: "a b", name: "App", slug: "app", framework: "docker", updatedAt: release.createdAt }} />);
+  expect(host.querySelector(`[aria-label="App · ${t.dashboard.controlPlane.configLink}"]`)?.getAttribute("href"))
     .toBe("/projects/a%20b/deployments?tab=config");
-  expect(host.querySelector(`[aria-label="${t.dashboard.controlPlane.deploymentsLink}"]`)?.getAttribute("href"))
-    .toBe("/projects/a%20b/deployments");
 });
 
 it("compares releases from oldest to newest, renders the server's lines and can reverse them", async () => {

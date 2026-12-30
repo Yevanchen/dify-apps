@@ -481,7 +481,7 @@ const ProjectSettingsState: React.FC<ProviderProps> = ({
 
   // 404 cold-load: the project was deleted (other tab, force flow, direct
   // DB). useProjectInfo surfaces the sentinel PROJECT_INFO_NOT_FOUND via
-  // `error` — we redirect to /projects rather than render the half-empty
+  // `error` — we redirect to /apps rather than render the half-empty
   // layout (no name, no right rail, "not found" body) that confused users.
   // Guarded per-id so React re-renders during the navigation don't loop.
   // The hook also pins isLoading=true while this sentinel is set, so the
@@ -492,7 +492,7 @@ const ProjectSettingsState: React.FC<ProviderProps> = ({
     if (projectInfoError !== PROJECT_INFO_NOT_FOUND) return;
     if (redirectedForIdRef.current === id) return;
     redirectedForIdRef.current = id;
-    router.replace("/projects");
+    router.replace("/apps");
   }, [id, projectInfoError, router]);
 
   useEffect(() => {
@@ -1107,7 +1107,6 @@ const ProjectSettingsState: React.FC<ProviderProps> = ({
           ...(healthAvailable ? [{ id: "health", label: tl.health }] : []),
         ],
       },
-      { id: "actions", label: t.actions.title, icon: "play-circle" },
       {
         id: "source",
         label: tl.sourceAndTriggers,

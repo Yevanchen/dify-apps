@@ -2,9 +2,8 @@
 
 import { useState } from "react";
 import { Icon as UiIcon } from "@repo/ui/icons";
-import { changelogUrl } from "@repo/core";
 import { useI18n, interpolate } from "@/components/i18n-provider";
-import { AdvisoryBanner, ExternalLinkBtn } from "./AdvisoryBanner";
+import { AdvisoryBanner } from "./AdvisoryBanner";
 import type { UseUpdates } from "./useUpdates";
 
 /** Installation updates and operator announcements in the dashboard shell. */
@@ -28,8 +27,6 @@ export function UpdateCenter({ updates }: { updates: UseUpdates }) {
   const updating = desktop && updatePhase !== "idle";
   const updatingVersion = state?.latestVersion ?? latest?.version ?? "";
   const pct = Math.round(Math.min(1, Math.max(0, updateProgress)) * 100);
-  const changelog = state?.latestChangelogUrl ?? changelogUrl();
-  const whatsNewChangelog = whatsNewVersion ? changelogUrl(`v${whatsNewVersion}`) : changelog;
 
   return (
     <>
@@ -102,18 +99,15 @@ export function UpdateCenter({ updates }: { updates: UseUpdates }) {
               <p className="mt-0.5 text-[12.5px] leading-relaxed text-muted-foreground">
                 {latest?.version === whatsNewVersion && latest.notes ? w.seeChanges : w.onLatest}
               </p>
-              <div className="mt-2.5 flex items-center gap-3">
-                {latest?.notes && latest.version === whatsNewVersion && (
-                  <button
-                    type="button"
-                    onClick={() => setNotesOpen(true)}
-                    className="text-[13px] font-medium text-foreground underline-offset-4 hover:underline"
-                  >
-                    {w.whatsNew}
-                  </button>
-                )}
-                <ExternalLinkBtn href={whatsNewChangelog}>{w.changelog}</ExternalLinkBtn>
-              </div>
+              {latest?.notes && latest.version === whatsNewVersion && (
+                <button
+                  type="button"
+                  onClick={() => setNotesOpen(true)}
+                  className="mt-2.5 text-[13px] font-medium text-foreground underline-offset-4 hover:underline"
+                >
+                  {w.whatsNew}
+                </button>
+              )}
             </div>
             <button
               type="button"
@@ -153,9 +147,6 @@ export function UpdateCenter({ updates }: { updates: UseUpdates }) {
             <pre className="flex-1 overflow-auto whitespace-pre-wrap break-words px-5 py-4 font-mono text-[12.5px] leading-relaxed text-muted-foreground">
               {latest.notes?.trim() || w.noNotes}
             </pre>
-            <div className="border-t border-border/50 px-5 py-3">
-              <ExternalLinkBtn href={changelog}>{w.viewChangelog}</ExternalLinkBtn>
-            </div>
           </div>
         </div>
       )}

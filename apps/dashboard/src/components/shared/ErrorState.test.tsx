@@ -56,7 +56,8 @@ it("retries the project read in place, prevents duplicate clicks, and recovers a
   );
   expect(container.querySelector("details")?.open).toBe(false);
   expect(container.querySelector("details")?.textContent).toContain("Failed to fetch");
-  expect(container.querySelector('a[href="/projects"]')).not.toBeNull();
+  expect(container.querySelector('a[href="/apps"]')).not.toBeNull();
+  expect(container.querySelector('a[href^="https:"]')).toBeNull();
 
   let reject!: (error: Error) => void;
   api.getInfo.mockImplementationOnce(
@@ -85,8 +86,8 @@ it("retries the project read in place, prevents duplicate clicks, and recovers a
 });
 
 it.each([
-  { type: "project-not-found" as const, title: "Project Not Found", href: "/projects" },
-  { type: "access-denied" as const, title: "Access Denied", href: "/projects" },
+  { type: "project-not-found" as const, title: "Project Not Found", href: "/apps" },
+  { type: "access-denied" as const, title: "Access Denied", href: "/apps" },
   { type: "repo-not-found" as const, title: "Repository Not Found", href: "/library" },
 ])("keeps $type distinct from a retryable connection failure", async ({ type, title, href }) => {
   const retry = vi.fn();

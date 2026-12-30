@@ -37,17 +37,17 @@ export default function ConnectionCallback() {
       try {
         if (!state || !code || params.has("error"))
           throw new Error(
-            "Authorization was cancelled or incomplete. Connect again from OpenShip.",
+            "Authorization was cancelled or incomplete. Connect again from Dify Apps.",
           );
         const { data } = await credentialsApi.completeAuthorization({ state, code });
         credentialId = data.id;
         const provider = gitProviderDefinition(data.provider);
         if (provider) setGitSettings(gitProviderSettingsHref(provider.id));
-        setStatus("Connected. You can return to OpenShip.");
+        setStatus("Connected. You can return to Dify Apps.");
       } catch (failure) {
         error = getApiErrorMessage(
           failure,
-          "The connection could not be completed. Try again from OpenShip.",
+          "The connection could not be completed. Try again from Dify Apps.",
         );
         setStatus(error);
       }
@@ -70,7 +70,7 @@ export default function ConnectionCallback() {
         <p role="status">{status}</p>
         {desktopLink ? (
           <a className="text-sm underline underline-offset-4" href={desktopLink}>
-            Return to OpenShip Desktop
+            Return to Dify Apps Desktop
           </a>
         ) : (
           done && (

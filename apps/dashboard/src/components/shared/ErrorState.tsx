@@ -47,9 +47,9 @@ export default function ErrorState({
   };
   const config = configs[type];
   const canRetry = type === "load-failed" && !!onRetry;
-  const destination = type === "repo-not-found" ? "/library" : "/projects";
+  const destination = type === "repo-not-found" ? "/library" : "/apps";
   const destinationLabel =
-    type === "repo-not-found" ? w.repoNotFound.backToLibrary : t.chrome.error.goToProjects;
+    type === "repo-not-found" ? w.repoNotFound.backToLibrary : t.dashboard.nav.apps;
 
   return (
     <PageContainer className="flex min-h-[70svh] items-center justify-center">
@@ -89,7 +89,7 @@ export default function ErrorState({
             <Button asChild variant="secondary">
               <Link href="/library">
                 <Icon name="plus" aria-hidden="true" />
-                {w.projectNotFound.createNewProject}
+                {t.dashboard.nav["new-project"]}
               </Link>
             </Button>
           )}
@@ -122,16 +122,6 @@ export default function ErrorState({
             </div>
           </details>
         )}
-
-        <a
-          href="https://openship.io/docs"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="mt-6 inline-flex items-center gap-1.5 rounded-md text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-        >
-          {w.documentation}
-          <Icon name="external-link" size={14} aria-hidden="true" />
-        </a>
       </section>
     </PageContainer>
   );

@@ -528,7 +528,7 @@ const DeployTargetStep: React.FC<DeployTargetStepProps> = ({ children, pricing, 
               {backButton}
             </div>
             <p className="text-sm leading-relaxed text-muted-foreground">
-              This project uses the cluster and instance count saved in its Scale controls. OpenShip
+              This project uses the cluster and instance count saved in its Scale controls. Dify Apps
               builds or reuses the application image, starts the instances, and checks their health
               before switching traffic.
             </p>

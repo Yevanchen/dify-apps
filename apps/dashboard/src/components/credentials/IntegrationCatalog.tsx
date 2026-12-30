@@ -45,6 +45,7 @@ export function integrationCatalog(
     // Older controllers advertise the same credentials without the catalog metadata.
     const descriptor = provider.integration ?? getCredentialProvider(provider.id)?.integration;
     const id = descriptor?.id ?? provider.id;
+    if (id === "oblien" || provider.id === "oblien") continue;
     const group = groups.get(id);
     if (group) {
       group.providers.push(provider);

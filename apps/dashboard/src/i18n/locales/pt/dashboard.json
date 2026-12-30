@@ -61,7 +61,7 @@
     "support": "Suporte",
     "scale": "Escalabilidade",
     "home": "Início",
-    "new-project": "Novo Projeto",
+    "new-project": "Novo app",
     "projects": "Projetos",
     "deployments": "Implantações",
     "issues": "Monitoramento",
@@ -154,7 +154,7 @@
       "addCustom": "Adicionar personalizada",
       "howToAddApp": "Como adicionar um aplicativo",
       "removeCustomApp": "Remover aplicativo personalizado",
-      "needsUpdateDesc": "Atualize sua instância do OpenShip para instalar este aplicativo.",
+      "needsUpdateDesc": "Atualize sua instância do Dify Apps para instalar este aplicativo.",
       "needsUpdateBadge": "Requer atualização",
       "needsVersionBadge": "Requer v{version}",
       "removedToast": "\"{name}\" removido.",
@@ -172,19 +172,19 @@
       }
     },
     "projects": {
-      "title": "Projetos",
+      "title": "Apps",
       "description": "Implante e gerencie suas aplicações com facilidade",
-      "createButton": "Criar Projeto",
+      "createButton": "Novo app",
       "stats": {
         "totalProjects": "Total de Projetos",
         "liveNow": "Ativos Agora",
         "avgPerDay": "Média por Dia",
         "successRate": "Taxa de Sucesso"
       },
-      "searchPlaceholder": "Buscar projetos...",
+      "searchPlaceholder": "Buscar apps…",
       "pinnedProjects": "Projetos Fixados",
       "otherProjects": "Outros Projetos",
-      "noResultsFound": "Nenhum projeto encontrado para \"{query}\"",
+      "noResultsFound": "Nenhum app encontrado para “{query}”",
       "emptyState": {
         "title": "Comece seu primeiro projeto",
         "description": "Importe um repositório Git, use um modelo ou implante pela CLI. Seus projetos aparecerão aqui.",
@@ -342,6 +342,8 @@
     "guardrailAudit": "Trilha de auditoria completa",
     "guardrailAuditDesc": "Cada implantação, token e alteração de configuração é registrada.",
     "guardrailOn": "Ativo",
-    "viewAudit": "Abrir log de auditoria"
+    "viewAudit": "Abrir log de auditoria",
+    "forwardAuthHint": "Até que o SSO do Dify Portal esteja disponível, configure o ForwardAuth pela API ou pelas variáveis de ambiente.",
+    "selfHostedDeployment": "Para implantações auto-hospedadas, escolha um servidor conectado e um domínio personalizado."
   }
 }

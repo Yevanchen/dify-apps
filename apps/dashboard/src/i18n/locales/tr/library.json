@@ -1,6 +1,6 @@
 {
   "page": {
-    "title": "Yeni Proje",
+    "title": "Yeni uygulama",
     "subtitle": "Bir uygulama dağıtın veya kendi projenizi içe aktarın.",
     "tabs": {
       "repositories": "Depolar",
@@ -29,7 +29,7 @@
     },
     "default": {
       "title": "Dağıtım yapmak için {provider} hesabınıza bağlanın",
-      "descSelfHosted": "OpenShip'in depolarınıza nasıl erişeceğini seçin.",
+      "descSelfHosted": "Dify Apps'in depolarınıza nasıl erişeceğini seçin.",
       "descSaas": "Depolara göz atmak ve her push işleminde dağıtım yapmak için GitHub hesabınızı bağlayın.",
       "recommended": "Önerilen",
       "cloudApp": "OpenShip Bulut Uygulaması",
@@ -41,7 +41,7 @@
       "useGhCli": "gh CLI Kullan",
       "connecting": "Bağlanılıyor…",
       "manual": "Manuel GitHub bağlantısı",
-      "manualDesc": "Ayarlar'da yapılandırın — kendi GitHub App/OAuth uygulamanız veya bu örneğin gh CLI'si. OpenShip hesabı gerekmez.",
+      "manualDesc": "Ayarlar'da yapılandırın — kendi GitHub App/OAuth uygulamanız veya bu örneğin gh CLI'si. Dify Apps hesabı gerekmez.",
       "manualCta": "Ayarlar'da yapılandırın",
       "byoc": "SSH anahtarı veya erişim belirteci",
       "byocDesc": "Kendi kimlik bilgilerinizi getirin — sunucu başına bir dağıtım anahtarı veya bir belirteç. Oturum açma gerekmez.",
@@ -59,7 +59,7 @@
       "failed": "Bu kurulum bağlanamadı.",
       "tryAgain": "Yeniden başla",
       "successTitle": "GitHub bağlandı",
-      "successDescription": "Depolara erişim hazır. OpenShip’e dönebilirsiniz.",
+      "successDescription": "Depolara erişim hazır. Dify Apps’e dönebilirsiniz.",
       "errorTitle": "GitHub bağlantısı ilgilenmenizi gerektiriyor",
       "returnToApp": "Kütüphaneye dön"
     },
@@ -97,7 +97,7 @@
     "inspectZip": "ZIP dosyasını incele",
     "tooLarge": "Her yükleme en fazla 100.000 dosya ve 300 MB olabilir.",
     "dropTitle": "Proje klasörünüzü sürükleyin veya göz atmak için tıklayın",
-    "dropSubtitle": "OpenShip proje ayarlarını algılar. Dağıtımdan önce ayarları gözden geçirebilirsiniz.",
+    "dropSubtitle": "Dify Apps proje ayarlarını algılar. Dağıtımdan önce ayarları gözden geçirebilirsiniz.",
     "filesSingular": "{count} dosya",
     "filesPlural": "{count} dosya",
     "clearSelection": "Seçimi temizle",
@@ -194,7 +194,7 @@
     "public": "Herkese açık",
     "private": "Özel",
     "connection": "Bağlantı",
-    "openshipGithubApp": "OpenShip GitHub Uygulaması",
+    "openshipGithubApp": "Dify Apps GitHub Uygulaması",
     "connected": "Bağlandı",
     "notConnected": "Bağlı değil",
     "ghCli": "gh CLI",
@@ -215,8 +215,8 @@
   },
   "ghCliConsent": {
     "title": "Depolarınız okunsun mu?",
-    "body": "OpenShip, zaten oturum açmış olduğunuz gh CLI'yi kullanarak GitHub depolarınızı listeleyebilir.",
-    "bodyWithLogin": "OpenShip, @{login} olarak oturum açtığınız gh CLI'yi kullanarak GitHub depolarınızı listeleyebilir.",
+    "body": "Dify Apps, zaten oturum açmış olduğunuz gh CLI'yi kullanarak GitHub depolarınızı listeleyebilir.",
+    "bodyWithLogin": "Dify Apps, @{login} olarak oturum açtığınız gh CLI'yi kullanarak GitHub depolarınızı listeleyebilir.",
     "pointNoCloud": "Buluta hiçbir şey gönderilmez — liste bu makineden asla ayrılmaz.",
     "pointDesktopOnly": "Yalnızca masaüstü uygulamasında yerel gh kimlik doğrulamanızı kullanarak çalışır.",
     "pointReadOnly": "Salt okunur: dağıtmak için birini seçebilmeniz amacıyla depoları listeler.",

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { Project } from "@repo/db";
 import { buildBackgroundContext } from "../../lib/background-context";
-import { captureOpenshipConfig, diffConfigLines, diffDeploymentConfigs } from "./config-diff.service";
+import { captureOpenshipConfig, diffConfigLines, diffDeploymentConfigs, sanitizedConfig } from "./config-diff.service";
 
 const h = vi.hoisted(() => ({
   project: vi.fn(), deployment: vi.fn(), latest: vi.fn(), list: vi.fn(),
@@ -36,21 +36,90 @@ beforeEach(() => {
   h.list.mockResolvedValue({ rows: [live, previous], total: 2, perPage: 20 });
 });
 
-it("captures only parsed Git configuration at the requested ref and redacts secret-bearing maps", async () => {
+it("captures parsed Git configuration and only hides sensitive settings", async () => {
   h.files.mockResolvedValueOnce([]).mockResolvedValueOnce([{ name: "OpenShip.json", type: "file" }]);
   h.file.mockResolvedValue({ content: JSON.stringify({
-    env: { KEY: { value: "secret-1", secret: true }, PUBLIC: "secret-2", env: "secret-6" },
-    services: [{ name: "web", build: ".", env: { DB: "secret-3" }, buildArgs: { TOKEN: "secret-4" } }],
+    env: {
+      CUSTOM: { value: "secret-1", secret: true }, PORT: "1933", LOG_LEVEL: "info",
+      AUTH_MODE: "api_key", API_KEY: "ov-secret-value-123456", SMOKE_SECRET: "secret-2",
+    },
+    services: [{ name: "web", build: ".", env: {
+      DB: "vault://app/db#field", NODE_ENV: "production", PIN: { value: "!", secret: true },
+    },
+      buildArgs: { TOKEN: "secret-4", APPROVAL_LIMIT_CNY: "8000", INHERIT: null } }],
     ignored: "secret-5",
   }) });
-  const config = await captureOpenshipConfig(ctx, project, "revision");
+  const snapshot = {};
+  const config = await captureOpenshipConfig(ctx, project, "revision", undefined, snapshot);
+  expect(snapshot).toEqual({ logSecretKeys: { project: ["CUSTOM"], services: { web: ["PIN"] } } });
   expect(h.files.mock.calls).toEqual([["web", "revision"], ["", "revision"]]);
   expect(h.file).toHaveBeenCalledWith("OpenShip.json", "revision");
   expect(config).toMatchObject({
-    env: { KEY: "[redacted]", PUBLIC: "[redacted]", env: "[redacted]" },
-    services: [{ env: { DB: "[redacted]" }, buildArgs: { TOKEN: "[redacted]" } }],
+    env: {
+      CUSTOM: "[redacted]", PORT: "1933", LOG_LEVEL: "info",
+      AUTH_MODE: "api_key", API_KEY: "[redacted]", SMOKE_SECRET: "[redacted]",
+    },
+    services: [{ env: { DB: "[redacted]", NODE_ENV: "production", PIN: "[redacted]" },
+      buildArgs: { TOKEN: "[redacted]", APPROVAL_LIMIT_CNY: "8000", INHERIT: null } }],
   });
   expect(JSON.stringify(config)).not.toContain("secret-");
+});
+
+it("sanitizes historical maps, structured values and key/value entries consistently on re-read", () => {
+  const raw = {
+    environment: {
+      PORT: { value: "1933", secret: false }, OTHER: { value: "1", secret: true },
+      DATABASE_URL: "db", REDIS_URL: "redis", ACCESS_KEY: "x", CREDENTIAL: "y",
+      SOURCE: { value: "vault://a/b#c" }, LOG_LEVEL: "in\u0000fo",
+    },
+    env: [
+      { key: "LOG_LEVEL", value: "info" },
+      { key: "PASSWORD", value: "a", secret: false },
+      { key: "PLAIN", value: "b", secret: true },
+      { key: "ENDPOINT", value: "https://user:pass@host" },
+    ],
+    entries: [{ key: "PORT", value: "1933" }, { key: "AUTH", value: "!" }],
+  };
+  const result = sanitizedConfig(raw);
+  expect(result).toEqual({
+    environment: {
+      PORT: { value: "1933", secret: false }, OTHER: "[redacted]", DATABASE_URL: "[redacted]",
+      REDIS_URL: "[redacted]", ACCESS_KEY: "[redacted]", CREDENTIAL: "[redacted]",
+      SOURCE: "[redacted]", LOG_LEVEL: "info",
+    },
+    env: [
+      { key: "LOG_LEVEL", value: "info" },
+      { key: "PASSWORD", value: "[redacted]", secret: false },
+      { key: "PLAIN", value: "[redacted]", secret: true },
+      { key: "ENDPOINT", value: "[redacted]" },
+    ],
+    entries: [{ key: "PORT", value: "1933" }, { key: "AUTH", value: "[redacted]" }],
+  });
+  expect(sanitizedConfig(result)).toEqual(result);
+  expect(raw.env[1].value).toBe("a");
+});
+
+it.each([
+  "ghp_example", "github_pat_example", "opsh_pat_example", "dsa_live_example", "sk-proj-example",
+  "Bearer example", "https://user:pass@host", "enc1:abc==", "AKIA012345678901234A",
+  "eyJabc.eyJdef.signature", "-----BEGIN PRIVATE KEY-----\nbytes\n-----END PRIVATE KEY-----",
+  "vault://app/db#key",
+])("hides the entire value containing %s even under an ordinary name", value => {
+  const wrapped = "prefix " + value + " suffix";
+  expect(sanitizedConfig({ env: { NOTE: wrapped }, buildArgs: { LABEL: { value: wrapped } } }))
+    .toEqual({ env: { NOTE: "[redacted]" }, buildArgs: { LABEL: "[redacted]" } });
+});
+
+it("shows actual config changes without disclosing secret rotations in the diff", async () => {
+  const config = (limit: string, token: string) => ({ env: { APPROVAL_LIMIT_CNY: limit, API_KEY: token } });
+  h.deployment.mockResolvedValueOnce(deployment("new", 2, config("8000", "ov-secret-value-123456")))
+    .mockResolvedValueOnce(deployment("old", 1, config("5000", "old-secret")));
+  const diff = await diffDeploymentConfigs(ctx, "app", { from: "old", to: "new" });
+  expect(diff.lines.filter(line => line.type !== "context")).toEqual([
+    { type: "remove", text: '    "APPROVAL_LIMIT_CNY": "5000"' },
+    { type: "add", text: '    "APPROVAL_LIMIT_CNY": "8000"' },
+  ]);
+  expect(JSON.stringify(diff)).not.toContain("secret");
 });
 
 it("uses the selected local or uploaded app and never substitutes the root for a malformed manifest", async () => {

@@ -98,6 +98,7 @@ vi.mock("@repo/db", async () => ({
       findById: mocks.findProjectById,
       update: vi.fn(async () => undefined),
       getEnvMap: vi.fn(async () => ({})),
+      listEnvVars: vi.fn(async () => []),
       listEnvironmentKeys: vi.fn(async () => []),
     },
   },
@@ -815,6 +816,20 @@ describe("single-app prebuilt release-image pipeline", () => {
       finishSave?.();
       log.mockRestore();
     }
+  });
+
+  it("keeps OpenViking settings readable in persisted and live build logs", async () => {
+    await run(deployment({ envVars: {
+      PORT: "1933", LOG_LEVEL: "info", AUTH_MODE: "api_key", NODE_ENV: "production",
+      INDEX: "0", WORKERS: "1", API_KEY: "ov-secret-value-123456", SMOKE_SECRET: "!",
+    } }));
+    await drainDeploymentExecutions();
+    const ctx = mocks.onSuccess.mock.calls[0]![0];
+    const plain = "info production :1933 api_key 0 1";
+    ctx.logger.log(plain + " ov-secret-value-123456 !");
+    const logged = expect.objectContaining({ message: plain + " *** ***" });
+    expect(ctx.persistLogs()).toContainEqual(logged);
+    expect(mocks.appendLog).toHaveBeenCalledWith("deployment-1", logged);
   });
 
   it("resolves the deployment only for execution and protects its logs", async () => {

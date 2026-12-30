@@ -270,7 +270,7 @@ function Configuration({
         </Section>
       )}
       {resource.kind === "edge" && (
-        <Section title="OpenShip Edge" description={t.scale.edgeDescription}>
+        <Section title="Dify Apps Edge" description={t.scale.edgeDescription}>
           <ToggleField
             label={t.scale.tlsTermination}
             description={t.scale.tlsTerminationDescription}
@@ -603,7 +603,7 @@ export default memo(function ScaleInspector(props: InspectorProps) {
               : isClusterResource(resource)
                 ? interpolate(t.scale.clusterKind, { name: DATABASE_ENGINES[resource.kind] })
                 : resource.kind === "edge"
-                  ? "OpenShip Edge"
+                  ? "Dify Apps Edge"
                   : resource.kind === "postgres"
                     ? t.scale.postgresDatabase
                     : t.scale.redisDatabase}

@@ -136,7 +136,7 @@ describe("AutoDnsView", () => {
     const html = render({ plan });
     const out = text(html);
     expect(out).toContain("Conflict");
-    expect(out).toContain("OpenShip leaves these records unchanged");
+    expect(out).toContain("Dify Apps leaves these records unchanged");
     expect(out).toContain("10 mx1.example.com 20 mx2.example.com");
     expect(out).toContain("priority 10");
     expect(out).toContain("Required value mail.example.com");

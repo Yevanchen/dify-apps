@@ -244,7 +244,7 @@ function Canvas({
             name: resource.name,
             kind:
               resource.kind === "edge"
-                ? "OpenShip Edge"
+                ? "Dify Apps Edge"
                 : resource.kind === "service"
                   ? t.scale.application
                   : resource.kind === "postgres"

@@ -61,7 +61,7 @@
     "support": "サポート",
     "scale": "スケーリング",
     "home": "ホーム",
-    "new-project": "新規プロジェクト",
+    "new-project": "新規アプリ",
     "projects": "プロジェクト",
     "deployments": "デプロイ",
     "issues": "モニタリング",
@@ -154,7 +154,7 @@
       "addCustom": "カスタムを追加",
       "howToAddApp": "アプリを追加する方法",
       "removeCustomApp": "カスタムアプリを削除",
-      "needsUpdateDesc": "このアプリをインストールするにはOpenShipインスタンスを更新してください。",
+      "needsUpdateDesc": "このアプリをインストールするにはDify Appsインスタンスを更新してください。",
       "needsUpdateBadge": "要更新",
       "needsVersionBadge": "v{version} が必要",
       "removedToast": "「{name}」を削除しました。",
@@ -172,19 +172,19 @@
       }
     },
     "projects": {
-      "title": "プロジェクト",
+      "title": "アプリ",
       "description": "アプリケーションを簡単にデプロイして管理できます",
-      "createButton": "プロジェクトを作成",
+      "createButton": "新規アプリ",
       "stats": {
         "totalProjects": "プロジェクト総数",
         "liveNow": "現在稼働中",
         "avgPerDay": "1日あたりの平均",
         "successRate": "成功率"
       },
-      "searchPlaceholder": "プロジェクトを検索...",
+      "searchPlaceholder": "アプリを検索…",
       "pinnedProjects": "ピン留めしたプロジェクト",
       "otherProjects": "その他のプロジェクト",
-      "noResultsFound": "\"{query}\" に一致するプロジェクトが見つかりません",
+      "noResultsFound": "「{query}」に一致するアプリが見つかりません",
       "emptyState": {
         "title": "最初のプロジェクトを始めましょう",
         "description": "Gitリポジトリのインポート、テンプレートの利用、CLIからのデプロイができます。プロジェクトはここに表示されます。",
@@ -342,6 +342,8 @@
     "guardrailAudit": "完全な監査証跡",
     "guardrailAuditDesc": "すべてのデプロイ、トークン、設定変更が記録されます。",
     "guardrailOn": "有効",
-    "viewAudit": "監査ログを開く"
+    "viewAudit": "監査ログを開く",
+    "forwardAuthHint": "Dify Portal SSO の提供開始までは、API または環境変数で ForwardAuth を設定してください。",
+    "selfHostedDeployment": "セルフホスト環境では、接続済みのサーバーを選択し、カスタムドメインを使用してください。"
   }
 }

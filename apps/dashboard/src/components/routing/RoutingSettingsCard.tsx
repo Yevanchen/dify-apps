@@ -103,7 +103,7 @@ export function RoutingSettingsCard({
   stripWww = false,
   redirect,
 }: RoutingSettingsCardProps) {
-  const { baseDomain } = usePlatform();
+  const { baseDomain, selfHosted, deployMode } = usePlatform();
   const { t } = useI18n();
   const w = t.widgets.routing.settingsCard;
   const portListId = useId();
@@ -134,7 +134,8 @@ export function RoutingSettingsCard({
   }, [targetPath]);
 
   const visible = exposed ?? true;
-  const actionsInline = portInline || hideTypeToggle;
+  const showTypeToggle = !hideTypeToggle && ((!selfHosted && deployMode !== "desktop") || domainType === "free");
+  const actionsInline = portInline || !showTypeToggle;
   const hasPortOptions = (ports ?? []).length > 0;
   const showsPortTarget = !redirect?.to && targetMode === "proxy" && typeof exposedPort !== "undefined" && onExposedPortChange;
   const showsPathTarget = !redirect?.to && targetMode === "static" && onTargetPathChange;
@@ -361,7 +362,7 @@ export function RoutingSettingsCard({
 
       {visible && (
         <div className="space-y-2">
-          {!hideTypeToggle && (
+          {showTypeToggle && (
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <button

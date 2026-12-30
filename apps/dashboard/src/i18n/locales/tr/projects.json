@@ -1,10 +1,10 @@
 {
   "list": {
     "loading": "Yükleniyor...",
-    "countOne": "{count} proje",
-    "countOther": "{count} proje",
-    "noTargetProjects": "Bu hedefe henüz hiç proje dağıtılmadı.",
-    "noTargetDesc": "Başlamak için bu hedefe bir uygulama dağıtın veya yeni bir proje oluşturun."
+    "countOne": "{count} uygulama",
+    "countOther": "{count} uygulama",
+    "noTargetProjects": "Bu hedefe henüz uygulama dağıtılmadı.",
+    "noTargetDesc": "Başka bir hedef seçin veya buraya bir uygulama dağıtın."
   },
   "status": {
     "live": "Yayında",
@@ -29,8 +29,8 @@
   "filters": {
     "title": "Hedefe göre filtrele",
     "subtitle": "Projelerin dağıtıldığı yer",
-    "allProjects": "Tüm projeler",
-    "cloud": "OpenShip Bulut",
+    "allProjects": "Tüm uygulamalar",
+    "cloud": "Yönetilen bulut",
     "local": "Yerel"
   },
   "card": {
@@ -113,8 +113,8 @@
     "cleanupPending": "Silme işlemi başladı. Temizleme tamamlanana kadar proje kullanılamaz.",
     "alreadyDeleted": "Proje zaten silinmiş",
     "forceModalTitle": "Kaynaktan kaldırılamadı",
-    "forceModalBody": "Çalışma zamanına ulaşılamadı (veya hata vermeye devam etti), bu nedenle bu proje kaldırılamadı. Yine de OpenShip'ten silebilirsiniz — kayıt şimdi kaldırılır ve sunucu erişilebilir olduğunda kalan kaynaklar otomatik olarak temizlenir.",
-    "forceModalConfirm": "OpenShip kayıtlarından sil",
+    "forceModalBody": "Çalışma zamanına ulaşılamadı (veya hata vermeye devam etti), bu nedenle bu proje kaldırılamadı. Yine de Dify Apps'ten silebilirsiniz — kayıt şimdi kaldırılır ve sunucu erişilebilir olduğunda kalan kaynaklar otomatik olarak temizlenir.",
+    "forceModalConfirm": "Dify Apps kayıtlarından sil",
     "forceModalCancel": "İptal",
     "unlinked": "{projects} bağlantısı kaldırıldı — uygulamak için yeniden dağıtın.",
     "unlinkedTitle": "Bağlı projeler güncellendi"
@@ -204,7 +204,7 @@
     "subtextNoSource": "İlk dağıtımını yapılandırmak için bir kaynak bağla."
   },
   "overview": {
-    "platformCloud": "OpenShip Bulut",
+    "platformCloud": "Dify Apps Bulut",
     "platformServer": "Self-hosted (Sunucu)",
     "platformLocal": "Self-hosted (Yerel)",
     "modeStatic": "Statik Site",
@@ -522,7 +522,7 @@
     "modePublic": "Genel",
     "modePublicDesc": "Yayınlanan host:port kullanın. Her yerde çalışır; veritabanı portunun açık olması gerekir.",
     "envKeyLabel": "Ortam değişkeni",
-    "redeployHint": "Hedef zaten dağıtılmışsa OpenShip onu hemen yeniden dağıtmayı dener. Önce diğer ortam değişikliklerini kaydedin.",
+    "redeployHint": "Hedef zaten dağıtılmışsa Dify Apps onu hemen yeniden dağıtmayı dener. Önce diğer ortam değişikliklerini kaydedin.",
     "cancel": "İptal",
     "connect": "Bağla",
     "connected": "Bağlantı kaydedildi. Hedefin dağıtım durumunu kontrol edin.",
@@ -577,7 +577,7 @@
     "watchOffTitle": "Konteyner sağlık izlemesi kapalı",
     "watchOffBody": "Hiçbir olay kaydedilmiyor ve uyarı gönderilmiyor; bu yüzden buradaki boş liste her şeyin yolunda olduğu anlamına gelmez.",
     "watchOffCta": "Görevler bölümünden aç",
-    "serverDownTitle": "OpenShip bu projenin sunucusuna erişemiyor",
+    "serverDownTitle": "Dify Apps bu projenin sunucusuna erişemiyor",
     "serverDownBody": "Bu makinede {duration} boyunca hiçbir şey gözlemlenemedi, bu nedenle aşağıdaki olaylar güncel olmayabilir.",
     "loadFailed": "Olaylar yüklenemedi.",
     "ongoing": "{duration} sürüyor",

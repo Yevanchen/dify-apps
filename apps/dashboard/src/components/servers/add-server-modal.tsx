@@ -41,11 +41,12 @@ function AddServerDialog({
   initialMode?: ServerAcquisitionMode;
 }) {
   const { t } = useI18n();
-  const { selfHosted } = usePlatform();
+  const { selfHosted, deployMode } = usePlatform();
+  const allowPurchase = !selfHosted && deployMode !== "desktop" && !connectedOnly;
   const [mode, setMode] = useState<ServerAcquisitionMode>(
     initialMode ?? (selfHosted ? "connected" : "managed"),
   );
-  const managed = !connectedOnly && mode === "managed";
+  const managed = allowPurchase && mode === "managed";
   const { dialog, onKeyDown } = useDialogFocus(onCancel);
   const sshForm = (
     <ServerForm
@@ -86,7 +87,7 @@ function AddServerDialog({
         </header>
       )}
       <div className={`min-h-0 space-y-4 overflow-y-auto ${managed ? "px-5 pb-5" : ""}`}>
-        {!managed && !connectedOnly && (
+        {!managed && allowPurchase && (
           <div className="flex justify-end">
             <ServerAcquisitionAction value={mode} onChange={setMode} />
           </div>
@@ -96,7 +97,7 @@ function AddServerDialog({
         ) : (
           <>
             {sshForm}
-            {!migrationSource && <ServerProviderPicker onConnected={onConnected} />}
+            {allowPurchase && !migrationSource && <ServerProviderPicker onConnected={onConnected} />}
           </>
         )}
       </div>

@@ -55,6 +55,7 @@ import { assertValidGeneratedConfigFiles } from "../../lib/generated-config-file
 import { advisoryWork } from "../../lib/advisory-work";
 import { execInContainer } from "../../lib/agent-exec";
 import { encrypt, decrypt } from "../../lib/encryption";
+import { redactRuntimeLogs, runtimeLogStreamFilter } from "../projects/project-runtime.service";
 import {
   ENV_MASK,
   hasMaskedValue,
@@ -2481,10 +2482,10 @@ export async function getServiceRuntimeLogs(
   const target = await serviceRuntimeTarget(ctx, projectId, serviceId, deploymentId);
   const { composeMonitor } = await import("../monitoring/aws/compose");
   const monitor = await composeMonitor(target.project, target.dep);
-  if (monitor) return monitor.logs(tail, target.svc.name);
+  if (monitor) return redactRuntimeLogs(target.dep, await monitor.logs(tail, target.svc.name), target.svc);
   const { runtime, containerId } = await resolveServiceContainer(ctx, projectId, serviceId, target);
   try {
-    return await runtime.getRuntimeLogs(containerId, tail);
+    return redactRuntimeLogs(target.dep, await runtime.getRuntimeLogs(containerId, tail), target.svc);
   } finally {
     disposeRuntime(runtime);
   }
@@ -2547,7 +2548,15 @@ export async function streamServiceRuntimeLogs(
   const target = await serviceRuntimeTarget(ctx, projectId, serviceId, opts?.deploymentId);
   const { composeMonitor } = await import("../monitoring/aws/compose");
   const monitor = await composeMonitor(target.project, target.dep);
-  if (monitor) return monitor.stream(onLog, opts, target.svc.name);
+  const { write, end, close } = await runtimeLogStreamFilter(target.dep, onLog, target.svc);
+  const options = opts?.onEnd ? { ...opts, onEnd(error?: Error) {
+    end();
+    opts.onEnd?.(error);
+  } } : opts;
+  if (monitor) {
+    const stream = await monitor.stream(write, options, target.svc.name);
+    return { ...stream, cleanup: close(stream.cleanup) };
+  }
   const { runtime, containerId, serverId } = await resolveServiceContainer(
     ctx,
     projectId,
@@ -2555,14 +2564,11 @@ export async function streamServiceRuntimeLogs(
     target,
   );
   try {
-    const stop = await runtime.streamRuntimeLogs(containerId, onLog, opts);
-    let closed = false;
-    const cleanup = () => {
-      if (closed) return;
-      closed = true;
+    const stop = await runtime.streamRuntimeLogs(containerId, write, options);
+    const cleanup = close(() => {
       try { stop(); }
       finally { disposeRuntime(runtime); }
-    };
+    });
     return { cleanup, serverId };
   } catch (error) {
     disposeRuntime(runtime);

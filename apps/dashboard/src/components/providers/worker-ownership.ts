@@ -14,6 +14,6 @@ export function workerOwnerLabel(
     case "conflict":
       return copy.ownerConflict;
     default:
-      return worker.managed ? "OpenShip" : undefined;
+      return worker.managed ? "Dify Apps" : undefined;
   }
 }

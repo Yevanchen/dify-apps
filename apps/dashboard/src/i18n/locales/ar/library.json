@@ -1,15 +1,15 @@
 {
   "ghCliConsent": {
     "title": "قراءة مستودعاتك؟",
-    "body": "يستطيع OpenShip سرد مستودعات GitHub الخاصة بك باستخدام gh CLI الذي سجّلت الدخول به بالفعل.",
-    "bodyWithLogin": "يستطيع OpenShip سرد مستودعات GitHub الخاصة بك باستخدام gh CLI المسجَّل باسم @{login}.",
+    "body": "يستطيع Dify Apps سرد مستودعات GitHub الخاصة بك باستخدام gh CLI الذي سجّلت الدخول به بالفعل.",
+    "bodyWithLogin": "يستطيع Dify Apps سرد مستودعات GitHub الخاصة بك باستخدام gh CLI المسجَّل باسم @{login}.",
     "pointNoCloud": "لا يُرسَل أي شيء إلى السحابة — القائمة لا تغادر هذا الجهاز أبداً.",
     "pointDesktopOnly": "يعمل فقط في تطبيق سطح المكتب، باستخدام مصادقة gh المحلية لديك.",
     "pointReadOnly": "للقراءة فقط: يسرد المستودعات لتختار واحداً لنشره.",
     "allow": "السماح"
   },
   "page": {
-    "title": "مشروع جديد",
+    "title": "تطبيق جديد",
     "subtitle": "انشر تطبيقًا أو استورد مشروعك.",
     "tabs": {
       "repositories": "المستودعات",
@@ -38,7 +38,7 @@
     },
     "default": {
       "title": "اتصل بـ {provider} للنشر",
-      "descSelfHosted": "اختر كيف يصل OpenShip إلى مستودعاتك.",
+      "descSelfHosted": "اختر كيف يصل Dify Apps إلى مستودعاتك.",
       "descSaas": "اربط حساب GitHub الخاص بك لتصفح المستودعات والنشر مع كل دفعة.",
       "recommended": "موصى به",
       "cloudApp": "تطبيق OpenShip السحابي",
@@ -50,7 +50,7 @@
       "useGhCli": "استخدم gh CLI",
       "connecting": "جارٍ الاتصال…",
       "manual": "اتصال يدوي بـ GitHub",
-      "manualDesc": "الإعداد في الإعدادات — تطبيق GitHub App/OAuth الخاص بك، أو gh CLI لهذا المثيل. لا يلزم وجود حساب OpenShip.",
+      "manualDesc": "الإعداد في الإعدادات — تطبيق GitHub App/OAuth الخاص بك، أو gh CLI لهذا المثيل. لا يلزم وجود حساب Dify Apps.",
       "manualCta": "الإعداد في الإعدادات",
       "byoc": "مفتاح SSH أو رمز الوصول",
       "byocDesc": "استخدم بيانات الاعتماد الخاصة بك — مفتاح نشر لكل خادم، أو رمز مميز. لا يلزم تسجيل الدخول.",
@@ -68,7 +68,7 @@
       "failed": "تعذّر ربط هذا التثبيت.",
       "tryAgain": "ابدأ من جديد",
       "successTitle": "تم الاتصال بـ GitHub",
-      "successDescription": "الوصول إلى المستودعات جاهز. يمكنك العودة إلى OpenShip.",
+      "successDescription": "الوصول إلى المستودعات جاهز. يمكنك العودة إلى Dify Apps.",
       "errorTitle": "اتصال GitHub يحتاج إلى مراجعة",
       "returnToApp": "العودة إلى المكتبة"
     },
@@ -106,8 +106,8 @@
     "inspectZip": "فحص ملف ZIP",
     "tooLarge": "الحد الأقصى للرفع 100,000 ملف و300 ميجابايت.",
     "dropTitle": "أفلت مجلد مشروعك أو انقر للتصفح",
-    "dropSubtitle": "يكتشف OpenShip إعدادات مشروعك تلقائيًا. راجعها قبل النشر.",
-    "filesSingular": "ملف واحد",
+    "dropSubtitle": "يكتشف Dify Apps إعدادات مشروعك تلقائيًا. راجعها قبل النشر.",
+    "filesSingular": "{count} ملف",
     "filesPlural": "{count} ملف",
     "clearSelection": "مسح التحديد",
     "packing": "جارٍ حزم المجلد…",
@@ -120,7 +120,7 @@
   "localProjects": {
     "title": "المشاريع المحلية",
     "loading": "جارٍ التحميل...",
-    "projectCountSingular": "مشروع واحد",
+    "projectCountSingular": "{count} مشروع",
     "projectCountPlural": "{count} مشروع",
     "import": "استيراد",
     "empty": {
@@ -177,7 +177,7 @@
     "noMatchingDesc": "جرّب مصطلح بحث مختلفًا أو عدّل عوامل التصفية",
     "noReposDesc": "لا يحتوي هذا الحساب على أي مستودعات بعد",
     "privateBadge": "خاص",
-    "repoCountSingular": "مستودع واحد",
+    "repoCountSingular": "{count} مستودع",
     "repoCountPlural": "{count} مستودع",
     "matching": "المطابقة لـ \"{query}\"",
     "pagination": {
@@ -203,7 +203,7 @@
     "public": "عام",
     "private": "خاص",
     "connection": "الاتصال",
-    "openshipGithubApp": "تطبيق OpenShip على GitHub",
+    "openshipGithubApp": "تطبيق Dify Apps على GitHub",
     "connected": "متصل",
     "notConnected": "غير متصل",
     "ghCli": "gh CLI",

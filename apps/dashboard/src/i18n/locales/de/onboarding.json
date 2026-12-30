@@ -12,8 +12,8 @@
     "language": "Sprache"
   },
   "choose": {
-    "title": "Willkommen bei OpenShip",
-    "subtitle": "Wählen Sie, wie Sie OpenShip betreiben möchten. Beide Optionen bieten Ihnen alle Funktionen – und Sie können jederzeit wechseln.",
+    "title": "Willkommen bei Dify Apps",
+    "subtitle": "Wählen Sie, wie Sie Dify Apps betreiben möchten. Beide Optionen bieten Ihnen alle Funktionen – und Sie können jederzeit wechseln.",
     "cloud": {
       "name": "OpenShip Cloud",
       "desc": "Wir kümmern uns um Infrastruktur, Updates und Backups. Melden Sie sich einfach an und legen Sie mit dem Deployment los.",
@@ -25,7 +25,7 @@
     "or": "oder",
     "selfhost": {
       "name": "Selbst gehostet",
-      "desc": "Betreiben Sie OpenShip auf Ihrer eigenen Hardware. Verbinden Sie einen Remote-Server oder nutzen Sie diesen Rechner.",
+      "desc": "Betreiben Sie Dify Apps auf Ihrer eigenen Hardware. Verbinden Sie einen Remote-Server oder nutzen Sie diesen Rechner.",
       "perk1": "Vollständige Datenhoheit",
       "perk2": "Remote-Server oder dieser Mac",
       "perk3": "Um den Rest kümmern wir uns",
@@ -35,13 +35,13 @@
     "skip": "Vorläufig überspringen"
   },
   "selfhost": {
-    "title": "Wo soll OpenShip laufen?",
-    "subtitleLine1": "Wählen Sie, wo die OpenShip-Plattform installiert werden soll.",
+    "title": "Wo soll Dify Apps laufen?",
+    "subtitleLine1": "Wählen Sie, wo die Dify Apps-Plattform installiert werden soll.",
     "subtitleLine2": "Beide Optionen bieten Ihnen volle Kontrolle und Datenhoheit.",
     "local": {
       "title": "Dieser Rechner",
       "badge": "Beta",
-      "desc": "Installieren Sie OpenShip direkt hier – kein SSH, keine Remote-Einrichtung nötig",
+      "desc": "Installieren Sie Dify Apps direkt hier – kein SSH, keine Remote-Einrichtung nötig",
       "comingSoon": "Lokale Installation folgt in Kürze.",
       "comingSoonDesc": "Aktuell ist Self-Hosting auf jedem Linux-Server mit installiertem Docker möglich."
     },
@@ -61,7 +61,7 @@
     "methodPassword": "Passwort",
     "methodKey": "SSH-Schlüssel",
     "methodAgent": "Agent",
-    "agentHint": "Verbindet über den SSH-Agent dieses Rechners – wie bei VSCode, ohne Passwort oder Schlüssel. Der Host, auf dem OpenShip läuft, muss bereits Zugriff auf diesen Server haben (ein im ssh-agent geladener Schlüssel).",
+    "agentHint": "Verbindet über den SSH-Agent dieses Rechners – wie bei VSCode, ohne Passwort oder Schlüssel. Der Host, auf dem Dify Apps läuft, muss bereits Zugriff auf diesen Server haben (ein im ssh-agent geladener Schlüssel).",
     "passwordLabel": "Passwort",
     "passwordPlaceholder": "Server-Passwort",
     "keyPathLabel": "Schlüsselpfad",
@@ -85,7 +85,7 @@
     "subtitle": "Ihr Server benötigt eine Möglichkeit, aus dem Internet erreichbar zu sein – für Webhooks, SSL und öffentlichen Zugriff.",
     "providers": {
       "edge": {
-        "title": "OpenShip Edge",
+        "title": "Dify Apps Edge",
         "desc": "Keine Konfiguration. Automatisches SSL, hohe Verfügbarkeit und DDoS-Schutz – alles integriert.",
         "badge": "Empfohlen"
       },
@@ -102,7 +102,7 @@
     "ngrokTokenLabel": "ngrok-Auth-Token",
     "cloudflarePlaceholder": "Fügen Sie Ihren Tunnel-Token ein",
     "ngrokPlaceholder": "Fügen Sie Ihren ngrok-Auth-Token ein",
-    "edgeHint": "OpenShip Edge erfordert ein OpenShip-Konto. Sie melden sich an, um fortzufahren.",
+    "edgeHint": "Dify Apps Edge erfordert ein Dify Apps-Konto. Sie melden sich an, um fortzufahren.",
     "signInContinue": "Anmelden & Fortfahren"
   },
   "preferences": {
@@ -136,7 +136,7 @@
     "couldNotStartAuthMsg": "Der Desktop-Authentifizierungsablauf konnte nicht gestartet werden.",
     "authFailedMsg": "Bitte versuchen Sie es erneut und schließen Sie die Anmeldung in Ihrem Browser ab.",
     "completingSignIn": "Anmeldung wird abgeschlossen…",
-    "returningToOpenship": "Zurück zu OpenShip",
+    "returningToOpenship": "Zurück zu Dify Apps",
     "redirectingCloud": "Weiterleitung zu OpenShip Cloud…",
     "newTabSignIn": "Sie schließen die Anmeldung in einem neuen Tab ab",
     "couldNotSaveTitle": "Konfiguration konnte nicht gespeichert werden",

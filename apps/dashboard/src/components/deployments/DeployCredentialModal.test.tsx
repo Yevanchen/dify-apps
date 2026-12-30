@@ -64,7 +64,7 @@ it("opens the GitHub App installer when Cloud supplies an installation URL", asy
   const installUrl = "https://github.com/apps/example/installations/new";
   await renderModal(false, { installUrl });
   expect(buttonWithText("Connect GitHub on this server")).toBeUndefined();
-  const install = buttonWithText("Install the OpenShip GitHub App");
+  const install = buttonWithText("Install the GitHub App");
   expect(install).toBeDefined();
   await act(async () => install!.click());
   expect(navigate).toHaveBeenCalledExactlyOnceWith(installUrl);

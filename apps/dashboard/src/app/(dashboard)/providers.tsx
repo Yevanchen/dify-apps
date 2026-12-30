@@ -52,7 +52,10 @@ export function DashboardProviders({
   // Modal content renders where its provider lives, even when opened by a
   // descendant. Keep dashboard dialogs inside their platform/auth/mail context;
   // the root layout's provider serves public screens outside this shell.
-  const content = <DashboardPaymentsProvider><ModalProvider><LocalePreferenceSync />{children}</ModalProvider></DashboardPaymentsProvider>;
+  const dashboard = <ModalProvider><LocalePreferenceSync />{children}</ModalProvider>;
+  const content = selfHosted || deployMode === "desktop"
+    ? dashboard
+    : <DashboardPaymentsProvider>{dashboard}</DashboardPaymentsProvider>;
   return (
     <AuthProvider initialUser={initialUser}>
       <PlatformProvider

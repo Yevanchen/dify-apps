@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { useHostedServices } from "@/hooks/useHostedServices";
 import { useI18n } from "@/components/i18n-provider";
 import PublicEndpointsCard from "@/components/routing/PublicEndpointsCard";
 import { Tabs } from "@/components/ui/Tabs";
@@ -42,10 +43,12 @@ export function RoutingModeTabs({ mode, onModeChange, noneLabel }: {
 }) {
   const { t } = useI18n();
   const w = t.widgets.routing.settingsCard;
+  const allowFree = useHostedServices() || mode === "free";
+  if (!allowFree && !noneLabel) return null;
   return <Tabs<RoutingMode> variant="pills" className="w-fit max-w-full rounded-2xl bg-card p-1"
     ariaLabel={t.importProject.routingSection.title} value={mode}
     onChange={next => { if (next !== mode) onModeChange(next); }}
-    tabs={[{ key: "free", label: w.free }, { key: "custom", label: w.custom },
+    tabs={[...(allowFree ? [{ key: "free" as const, label: w.free }] : []), { key: "custom", label: w.custom },
       ...(noneLabel ? [{ key: "none" as const, label: noneLabel }] : [])]} />;
 }
 

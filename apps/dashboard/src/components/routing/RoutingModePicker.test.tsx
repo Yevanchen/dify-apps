@@ -74,11 +74,12 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-it("shows one selected routing mode as the user switches between Free, Custom and None", async () => {
+it("limits new self-hosted routes to Custom and None", async () => {
   await act(async () => root.render(<Harness />));
   const tabs = container.querySelector('[role="group"][aria-label="Routing"]')!;
   const controls = [...tabs.querySelectorAll("button")];
-  for (const label of ["Custom", "None", "Free", "Custom"]) {
+  expect(controls.map(control => control.textContent)).toEqual(["Custom", "None"]);
+  for (const label of ["Custom", "None", "Custom"]) {
     const control = controls.find(item => item.textContent === label)!;
     await act(async () => control.click());
     expect([...tabs.querySelectorAll('[aria-pressed="true"]')]).toEqual([control]);

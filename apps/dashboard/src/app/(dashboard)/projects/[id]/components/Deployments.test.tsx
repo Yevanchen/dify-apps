@@ -39,6 +39,7 @@ vi.mock("@/lib/api", async () => {
 });
 vi.mock("@/lib/api/updates", () => ({ updatesApi: { apply: mocks.applyUpdate, updateRuntime: mocks.runtimeUpdate } }));
 vi.mock("@/lib/deploy-nav", () => ({ openTriggeredBuild: mocks.openBuild }));
+vi.mock("@/hooks/useHostedServices", () => ({ useHostedServices: () => false }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }) }));
 vi.mock("@/components/i18n-provider", () => ({
   useI18n: () => ({ t: baseDictionary }),

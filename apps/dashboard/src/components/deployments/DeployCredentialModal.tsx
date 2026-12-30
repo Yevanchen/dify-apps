@@ -172,7 +172,7 @@ export function DeployCredentialModal({
   const handleInstallApp = useCallback(() => {
     if (!installUrl) {
       showToast(
-        "Install URL is not available — connect OpenShip Cloud first.",
+        "The GitHub App installation URL is unavailable.",
         "error",
         "GitHub App",
       );
@@ -240,7 +240,7 @@ export function DeployCredentialModal({
 
   // ── Copy ───────────────────────────────────────────────────────────
   const targetLabel =
-    deployTarget === "cloud" ? "OpenShip Cloud" : "your server";
+    deployTarget === "cloud" ? "the managed server" : "your server";
   const headline =
     trigger === "preflight-gate"
       ? `How should we clone ${owner} on the build worker?`
@@ -283,7 +283,7 @@ export function DeployCredentialModal({
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <p className="text-sm font-semibold text-foreground">
-                    Install the OpenShip GitHub App on {owner}
+                    Install the GitHub App on {owner}
                   </p>
                   <span className="text-[10px] font-semibold uppercase tracking-wider text-primary">
                     Recommended
@@ -369,7 +369,7 @@ export function DeployCredentialModal({
                 <p className="mt-1 text-sm text-muted-foreground leading-relaxed">
                   {hasGlobalToken
                     ? "Use the global PAT you've already saved — scoped narrower than your GitHub session."
-                    : "Paste a fine-grained PAT scoped to this repo. You control the scope and expiry — OpenShip just uses it for clones."}
+                    : "Paste a fine-grained PAT scoped to this repo. You control the scope and expiry — Dify Apps just uses it for clones."}
                 </p>
               </div>
             </div>

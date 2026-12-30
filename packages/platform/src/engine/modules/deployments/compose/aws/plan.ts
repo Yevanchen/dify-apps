@@ -5,6 +5,7 @@ import {
   awsComposeRoutes,
   changedAwsRoutes,
   envForPhase,
+  envSecretValues,
   firstServicePort,
   parseComposeDurationNs,
   parseVolumeMount,
@@ -273,6 +274,7 @@ export async function awsComposeRequest(
   if (selected && [...selected].some((id) => !saved.some((row) => row.id === id && row.enabled)))
     return invalid("Choose active services from this project.");
   const secrets = await deploymentExternalSecrets(dep, true);
+  logger.protectSecrets(secrets.values());
   for (const service of compose.services) {
     const row = saved.find((s) => s.name === service.name);
     const frozen = snapshot.composeServices!.find((s) => s.name === service.name)!;
@@ -311,7 +313,7 @@ export async function awsComposeRequest(
       return phase === "runtime" ? (secrets?.materialize(result.env) ?? result.env) : result.env;
     };
     const env = await environment("runtime");
-    logger.protectSecrets(Object.values(env));
+    logger.protectSecrets(envSecretValues(env));
     if (service.target === "postgres" || service.target === "mysql") {
       const pg = service.target === "postgres";
       service.database =
@@ -335,7 +337,7 @@ export async function awsComposeRequest(
         frozen.buildArgs ? await environment("build") : {},
         frozen.advanced?.buildArgTemplateKeys,
       );
-      logger.protectSecrets(Object.values(service.buildArgs ?? {}));
+      logger.protectSecrets(envSecretValues(service.buildArgs));
     } else {
       service.image = resolveComposeImage(
         frozen.image,

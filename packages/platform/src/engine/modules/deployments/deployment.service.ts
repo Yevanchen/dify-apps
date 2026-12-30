@@ -614,11 +614,8 @@ export async function getContainerUsage(deploymentId: string, organizationId: st
 }
 
 export async function getBuildLogs(deploymentId: string, organizationId: string) {
-  await getDeployment(deploymentId, organizationId);
+  const dep = await getDeployment(deploymentId, organizationId);
 
-  const buildSession = await repos.deployment.findBuildSessionByDeploymentId(deploymentId);
-  if (!buildSession?.logs) {
-    return [];
-  }
-  return buildSession.logs as LogEntry[];
+  const logs = (await repos.deployment.findBuildSessionByDeploymentId(deploymentId))?.logs;
+  return Array.isArray(logs) ? redactRuntimeLogs(dep, logs as LogEntry[]) : [];
 }

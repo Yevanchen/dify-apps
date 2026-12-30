@@ -48,14 +48,12 @@ export default function DashboardError({
             icon: <UiIcon name="refresh" className="size-4" />,
           },
           {
-            label: c.error.goToProjects,
-            href: "/projects",
+            label: t.dashboard.nav.apps,
+            href: "/apps",
             icon: <UiIcon name="grid" className="size-4" />,
             variant: "secondary",
           },
         ]}
-        docsLabel={c.errorLinks.docs}
-        githubLabel={c.errorLinks.github}
       />
     </div>
   );

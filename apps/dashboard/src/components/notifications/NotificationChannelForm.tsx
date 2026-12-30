@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { reportCaughtError as observeCaughtError } from "@repo/core/diagnostics";
 import { Icon as UiIcon } from "@repo/ui/icons";
 import { Input } from "@/components/ui/input";
@@ -271,15 +270,7 @@ export function NotificationChannelForm({
       {kind === "email" && emailDeliverable === false && (
         <div className="flex items-start gap-2 rounded-lg bg-warning-bg px-3 py-2 text-xs text-warning">
           <UiIcon name="warning" className="mt-0.5 size-3.5 shrink-0" />
-          <span>
-            {t.settings.notifications.form.noEmailTransport}{" "}
-            <Link
-              href="/settings?tab=email"
-              className="font-medium underline underline-offset-2 hover:opacity-80"
-            >
-              {t.settings.notifications.form.setUpSmtp}
-            </Link>
-          </span>
+          <span>{t.settings.notifications.form.noEmailTransport}</span>
         </div>
       )}
       {kind === "webhook" && (

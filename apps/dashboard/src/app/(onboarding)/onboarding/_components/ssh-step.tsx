@@ -351,16 +351,6 @@ export function SshStep({ state, onUpdate, onNext, onBack }: StepProps) {
         <button className="ob-btn-primary" onClick={handleSubmit}>
           {t.onboarding.ssh.submit}
         </button>
-
-        <a
-          className="ob-tutorial-link"
-          href="https://openship.io/docs/guides/custom-servers"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <UiIcon name="info" size={14} />
-          {t.onboarding.ssh.tutorial}
-        </a>
       </div>
     </div>
   );

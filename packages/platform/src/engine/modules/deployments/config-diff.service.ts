@@ -1,5 +1,6 @@
 import { AppError, NotFoundError, deploymentBelongsToProject, hasProjectRepository,
-  normalizeProjectRootDirectory, parseOpenshipConfigJson, sortJsonKeys } from "@repo/core";
+  isSecretEnvEntry, normalizeProjectRootDirectory, parseOpenshipConfigJson, redactSecrets, sortJsonKeys,
+  type OpenshipEnv } from "@repo/core";
 import { isRecord, type ConfigDiffInput, type ConfigDiffResult } from "@repo/contracts";
 import { reportCaughtError } from "@repo/core/diagnostics";
 import { repos, type Deployment, type Project } from "@repo/db";
@@ -7,18 +8,34 @@ import type { ExecutionContext } from "@repo/platform";
 import { findActiveDeployment, findProjectDeployment } from "../../lib/active-deployment";
 import { assertResourceInOrg } from "../../lib/resource-access";
 import { sanitizeLogText } from "./build-log-sanitize";
+import type { DeploymentConfigSnapshot } from "./build.service";
+
+const REDACTED = "[redacted]";
+
+function configText(text: string) {
+  if (text.includes("vault://") || redactSecrets(text) !== text) return REDACTED;
+  return sanitizeLogText(text);
+}
 
 // Apply on both write and read, including historical/imported metadata.
 export function sanitizedConfig(value: unknown): Record<string, unknown> | undefined {
   if (!isRecord(value)) return undefined;
   return JSON.parse(JSON.stringify(value, function (key, item) {
     if (item !== undefined && (key === "env" || key === "environment" || key === "buildArgs")) {
-      return isRecord(item)
-        ? Object.fromEntries(Object.keys(item).map(name => [sanitizeLogText(name), "[redacted]"]))
-        : "[redacted]";
+      // Imported lists are visited by the key/value branch below. Keep unknown
+      // shapes closed instead of treating arbitrary data as public settings.
+      if (Array.isArray(item))
+        return item.map(row => isRecord(row) && typeof row.key === "string" ? row : REDACTED);
+      if (!isRecord(item)) return REDACTED;
+      return Object.fromEntries(Object.entries(item).map(([name, entry]) => {
+        const valid = entry === null || typeof entry !== "object" ||
+          (isRecord(entry) && typeof entry.value === "string");
+        return [configText(name), valid && !isSecretEnvEntry(name, entry) ? entry : REDACTED];
+      }));
     }
-    if (key === "value" && typeof this.key === "string") return "[redacted]";
-    return typeof item === "string" ? sanitizeLogText(item) : item;
+    if (key === "value" && typeof this.key === "string" && isSecretEnvEntry(this.key, this))
+      return REDACTED;
+    return typeof item === "string" ? configText(item) : item;
   }));
 }
 
@@ -48,10 +65,17 @@ async function localManifest(directory: string, roots: string[]) {
   }
 }
 
+function explicitSecretKeys(env?: OpenshipEnv) {
+  return Object.entries(env ?? {}).flatMap(([name, entry]) =>
+    typeof entry === "object" && entry.secret === true ? [name] : []);
+}
+
 // shortcut: re-read the selected manifest, reuse the prepare result when it exposes parsed configuration.
 export async function captureOpenshipConfig(
   ctx: ExecutionContext, project: Project, ref: string, localDirectory?: string,
+  snapshot?: Pick<DeploymentConfigSnapshot, "logSecretKeys">,
 ) {
+  if (snapshot) delete snapshot.logSecretKeys;
   const root = normalizeProjectRootDirectory(project.rootDirectory ?? "");
   const roots = root ? [root, ""] : [""];
   try {
@@ -71,7 +95,21 @@ export async function captureOpenshipConfig(
         break;
       }
     }
-    if (text) return sanitizedConfig(parseOpenshipConfigJson(text).config);
+    if (text) {
+      const { config } = parseOpenshipConfigJson(text);
+      // Preserve explicit flags separately from the public diff. Older diffs
+      // masked every setting, so their placeholders cannot identify secrets.
+      if (config && snapshot) {
+        const projectKeys = explicitSecretKeys(config.env);
+        const services = Object.fromEntries((config.services ?? []).flatMap(service => {
+          const keys = explicitSecretKeys(service.env);
+          return keys.length ? [[service.name, keys]] : [];
+        }));
+        if (projectKeys.length || Object.keys(services).length)
+          snapshot.logSecretKeys = { project: projectKeys, services };
+      }
+      return sanitizedConfig(config);
+    }
   } catch (error) {
     // Optional history must not turn a successful source scan into a failed deploy.
     reportCaughtError(error, "platform/engine/modules/deployments/config-diff.service");

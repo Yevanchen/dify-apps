@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
-import Link from "next/link";
 import {
   discoveryKey,
   isProviderProjectKind,
@@ -347,15 +346,6 @@ export function DiscoveryGroup({
           <p className="text-xs leading-relaxed text-muted-foreground">
             {interpolate(c.rate, { count: priced.length, total: selected.size })}
           </p>
-          <Link
-            className="inline-flex items-center gap-1 text-sm hover:underline"
-            href="/billing/providers"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {c.billing}
-            <Icon name="arrow-up-right" className="size-3.5" />
-          </Link>
         </section>
         <Button
           className="w-full"

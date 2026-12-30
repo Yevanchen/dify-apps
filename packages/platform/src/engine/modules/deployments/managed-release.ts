@@ -42,7 +42,7 @@ import { CloudflareApiError } from "../../lib/cloudflare-api";
 import { managedReleaseUrls } from "../../lib/managed-release-urls";
 import { findActiveDeployment } from "../../lib/active-deployment";
 import { resolveOrgOwner } from "../../lib/org-actor";
-import { decryptEnvMap, resolveVaultEnvMap } from "../../lib/encryption";
+import { decryptEnvMap, deploymentLogSecrets, resolveVaultEnvMap } from "../../lib/encryption";
 import type { DeploymentConfigSnapshot } from "./build.service";
 import type { ReleaseExecution } from "./release-executor";
 import { appendLog } from "./session-manager";
@@ -353,7 +353,10 @@ export async function executeManagedRelease({
         ...envForPhase(vars, snapshot.envPhases, "runtime"),
         ...runtimeSecrets.layer(null, null),
       }) ?? {};
-    logger.protectSecrets([...Object.values(vars), ...Object.values(runtimeEnv)]);
+    logger.protectSecrets([
+      ...await deploymentLogSecrets(dep, { buildEnv: vars }),
+      ...(runtimeSecrets?.values() ?? []),
+    ]);
     const buildVars = envForPhase(vars, snapshot.envPhases, "build");
     // Check materialized inputs too, including external secrets and repair builds.
     const inherited =

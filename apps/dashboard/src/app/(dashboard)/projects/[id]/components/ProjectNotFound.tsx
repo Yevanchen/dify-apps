@@ -3,7 +3,6 @@
 import { Icon as UiIcon } from "@repo/ui/icons";
 
 import React from "react";
-import { BRAND_LINKS } from "@repo/core";
 import { useProjectSettings } from "@/context/ProjectSettingsContext";
 import { useI18n } from "@/components/i18n-provider";
 import { ResourceNotFound } from "@/components/resource-not-found";
@@ -22,10 +21,10 @@ export const ProjectNotFound: React.FC = () => {
         description={nf.subtitle}
         actions={[
           {
-            label: nf.dashboard,
+            label: t.dashboard.nav.apps,
             icon: <UiIcon name="home" className="size-4" />,
             onClick: () => {
-              window.location.href = "/";
+              window.location.href = "/apps";
             },
           },
           {
@@ -51,29 +50,6 @@ export const ProjectNotFound: React.FC = () => {
                 <span>{reason}</span>
               </div>
             ))}
-          </div>
-        </div>
-
-        <div className="mt-5 w-full border-t border-border pt-4 text-center">
-          <p className="mb-2 text-xs text-muted-foreground">{nf.needHelp}</p>
-          <div className="flex justify-center gap-2 text-xs">
-            <a
-              href={BRAND_LINKS.docs}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-semibold text-foreground transition-colors hover:text-primary"
-            >
-              {nf.documentation}
-            </a>
-            <span className="text-muted-foreground/70">·</span>
-            <a
-              href={BRAND_LINKS.support}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-semibold text-foreground transition-colors hover:text-primary"
-            >
-              {nf.support}
-            </a>
           </div>
         </div>
       </ResourceNotFound>

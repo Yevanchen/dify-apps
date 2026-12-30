@@ -16,6 +16,7 @@ const SOURCE_LOCALE = "en";
 
 // These display names intentionally stay English in every locale.
 const BRAND_NAMES = new Set([
+  "Dify Apps",
   "OpenShip",
   "OpenShip Cloud",
   "OpenShip Desktop",

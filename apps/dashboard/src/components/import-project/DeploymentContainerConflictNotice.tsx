@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useHostedServices } from "@/hooks/useHostedServices";
 import { useDeployment } from "@/context/DeploymentContext";
 import { useI18n } from "@/components/i18n-provider";
 import { Button } from "@/components/ui/button";
@@ -9,6 +10,7 @@ import { Button } from "@/components/ui/button";
 export function DeploymentContainerConflictNotice() {
   const { state, deploymentStatus } = useDeployment();
   const { t } = useI18n();
+  const hosted = useHostedServices();
   if (
     deploymentStatus !== "failed" ||
     state.deploymentCanceled ||
@@ -24,7 +26,7 @@ export function DeploymentContainerConflictNotice() {
   const workspaceId = typeof details?.workspaceId === "string" && details.workspaceId;
   const targetHref = serverId
     ? `/servers/${encodeURIComponent(serverId)}`
-    : workspaceId
+    : hosted && workspaceId
       ? `/resources?pool=${encodeURIComponent(workspaceId)}`
       : null;
 
@@ -46,16 +48,11 @@ export function DeploymentContainerConflictNotice() {
           {copy.reference}: <code>{state.deploymentId}</code>
         </p>
       )}
-      <div className="mt-3 flex flex-wrap gap-2">
-        {targetHref && (
-          <Button asChild variant="secondary" size="sm">
-            <Link href={targetHref}>{copy.reviewServer}</Link>
-          </Button>
-        )}
-        <Button asChild variant="secondary" size="sm">
-          <Link href="/support">{t.projects.help.contactSupport}</Link>
+      {targetHref && (
+        <Button asChild className="mt-3" variant="secondary" size="sm">
+          <Link href={targetHref}>{copy.reviewServer}</Link>
         </Button>
-      </div>
+      )}
     </section>
   );
 }

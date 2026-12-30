@@ -61,7 +61,7 @@
     "support": "Assistance",
     "scale": "Mise à l’échelle",
     "home": "Accueil",
-    "new-project": "Nouveau projet",
+    "new-project": "Nouvelle application",
     "projects": "Projets",
     "deployments": "Déploiements",
     "issues": "Surveillance",
@@ -118,19 +118,19 @@
   },
   "pages": {
     "projects": {
-      "title": "Projets",
+      "title": "Applications",
       "description": "Déployez et gérez vos applications en toute simplicité",
-      "createButton": "Créer un projet",
+      "createButton": "Nouvelle application",
       "stats": {
         "totalProjects": "Total des projets",
         "liveNow": "En ligne actuellement",
         "avgPerDay": "Moyenne par jour",
         "successRate": "Taux de réussite"
       },
-      "searchPlaceholder": "Rechercher des projets...",
+      "searchPlaceholder": "Rechercher des applications…",
       "pinnedProjects": "Projets épinglés",
       "otherProjects": "Autres projets",
-      "noResultsFound": "Aucun projet trouvé correspondant à « {query} »",
+      "noResultsFound": "Aucune application ne correspond à « {query} »",
       "emptyState": {
         "title": "Démarrez votre premier projet",
         "description": "Importez un dépôt Git, utilisez un modèle ou déployez depuis la CLI. Vos projets apparaîtront ici.",
@@ -214,7 +214,7 @@
       "addCustom": "Ajouter personnalisée",
       "howToAddApp": "Comment ajouter une application",
       "removeCustomApp": "Supprimer l'application personnalisée",
-      "needsUpdateDesc": "Mettez à jour votre instance OpenShip pour installer cette application.",
+      "needsUpdateDesc": "Mettez à jour votre instance Dify Apps pour installer cette application.",
       "needsUpdateBadge": "Mise à jour requise",
       "needsVersionBadge": "Nécessite la v{version}",
       "removedToast": "« {name} » a été supprimé.",
@@ -342,6 +342,8 @@
     "guardrailAudit": "Piste d’audit complète",
     "guardrailAuditDesc": "Chaque déploiement, jeton et changement de configuration est enregistré.",
     "guardrailOn": "Activé",
-    "viewAudit": "Ouvrir le journal d’audit"
+    "viewAudit": "Ouvrir le journal d’audit",
+    "forwardAuthHint": "En attendant l’intégration SSO de Dify Portal, configurez ForwardAuth via l’API ou les variables d’environnement.",
+    "selfHostedDeployment": "Pour un déploiement auto-hébergé, choisissez un serveur connecté et un domaine personnalisé."
   }
 }

@@ -11,9 +11,9 @@
     "assignedAddress": "A AWS atribui seu endereço *.cloudfront.net na primeira implantação.",
     "optionalHostname": "Nome de domínio (opcional)",
     "invalidHostname": "Insira um nome de host como app.example.com.",
-    "deployCertificate": "O OpenShip procura um certificado emitido na região us-east-1 da AWS. Após a implantação, conclua a configuração do DNS em Domínios e rotas.",
+    "deployCertificate": "O Dify Apps procura um certificado emitido na região us-east-1 da AWS. Após a implantação, conclua a configuração do DNS em Domínios e rotas.",
     "certificate": "Escolher um certificado pelo ARN",
-    "autoCertificate": "O OpenShip procura um certificado emitido pela AWS que cubra este nome de host.",
+    "autoCertificate": "O Dify Apps procura um certificado emitido pela AWS que cubra este nome de host.",
     "certificateHelp": "Use um certificado emitido na região Leste dos EUA (Norte da Virgínia) que cubra o novo nome de host e todos os aliases existentes nesta distribuição.",
     "certificates": "Abrir o AWS Certificate Manager",
     "distribution": "Abrir o console do provedor",
@@ -32,7 +32,7 @@
   },
   "externalSecrets": {
     "link": "Vincular segredo externo",
-    "hint": "O OpenShip lê este valor na implantação. Altere-o no cofre e implante novamente.",
+    "hint": "O Dify Apps lê este valor na implantação. Altere-o no cofre e implante novamente.",
     "store": "Cofre de segredos",
     "variable": "Variável de ambiente",
     "path": "Caminho do segredo",
@@ -73,7 +73,7 @@
     "installing": "Instalando…",
     "advanced": "Opções avançadas de deploy",
     "nameLabel": "Nome",
-    "nameHint": "Como este aplicativo aparece no OpenShip.",
+    "nameHint": "Como este aplicativo aparece no Dify Apps.",
     "domainTitle": "Onde ele deve ficar?",
     "domainFree": "Subdomínio gratuito",
     "domainFreeHint": "Um subdomínio gratuito em {domain}",
@@ -121,7 +121,7 @@
     "routePortLabel": "Apenas porta (sem domínio)",
     "routePortDesc": "Acessível pelo endereço e porta do host — sem necessidade de domínio ou Cloud.",
     "routeFreeLabel": "Subdomínio gratuito",
-    "routeFreeDesc": "Um subdomínio gratuito em {domain}, roteado pelo OpenShip Cloud.",
+    "routeFreeDesc": "Um subdomínio gratuito em {domain}, roteado pelo Nuvem gerenciada.",
     "routeFreeNeedsCloud": "Conecte o OpenShip Cloud para usar um subdomínio gratuito.",
     "routeCustomLabel": "Seu próprio domínio",
     "routeCustomDesc": "Aponte um domínio próprio para este aplicativo.",
@@ -305,7 +305,7 @@
     },
     "statusActive": "Ativo",
     "statusDisabled": "Desativado",
-    "hostedCloud": "OpenShip Cloud",
+    "hostedCloud": "Nuvem gerenciada",
     "hostedServer": "Servidor",
     "hostedLocal": "Local",
     "projectStatus": {
@@ -386,7 +386,7 @@
       "anotherServer": "Outro servidor",
       "targetLocal": "Máquina local",
       "targetServer": "Servidor auto-hospedado",
-      "targetCloud": "OpenShip Cloud"
+      "targetCloud": "Nuvem gerenciada"
     },
     "danger": {
       "title": "Zona de perigo",
@@ -682,13 +682,13 @@
     },
     "appBanner": {
       "title": "Aplicação GitHub não instalada",
-      "description": "Instale a Aplicação GitHub da OpenShip na sua conta ou organização para ativar a implementação automática e as implementações despoletadas por webhook para projetos na cloud.",
+      "description": "Instale a Aplicação GitHub da Dify Apps na sua conta ou organização para ativar a implementação automática e as implementações despoletadas por webhook para projetos na cloud.",
       "install": "Instalar Aplicação GitHub"
     },
     "webhookBanner": {
       "summary": "Endpoint público necessário",
       "title": "Ativar implementação automática",
-      "description": "A implementação automática requer um endpoint de webhook direto. Exponha esta API da OpenShip num URL público ou configure um domínio de webhook verificado para entrega direta."
+      "description": "A implementação automática requer um endpoint de webhook direto. Exponha esta API da Dify Apps num URL público ou configure um domínio de webhook verificado para entrega direta."
     },
     "source": {
       "title": "Repositório de origem",
@@ -729,7 +729,7 @@
       "active": "Ativo",
       "inactive": "Inativo",
       "descDirect": "Os eventos são entregues diretamente via {domain}",
-      "descActive": "Os eventos do repositório estão a chegar à OpenShip",
+      "descActive": "Os eventos do repositório estão a chegar à Dify Apps",
       "descInactive": "O webhook não foi configurado ou não está a responder"
     },
     "rollbackStrategy": {
@@ -939,12 +939,12 @@
     "linkedNote": "Continuam em execução com os dados intactos — perdem apenas esta conexão. Reimplante-os para aplicar.",
     "linkedNoteRecordOnly": "Continuam em execução, mas o vínculo vai com o registro — reimportar este app depois não o restaura.",
     "dnsLabel": "Excluir também os registros DNS",
-    "dnsOn": "Os registros DNS criados pelo Openship para estes domínios são removidos do seu provedor DNS conectado. Seus próprios registros nunca são alterados.",
+    "dnsOn": "Os registros DNS criados pelo Dify Apps para estes domínios são removidos do seu provedor DNS conectado. Seus próprios registros nunca são alterados.",
     "dnsOff": "Desativado: os registros DNS permanecem na zona do seu provedor e continuam apontando para o destino antigo.",
-    "recordOnlyLabel": "Remover apenas do OpenShip",
-    "recordOnlyDesc": "Mantém o app e seus dados rodando no seu servidor — apenas o registro do OpenShip é removido. Você pode importá-lo novamente mais tarde.",
+    "recordOnlyLabel": "Remover apenas do Dify Apps",
+    "recordOnlyDesc": "Mantém o app e seus dados rodando no seu servidor — apenas o registro do Dify Apps é removido. Você pode importá-lo novamente mais tarde.",
     "recordOnlyReversible": "Reversível — o aplicativo continua no seu servidor.",
-    "recordOnlyNote": "Nada no servidor é alterado — o aplicativo continua funcionando com seus dados. Apenas o registro do OpenShip é removido e pode ser reimportado mais tarde.",
+    "recordOnlyNote": "Nada no servidor é alterado — o aplicativo continua funcionando com seus dados. Apenas o registro do Dify Apps é removido e pode ser reimportado mais tarde.",
     "confirmRecordOnly": "Remover registro"
   },
   "routing": {
@@ -1033,13 +1033,13 @@
       "servesPathRedeploy": "Novos caminhos entram em vigor no seu próximo deploy.",
       "externalIngress": "Ingress e TLS externo",
       "operatorOrigin": "Gerir a rota para o servidor de origem",
-      "operatorOriginHint": "O OpenShip mantém a configuração atual do proxy. A manutenção da rota para o serviço fica a seu cargo.",
+      "operatorOriginHint": "O Dify Apps mantém a configuração atual do proxy. A manutenção da rota para o serviço fica a seu cargo.",
       "operatorOriginSaved": "Passou a gerir a rota para o servidor de origem de {hostname}.",
-      "openshipOriginSaved": "O OpenShip vai gerir esta rota. Selecione «Repetir encaminhamento» para a aplicar agora.",
+      "openshipOriginSaved": "O Dify Apps vai gerir esta rota. Selecione «Repetir encaminhamento» para a aplicar agora.",
       "operatorRoutes": "Rotas para a origem que gere",
-      "openshipRoutes": "O OpenShip gere as restantes rotas para a origem.",
-      "openshipRoute": "O OpenShip gere a rota para a origem",
-      "externalIngressDesc": "O TLS termina no seu proxy reverso (Cloudflare Tunnel, Nginx Proxy Manager ou balanceador de carga). O domínio não precisa apontar para este servidor e o OpenShip não emitirá certificado.",
+      "openshipRoutes": "O Dify Apps gere as restantes rotas para a origem.",
+      "openshipRoute": "O Dify Apps gere a rota para a origem",
+      "externalIngressDesc": "O TLS termina no seu proxy reverso (Cloudflare Tunnel, Nginx Proxy Manager ou balanceador de carga). O domínio não precisa apontar para este servidor e o Dify Apps não emitirá certificado.",
       "noWww": "Esse domínio já está neste projeto."
     },
     "dns": {
@@ -1168,8 +1168,8 @@
         "deployment": "Esta rota aguarda uma implantação. Implante o projeto para aplicá-la.",
         "disabled": "Este projeto ou serviço está desativado. Ative-o antes de verificar a rota.",
         "removing": "Este domínio está sendo removido. Nenhuma verificação está agendada.",
-        "manual_certificate": "Este domínio usa um certificado enviado manualmente. Envie uma substituição válida e verifique-a. O OpenShip não o renova automaticamente.",
-        "managed_certificate": "O TLS é gerenciado pelo seu proxy externo ou pelo OpenShip Cloud. Confira a configuração desse provedor.",
+        "manual_certificate": "Este domínio usa um certificado enviado manualmente. Envie uma substituição válida e verifique-a. O Dify Apps não o renova automaticamente.",
+        "managed_certificate": "O TLS é gerenciado pelo seu proxy externo ou pelo Nuvem gerenciada. Confira a configuração desse provedor.",
         "route_missing": "Esta rota configurada ainda não foi aplicada. Tente o roteamento novamente para aplicá-la. Nenhuma nova tentativa automática de roteamento está agendada.",
         "manual_dns": "Este certificado usa verificação TXT manual. Abra a configuração de HTTPS para confirmar um novo registro TXT ou escolha um provedor DNS conectado para a renovação automática.",
         "managed_owner": "Este nome de host e seu certificado são gerenciados pelo serviço proprietário. Verifique as configurações de domínio desse serviço."
@@ -1195,7 +1195,7 @@
       "automatic": "Provedor automático",
       "manual": "TXT manual",
       "automaticHint": "Conecte um provedor de DNS em Configurações → Credenciais para criar as verificações do certificado e renovar HTTPS automaticamente.",
-      "manualHint": "Adicione um registro TXT temporário no seu provedor DNS. Cada renovação precisa de um novo registro TXT; o OpenShip mostrará quando renovar.",
+      "manualHint": "Adicione um registro TXT temporário no seu provedor DNS. Cada renovação precisa de um novo registro TXT; o Dify Apps mostrará quando renovar.",
       "routing": "1. Aponte o domínio para este servidor",
       "certificate": "2. Ative HTTPS",
       "startAutomatic": "Ativar HTTPS automaticamente",
@@ -1304,7 +1304,7 @@
     "updating": "Atualizando…",
     "updateFailed": "Falha na atualização",
     "toastTitle": "Origem",
-    "cliManaged": "Este é o painel de controle do OpenShip — ele se atualiza sozinho. Execute \"openship update\" no host para atualizá-lo; não há nada para alterar aqui."
+    "cliManaged": "Este é o painel de controle do Dify Apps — ele se atualiza sozinho. Execute \"openship update\" no host para atualizá-lo; não há nada para alterar aqui."
   },
   "routeRules": {
     "title": "Regras de rota",
@@ -1424,7 +1424,7 @@
     "reviewResources": "Rever recursos afetados ({count})",
     "openRuns": "Abrir execuções do servidor",
     "lastRun": "Última inspeção",
-    "appOpen": "Executa enquanto o OpenShip está aberto.",
+    "appOpen": "Executa enquanto o Dify Apps está aberto.",
     "scanStates": {
       "pending": "Pendente",
       "running": "Em execução",
@@ -1435,7 +1435,7 @@
     "reviewReboot": "Revisar reinício",
     "applyReboot": "Agendar reinício",
     "rebooting": "Reinício agendado; aguardando verificação do kernel",
-    "rebootInterruption": "O servidor reiniciará em um minuto, interrompendo todas as cargas. O OpenShip verificará o kernel em execução quando o host se reconectar."
+    "rebootInterruption": "O servidor reiniciará em um minuto, interrompendo todas as cargas. O Dify Apps verificará o kernel em execução quando o host se reconectar."
   },
   "sourceImageUpdate": {
     "github_access_required": "Conceda acesso de leitura e escrita a Conteúdos e Pull requests deste repositório na conexão do GitHub. Um proprietário pode precisar aprovar as permissões atualizadas do aplicativo.",

@@ -176,7 +176,7 @@ export function ProviderSettings({ link }: Props) {
       await providerImportApi.unlink({ projectId: id, identity: link.identity });
       invalidateProjectCaches(id);
       invalidateSidebarNavCounts();
-      router.replace("/projects");
+      router.replace("/apps");
     } catch (cause) {
       setError(getApiErrorMessage(cause, copy.unlinkError));
       setBusy(false);

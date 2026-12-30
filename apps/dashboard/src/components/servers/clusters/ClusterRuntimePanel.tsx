@@ -240,7 +240,7 @@ function NativeClusterRuntimePanel({
                 <p className="text-sm text-muted-foreground">{c.readyHint}</p>
                 {!embedded && (
                   <Link
-                    href="/projects"
+                    href="/apps"
                     className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
                   >
                     {c.scaleProject}

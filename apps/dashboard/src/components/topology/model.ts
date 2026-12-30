@@ -653,7 +653,7 @@ export function buildProjectTopology({
       id: edgeId,
       kind: "edge",
       projectId: project.id,
-      name: project.deployTarget === "cloud" ? "Oblien Edge" : "OpenShip Edge",
+      name: project.deployTarget === "cloud" ? "Managed edge" : "Dify Apps Edge",
       ...(project.deployTarget === "cloud" && { deliveryService: "oblien" as const }),
       tone: "edge",
       state: "configured",

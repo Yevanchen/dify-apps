@@ -12,8 +12,8 @@
     "language": "Langue"
   },
   "choose": {
-    "title": "Bienvenue sur OpenShip",
-    "subtitle": "Choisissez comment exécuter OpenShip. Les deux options vous donnent accès à toutes les fonctionnalités, et vous pouvez changer à tout moment.",
+    "title": "Bienvenue sur Dify Apps",
+    "subtitle": "Choisissez comment exécuter Dify Apps. Les deux options vous donnent accès à toutes les fonctionnalités, et vous pouvez changer à tout moment.",
     "cloud": {
       "name": "OpenShip Cloud",
       "desc": "Nous gérons l'infrastructure, les mises à jour et les sauvegardes. Il vous suffit de vous connecter et de commencer à déployer.",
@@ -25,7 +25,7 @@
     "or": "ou",
     "selfhost": {
       "name": "Auto-hébergé",
-      "desc": "Exécutez OpenShip sur votre propre matériel. Connectez un serveur distant ou utilisez cette machine.",
+      "desc": "Exécutez Dify Apps sur votre propre matériel. Connectez un serveur distant ou utilisez cette machine.",
       "perk1": "Propriété totale des données",
       "perk2": "Serveur distant ou ce Mac",
       "perk3": "Nous nous occupons du reste",
@@ -35,15 +35,15 @@
     "skip": "Passer pour l'instant"
   },
   "selfhost": {
-    "title": "Où exécuter OpenShip ?",
-    "subtitleLine1": "Choisissez où installer la plateforme OpenShip.",
+    "title": "Où exécuter Dify Apps ?",
+    "subtitleLine1": "Choisissez où installer la plateforme Dify Apps.",
     "subtitleLine2": "Les deux options vous offrent un contrôle total et la propriété de vos données.",
     "local": {
       "title": "Cette machine",
       "badge": "Bêta",
-      "desc": "Installez OpenShip directement ici, sans SSH ni configuration distante",
+      "desc": "Installez Dify Apps directement ici, sans SSH ni configuration distante",
       "comingSoon": "Bientôt disponible",
-      "comingSoonDesc": "Exécuter OpenShip directement sur cette machine n'est pas encore prêt — connectez un serveur pour l'instant."
+      "comingSoonDesc": "Exécuter Dify Apps directement sur cette machine n'est pas encore prêt — connectez un serveur pour l'instant."
     },
     "remote": {
       "title": "Un autre serveur",
@@ -61,7 +61,7 @@
     "methodPassword": "Mot de passe",
     "methodKey": "Clé SSH",
     "methodAgent": "Agent",
-    "agentHint": "Se connecte via l'agent SSH de cette machine, comme VSCode, sans mot de passe ni clé. L'hôte exécutant OpenShip doit déjà avoir accès à ce serveur (une clé chargée dans son ssh-agent).",
+    "agentHint": "Se connecte via l'agent SSH de cette machine, comme VSCode, sans mot de passe ni clé. L'hôte exécutant Dify Apps doit déjà avoir accès à ce serveur (une clé chargée dans son ssh-agent).",
     "passwordLabel": "Mot de passe",
     "passwordPlaceholder": "Mot de passe du serveur",
     "keyPathLabel": "Chemin de la clé",
@@ -85,7 +85,7 @@
     "subtitle": "Votre serveur a besoin d'être accessible depuis Internet pour les webhooks, le SSL et l'accès public.",
     "providers": {
       "edge": {
-        "title": "OpenShip Edge",
+        "title": "Dify Apps Edge",
         "desc": "Aucune configuration. SSL automatique, haute disponibilité et protection anti-DDoS, le tout intégré.",
         "badge": "Recommandé"
       },
@@ -102,7 +102,7 @@
     "ngrokTokenLabel": "Jeton d'authentification ngrok",
     "cloudflarePlaceholder": "Collez votre jeton de tunnel",
     "ngrokPlaceholder": "Collez votre jeton d'authentification ngrok",
-    "edgeHint": "OpenShip Edge nécessite un compte OpenShip. Vous vous connecterez pour continuer.",
+    "edgeHint": "Dify Apps Edge nécessite un compte Dify Apps. Vous vous connecterez pour continuer.",
     "signInContinue": "Se connecter et continuer"
   },
   "preferences": {
@@ -136,7 +136,7 @@
     "couldNotStartAuthMsg": "Le flux d'authentification du bureau n'a pas pu être démarré.",
     "authFailedMsg": "Veuillez réessayer et terminer la connexion dans votre navigateur.",
     "completingSignIn": "Finalisation de la connexion…",
-    "returningToOpenship": "Retour à OpenShip",
+    "returningToOpenship": "Retour à Dify Apps",
     "redirectingCloud": "Redirection vers OpenShip Cloud…",
     "newTabSignIn": "Vous terminerez la connexion dans un nouvel onglet",
     "couldNotSaveTitle": "Impossible d'enregistrer la configuration",

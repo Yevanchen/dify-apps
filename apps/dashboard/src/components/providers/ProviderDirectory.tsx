@@ -68,7 +68,6 @@ export function ProviderDirectory({
       summary={summary}
       links={[
         { label: t.settings.sidebar.tabs.credentials, href: CLOUD_ACCOUNTS_HREF },
-        { label: t.billing.providerReports.open, href: "/billing/providers" },
       ]}
     >
       <HintGroup>

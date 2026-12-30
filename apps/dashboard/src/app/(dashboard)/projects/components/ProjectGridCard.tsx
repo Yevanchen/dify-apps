@@ -12,6 +12,7 @@ import { ProjectStatusBadge } from "@/components/shared/ProjectStatusBadge";
 import { ServiceStatusIndicator } from "@/components/services/ServiceStatusBadge";
 import { useI18n, interpolate } from "@/components/i18n-provider";
 import { timeAgo } from "@/lib/time";
+import { ConfigDiffLink } from "./ConfigDiffLink";
 import { getHostingLabel } from "./project-hosting";
 import { draftLinks } from "./draft-links";
 
@@ -136,6 +137,7 @@ export default function ProjectGridCard({ project, updateAvailable }: {
             {value != null && <span className="shrink-0 font-medium tabular-nums text-foreground/85">{value}</span>}
           </Link>
         ))}
+        <ConfigDiffLink project={project} />
         {setup && (
           <Link
             href={setup.review}

@@ -416,13 +416,13 @@ it("uses the active delivery graph for managed releases and never falls back to 
 
 it("keeps DNS-only routes direct and shows a proxied hostname upstream of the server router", () => {
   const direct = graph({ project: { ...project, deployTarget: "cloud" } });
-  expect(direct.nodes.find(n => n.kind === "edge")?.name).toBe("Oblien Edge");
+  expect(direct.nodes.find(n => n.kind === "edge")?.name).toBe("Managed edge");
   expect(direct.nodes.some(n => n.deliveryService === "cloudflare")).toBe(false);
   const proxied = graph({ delivery: { nodes: [{ id: "proxy", service: "cloudflare", column: 0,
     name: "Cloudflare Edge", description: "www.example.org", state: "configured" }],
     routes: [{ source: "proxy", target: "server-edge", label: "www.example.org" }], warnings: [] } });
   expect(proxied.edges.find(e => e.label === "www.example.org")).toMatchObject({ source: "delivery:p1:proxy", target: "edge:p1" });
-  expect(proxied.nodes.filter(n => n.name === "OpenShip Edge")).toHaveLength(1);
+  expect(proxied.nodes.filter(n => n.name === "Dify Apps Edge")).toHaveLength(1);
 });
 
 it("represents AWS services, private connections, schedules and ALB paths without a second Docker runtime", () => {

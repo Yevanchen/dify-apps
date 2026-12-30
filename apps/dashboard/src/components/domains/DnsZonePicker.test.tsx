@@ -68,7 +68,7 @@ it("keeps the mail hostname in token setup without looking up a deployment route
   await act(async () => root.render(
     <DnsZonePicker providerId="cloudflare" hostname="news.example.com" renderRecords={preview} />,
   ));
-  expect(host.textContent).toContain("OpenShip checks the DNS records for news.example.com");
+  expect(host.textContent).toContain("Dify Apps checks the DNS records for news.example.com");
   expect(document.querySelector('[role="dialog"]')).toBeNull();
   await fillConnectionName("Mail");
   await act(async () => inlineButton("Use API token")!.click());

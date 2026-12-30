@@ -61,7 +61,7 @@
     "support": "Destek",
     "scale": "Ölçeklendirme",
     "home": "Ana Sayfa",
-    "new-project": "Yeni Proje",
+    "new-project": "Yeni uygulama",
     "projects": "Projeler",
     "apps": "Uygulamalar",
     "deployments": "Dağıtımlar",
@@ -154,7 +154,7 @@
       "addCustom": "Özel ekle",
       "howToAddApp": "Nasıl uygulama eklenir",
       "removeCustomApp": "Özel uygulamayı kaldır",
-      "needsUpdateDesc": "Bu uygulamayı yüklemek için OpenShip örneğinizi güncelleyin.",
+      "needsUpdateDesc": "Bu uygulamayı yüklemek için Dify Apps örneğinizi güncelleyin.",
       "needsUpdateBadge": "Güncelleme gerekli",
       "needsVersionBadge": "v{version} gerekli",
       "removedToast": "\"{name}\" kaldırıldı.",
@@ -172,19 +172,19 @@
       }
     },
     "projects": {
-      "title": "Projeler",
+      "title": "Uygulamalar",
       "description": "Uygulamalarınızı kolayca dağıtın ve yönetin",
-      "createButton": "Proje Oluştur",
+      "createButton": "Yeni uygulama",
       "stats": {
         "totalProjects": "Toplam Proje",
         "liveNow": "Şu An Yayında",
         "avgPerDay": "Günlük Ortalama",
         "successRate": "Başarı Oranı"
       },
-      "searchPlaceholder": "Projelerde ara...",
+      "searchPlaceholder": "Uygulamalarda ara…",
       "pinnedProjects": "Sabitlenen Projeler",
       "otherProjects": "Diğer Projeler",
-      "noResultsFound": "\"{query}\" ile eşleşen proje bulunamadı",
+      "noResultsFound": "“{query}” ile eşleşen uygulama bulunamadı",
       "emptyState": {
         "title": "İlk projenize başlayın",
         "description": "Bir Git deposunu içe aktarın, şablon kullanın veya CLI üzerinden dağıtın. Projeleriniz burada görünecek.",
@@ -342,6 +342,8 @@
     "guardrailAudit": "Eksiksiz denetim izi",
     "guardrailAuditDesc": "Her dağıtım, token ve yapılandırma değişikliği kaydedilir.",
     "guardrailOn": "Açık",
-    "viewAudit": "Denetim günlüğünü aç"
+    "viewAudit": "Denetim günlüğünü aç",
+    "forwardAuthHint": "Dify Portal SSO kullanıma sunulana kadar ForwardAuth ayarlarını API veya ortam değişkenleriyle yapılandırın.",
+    "selfHostedDeployment": "Kendi ortamınıza dağıtım için bağlı bir sunucu ve özel alan adı seçin."
   }
 }

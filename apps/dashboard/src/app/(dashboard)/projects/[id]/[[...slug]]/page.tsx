@@ -1,7 +1,6 @@
 "use client";
 import type { RemoveProjectInput } from "@repo/contracts";
 import { managedReleaseTarget } from "@repo/core";
-import { ProjectActions } from "@/components/actions/ProjectActions";
 
 import { reportCaughtError as observeCaughtError, diagnostics as errorDiagnostics } from "@repo/core/diagnostics";
 import { Icon as UiIcon } from "@repo/ui/icons";
@@ -50,7 +49,6 @@ import ErrorState from "@/components/shared/ErrorState";
 import { ProviderSync } from "../components/ProviderProject";
 import { PageContainer } from "@/components/ui/PageContainer";
 import { Button } from "@/components/ui/button";
-import { HelpMenu } from "@/components/HelpMenu";
 import { DismissiblePopover } from "@/components/ui/Popover";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -618,7 +616,7 @@ const ProjectSettingsContent = () => {
         // Navigate before invalidation so the deleted id's expected 404 does
         // not compete with the surviving environment's route.
         router.replace(
-          nextEnvironment ? projectEnvironmentHref(nextEnvironment.id, activeTab) : "/",
+          nextEnvironment ? projectEnvironmentHref(nextEnvironment.id, activeTab) : "/apps",
         );
       }
       removeEnvironment(deletedId);
@@ -945,8 +943,6 @@ const ProjectSettingsContent = () => {
         return <DomainSection section={activeTab} />;
       case "domains":
         return <DomainSettings />;
-      case "actions":
-        return <ProjectActions projectId={id} />;
       case "deployments": {
         const history = projectEnvironmentHref(id, "deployments");
         const config = `${history}?tab=config`;
@@ -1138,7 +1134,7 @@ const ProjectSettingsContent = () => {
   // A Webmail App owns its login route as soon as its catalog draft exists.
   const webmailDomains = projectData.isApp && projectData.appTemplateId === "webmail" && activeTab === "domains" && !projectData.deletionInProgress && !projectData.deletedAt;
   const managedMailApp = projectData.managedMailServiceId && !projectData.deletedAt && !projectData.deletionInProgress && !deletionNotice;
-  if (isNeverDeployed && !showConfig && !managedMailApp && !webmailDomains && activeTab !== "topology" && activeTab !== "actions") {
+  if (isNeverDeployed && !showConfig && !managedMailApp && !webmailDomains && activeTab !== "topology") {
     return (
       <PageContainer className="@container/project-draft">
         {deletionNotice}
@@ -1155,8 +1151,8 @@ const ProjectSettingsContent = () => {
       {/* Compact Header */}
       <div className="mb-6">
         <div className="flex items-center space-x-2 rtl:space-x-reverse text-sm text-muted-foreground mb-2">
-          <Link href="/" className="hover:text-foreground transition-colors font-medium">
-            {t.projects.detail.breadcrumbDashboard}
+          <Link href="/apps" className="hover:text-foreground transition-colors font-medium">
+            {t.dashboard.nav.apps}
           </Link>
           <span>/</span>
           <Link
@@ -1187,8 +1183,6 @@ const ProjectSettingsContent = () => {
             {projectData.providerImport
               ? <ProviderSync key={id} link={projectData.providerImport} />
               : <EnvironmentSwitcher disabled={topologyHasPending} />}
-            {/* Shared definition — the same ⋮ the Apps page header carries. */}
-            <HelpMenu />
           </div>
         </div>
       </div>

@@ -560,8 +560,8 @@ function ClusterScaling({
                     </label>
                     <p className="leading-relaxed text-muted-foreground">
                       {migrating
-                        ? "OpenShip publishes the running image here so Swarm can start each instance from the same release."
-                        : "OpenShip builds your application once and publishes it here so every server can run the same release."}{" "}
+                        ? "Dify Apps publishes the running image here so Swarm can start each instance from the same release."
+                        : "Dify Apps builds your application once and publishes it here so every server can run the same release."}{" "}
                       Private repositories use your saved registry credentials.
                     </p>
                   </div>
@@ -621,7 +621,7 @@ function ClusterScaling({
               {needsInstanceRelease && (
                 <p className="text-xs leading-relaxed text-muted-foreground">
                   {migrating
-                    ? "Keep this project and its domains. OpenShip checks the running container for local storage before switching."
+                    ? "Keep this project and its domains. Dify Apps checks the running container for local storage before switching."
                     : "Uses the current release. Review before applying. Progress opens when scaling starts."}
                 </p>
               )}
@@ -648,7 +648,7 @@ function ClusterScaling({
                     : selected?.scaling?.provider === "k3s"
                       ? "Kubernetes (K3s)"
                       : "The cluster"}{" "}
-                  manages instance placement and recovery. OpenShip Edge currently sends incoming
+                  manages instance placement and recovery. Dify Apps Edge currently sends incoming
                   traffic through one cluster server.
                 </p>
                 {view.internalHost && (

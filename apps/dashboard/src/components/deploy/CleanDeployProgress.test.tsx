@@ -202,10 +202,12 @@ describe("installStepIndex", () => {
 
 describe("CleanDeployProgressCard — Stop / status pill / header", () => {
   it("offers a Stop button while installing when onStop is wired", () => {
-    const out = text(render({ phase: "installing", phases: { services: "active" }, onStop: () => {} }));
+    const html = render({ phase: "installing", phases: { services: "active" }, onStop: () => {} });
+    const out = text(html);
     expect(out).toContain("Stop install");
     expect(out).toContain("Installing"); // aside status pill
-    expect(out).toContain("Apps"); // breadcrumb back to the catalog
+    expect(out).toContain("Apps");
+    expect(html).toContain('href="/apps"');
   });
 
   it("shows a stopping state while the cancel is in flight", () => {

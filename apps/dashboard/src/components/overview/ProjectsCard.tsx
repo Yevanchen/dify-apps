@@ -86,7 +86,7 @@ const ProjectsCard: React.FC<ProjectsCardProps> = ({ data, isLoading = false }) 
         </div>
         
         <Link 
-          href="/projects"
+          href="/apps"
           className="p-2 hover:bg-pink-100 rounded-lg transition-colors group"
         >
           <UiIcon name="arrow-up-right" className="w-4 h-4 text-pink-600 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />

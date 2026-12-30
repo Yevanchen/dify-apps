@@ -137,7 +137,7 @@ const MCP_CLIENTS: McpClientDef[] = [
       code: `codex mcp add openship --url ${e}\ncodex mcp login openship`,
       note:
         "Local Codex surfaces (CLI, desktop app, IDE extension) share one MCP config, so this " +
-        "registers OpenShip for all of them — restart any that were already running. Hosted " +
+        "registers Dify Apps for all of them — restart any that were already running. Hosted " +
         "Codex tasks are separate: they only reach this endpoint if that environment can.",
     }),
   },

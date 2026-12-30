@@ -61,7 +61,7 @@
     "support": "Support",
     "scale": "Skalierung",
     "home": "Startseite",
-    "new-project": "Neues Projekt",
+    "new-project": "Neue App",
     "projects": "Projekte",
     "deployments": "Deployments",
     "issues": "Monitoring",
@@ -154,7 +154,7 @@
       "addCustom": "Eigene hinzufügen",
       "howToAddApp": "Wie man eine App hinzufügt",
       "removeCustomApp": "Benutzerdefinierte App entfernen",
-      "needsUpdateDesc": "Aktualisieren Sie Ihre OpenShip-Instanz, um diese App zu installieren.",
+      "needsUpdateDesc": "Aktualisieren Sie Ihre Dify Apps-Instanz, um diese App zu installieren.",
       "needsUpdateBadge": "Aktualisierung erforderlich",
       "needsVersionBadge": "Erfordert v{version}",
       "removedToast": "„{name}“ entfernt.",
@@ -172,19 +172,19 @@
       }
     },
     "projects": {
-      "title": "Projekte",
+      "title": "Apps",
       "description": "Stellen Sie Ihre Anwendungen mühelos bereit und verwalten Sie sie",
-      "createButton": "Projekt erstellen",
+      "createButton": "Neue App",
       "stats": {
         "totalProjects": "Projekte gesamt",
         "liveNow": "Jetzt live",
         "avgPerDay": "Ø pro Tag",
         "successRate": "Erfolgsquote"
       },
-      "searchPlaceholder": "Projekte durchsuchen...",
+      "searchPlaceholder": "Apps durchsuchen…",
       "pinnedProjects": "Angeheftete Projekte",
       "otherProjects": "Weitere Projekte",
-      "noResultsFound": "Keine Projekte gefunden für \"{query}\"",
+      "noResultsFound": "Keine Apps für „{query}“ gefunden",
       "emptyState": {
         "title": "Starten Sie Ihr erstes Projekt",
         "description": "Importieren Sie ein Git-Repository, verwenden Sie eine Vorlage oder stellen Sie über die CLI bereit. Ihre Projekte werden hier angezeigt.",
@@ -342,6 +342,8 @@
     "guardrailAudit": "Lückenloser Audit-Trail",
     "guardrailAuditDesc": "Jedes Deployment, jedes Token und jede Konfigurationsänderung wird protokolliert.",
     "guardrailOn": "Aktiv",
-    "viewAudit": "Audit-Log öffnen"
+    "viewAudit": "Audit-Log öffnen",
+    "forwardAuthHint": "Bis SSO über Dify Portal verfügbar ist, lässt sich ForwardAuth über die API oder Umgebungsvariablen konfigurieren.",
+    "selfHostedDeployment": "Wähle für eine selbst gehostete Bereitstellung einen verbundenen Server und eine eigene Domain."
   }
 }

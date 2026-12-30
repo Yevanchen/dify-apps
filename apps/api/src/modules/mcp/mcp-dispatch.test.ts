@@ -111,4 +111,27 @@ describe("MCP plaintext boundary", () => {
       data: { clientSecret: ENV_MASK, message: "***" },
     });
   });
+
+  it("preserves readable deployment logs and protects mixed environment metadata", async () => {
+    const message = "info production :1933 api_key 0 1 true false";
+    request.mockResolvedValueOnce(Response.json({
+      logs: [{ message: message + " *** ghp_example Bearer abc" }],
+      env: {
+        PORT: "1933", LOG_LEVEL: "info", AUTH_MODE: "api_key",
+        API_KEY: "ov-secret-value-123456", SMOKE_SECRET: "smoke-fixture",
+        CUSTOM: { value: "!", secret: true }, POOL: "vault://app/db#field",
+      },
+      environment: [{ key: "PORT", value: "1933" }, { key: "DATABASE_URL", value: "db" }],
+    }));
+    const logsTool = { ...tool, method: "GET", path: "/api/deployments/:id/logs", hasBody: false };
+    const result = await dispatchTool(logsTool, { id: "d" }, "test", origin);
+    expect(result.data).toEqual({
+      logs: [{ message: message + " *** *** Bearer ***" }],
+      env: {
+        PORT: "1933", LOG_LEVEL: "info", AUTH_MODE: "api_key",
+        API_KEY: ENV_MASK, SMOKE_SECRET: ENV_MASK, CUSTOM: ENV_MASK, POOL: ENV_MASK,
+      },
+      environment: [{ key: "PORT", value: "1933" }, { key: "DATABASE_URL", value: ENV_MASK }],
+    });
+  });
 });

@@ -97,7 +97,7 @@ describe("cluster runtime setup UI", () => {
     h.runtime.mockResolvedValue(runtime);
     await render();
     expect(host.textContent).toContain(c.status.ready);
-    expect(host.querySelector('a[href="/projects"]')?.textContent).toContain(c.scaleProject);
+    expect(host.querySelector('a[href="/apps"]')?.textContent).toContain(c.scaleProject);
     const technical = [...host.querySelectorAll("details")].find(
       (element) => element.querySelector("summary")?.textContent === c.technicalDetails,
     )!;

@@ -11,10 +11,10 @@ export function ServerFirewall({ serverId }: { serverId: string }) {
   const { data, error, loading, refresh } = useScopedResource(load);
   const rows = data && [
     {
-      label: data.edgeSeparated ? "Private VM network" : "Private VM network and Oblien Edge",
+      label: data.edgeSeparated ? "Private VM network" : "Private VM network and Provider edge",
       policy: data.private,
     },
-    ...(data.edgeSeparated ? [{ label: "Oblien Edge", policy: data.edge }] : []),
+    ...(data.edgeSeparated ? [{ label: "Provider edge", policy: data.edge }] : []),
     { label: "Direct public TCP", policy: data.publicTcp },
   ];
   return (
@@ -23,7 +23,7 @@ export function ServerFirewall({ serverId }: { serverId: string }) {
         <div>
           <h2 className="text-lg font-semibold">VM firewall</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Inbound ports allowed by the provider. OpenShip Edge runs inside this VM.
+            Inbound ports allowed by the provider. Dify Apps Edge runs inside this VM.
           </p>
         </div>
         <Button variant="secondary" size="sm" onClick={refresh} disabled={loading}>

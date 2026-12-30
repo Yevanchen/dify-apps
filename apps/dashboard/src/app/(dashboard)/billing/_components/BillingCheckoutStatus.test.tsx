@@ -468,7 +468,7 @@ describe("confirmed Cloud subscription welcome", () => {
   it("opens existing projects when the workspace already has them", async () => {
     mocks.state.mockResolvedValue({ ...state, capacity: { projects: { used: 2 } } });
     await render(subscription);
-    expect(dialog()?.querySelector('a[href="/projects"]')).not.toBeNull();
+    expect(dialog()?.querySelector('a[href="/apps"]')).not.toBeNull();
   });
 
   it.each([

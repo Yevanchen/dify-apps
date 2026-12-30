@@ -11,9 +11,9 @@
     "assignedAddress": "AWS assigns your *.cloudfront.net address on your first deployment.",
     "optionalHostname": "Domain name (optional)",
     "invalidHostname": "Enter a hostname such as app.example.com.",
-    "deployCertificate": "OpenShip looks for an issued certificate in AWS us-east-1. After deployment, finish DNS setup in Domains & Routes.",
+    "deployCertificate": "Dify Apps looks for an issued certificate in AWS us-east-1. After deployment, finish DNS setup in Domains & Routes.",
     "certificate": "Choose a certificate by ARN",
-    "autoCertificate": "OpenShip finds an issued AWS certificate that covers this hostname.",
+    "autoCertificate": "Dify Apps finds an issued AWS certificate that covers this hostname.",
     "certificateHelp": "Use an issued certificate in US East (N. Virginia) that covers the new hostname and every existing alias on this distribution.",
     "certificates": "Open AWS Certificate Manager",
     "distribution": "Open provider console",
@@ -32,7 +32,7 @@
   },
   "externalSecrets": {
     "link": "Link external secret",
-    "hint": "OpenShip reads this value at deployment. Rotate it in the secret store and redeploy to apply it.",
+    "hint": "Dify Apps reads this value at deployment. Rotate it in the secret store and redeploy to apply it.",
     "store": "Secret store",
     "variable": "Environment variable",
     "path": "Secret path",
@@ -72,7 +72,7 @@
     "updating": "Updating…",
     "updateFailed": "Update failed",
     "toastTitle": "Source",
-    "cliManaged": "This is the OpenShip control plane — it updates itself. Run \"openship update\" on the host to upgrade it; there's nothing to change here."
+    "cliManaged": "This is the Dify Apps control plane — it updates itself. Run \"openship update\" on the host to upgrade it; there's nothing to change here."
   },
   "releaseImageSource": {
     "validationInvalid": "Invalid release image source.",
@@ -167,7 +167,7 @@
     "installing": "Installing…",
     "advanced": "Advanced deployment options",
     "nameLabel": "Name",
-    "nameHint": "How this app appears in OpenShip.",
+    "nameHint": "How this app appears in Dify Apps.",
     "domainTitle": "Where should it live?",
     "domainFree": "Free subdomain",
     "domainFreeHint": "A free subdomain on {domain}",
@@ -231,7 +231,7 @@
     "routePortLabel": "Port only (no domain)",
     "routePortDesc": "Reachable at the host address and port — no domain or Cloud needed.",
     "routeFreeLabel": "Free subdomain",
-    "routeFreeDesc": "A free subdomain on {domain}, routed by OpenShip Cloud.",
+    "routeFreeDesc": "A free subdomain on {domain}, routed by Managed cloud.",
     "routeFreeNeedsCloud": "Connect OpenShip Cloud to use a free subdomain.",
     "routeCustomLabel": "Your own domain",
     "routeCustomDesc": "Point a domain you own at this app.",
@@ -327,7 +327,7 @@
     },
     "statusActive": "Active",
     "statusDisabled": "Disabled",
-    "hostedCloud": "OpenShip Cloud",
+    "hostedCloud": "Managed cloud",
     "hostedServer": "Server",
     "hostedLocal": "Local",
     "projectStatus": {
@@ -408,7 +408,7 @@
       "anotherServer": "Another server",
       "targetLocal": "Local Machine",
       "targetServer": "Self-Hosted Server",
-      "targetCloud": "OpenShip Cloud"
+      "targetCloud": "Managed cloud"
     },
     "danger": {
       "title": "Danger Zone",
@@ -732,13 +732,13 @@
     },
     "appBanner": {
       "title": "GitHub App not installed",
-      "description": "Install the OpenShip GitHub App on your account or organization to enable auto-deploy and webhook-triggered deployments for cloud projects.",
+      "description": "Install the GitHub App on your account or organization to enable auto-deploy and webhook-triggered deployments for cloud projects.",
       "install": "Install GitHub App"
     },
     "webhookBanner": {
       "summary": "Public endpoint required",
       "title": "Enable auto-deploy",
-      "description": "Auto-deploy needs a direct webhook endpoint. Expose this OpenShip API on a public URL or configure a verified webhook domain for direct delivery."
+      "description": "Auto-deploy needs a direct webhook endpoint. Expose this Dify Apps API on a public URL or configure a verified webhook domain for direct delivery."
     },
     "source": {
       "title": "Source Repository",
@@ -779,7 +779,7 @@
       "active": "Active",
       "inactive": "Inactive",
       "descDirect": "Events deliver directly via {domain}",
-      "descActive": "Repository events are reaching OpenShip",
+      "descActive": "Repository events are reaching Dify Apps",
       "descInactive": "Webhook has not been configured or is not responding"
     },
     "rollbackStrategy": {
@@ -984,17 +984,17 @@
     "cancel": "Cancel",
     "confirmDeleteEnvWipe": "Delete environment + wipe data",
     "confirmDeleteEnv": "Delete environment",
-    "recordOnlyLabel": "Remove from OpenShip only",
-    "recordOnlyDesc": "Keeps the app and its data running on your server — only the OpenShip record is removed. You can re-import it later.",
+    "recordOnlyLabel": "Remove from Dify Apps only",
+    "recordOnlyDesc": "Keeps the app and its data running on your server — only the Dify Apps record is removed. You can re-import it later.",
     "recordOnlyReversible": "Reversible — the app stays on your server.",
-    "recordOnlyNote": "Nothing on the server is touched — the app keeps running with its data. Only OpenShip's record is removed, and it can be re-imported later.",
+    "recordOnlyNote": "Nothing on the server is touched — the app keeps running with its data. Only Dify Apps's record is removed, and it can be re-imported later.",
     "confirmRecordOnly": "Remove record",
     "linkedTitleOne": "{count} project is connected to this app",
     "linkedTitleOther": "{count} projects are connected to this app",
     "linkedNote": "They keep running with their data untouched — they only lose this connection. Redeploy them to pick that up.",
     "linkedNoteRecordOnly": "They keep running, but the link goes with the record — re-importing this app later won't restore it.",
     "dnsLabel": "Also delete DNS records",
-    "dnsOn": "Openship-created DNS records for these domains are removed from your connected DNS provider. Your own records are never touched.",
+    "dnsOn": "Dify Apps-created DNS records for these domains are removed from your connected DNS provider. Your own records are never touched.",
     "dnsOff": "Off: DNS records stay in your provider's zone and keep pointing at the old target."
   },
   "routing": {
@@ -1078,13 +1078,13 @@
       "includeWwwFallback": "yourdomain.com",
       "externalIngress": "External ingress & TLS",
       "operatorOrigin": "Manage the origin route myself",
-      "operatorOriginHint": "OpenShip will leave the existing proxy configuration untouched. You maintain the route to your service.",
+      "operatorOriginHint": "Dify Apps will leave the existing proxy configuration untouched. You maintain the route to your service.",
       "operatorOriginSaved": "You now manage the origin route for {hostname}.",
-      "openshipOriginSaved": "OpenShip will manage this route. Use Retry routing to apply it now.",
+      "openshipOriginSaved": "Dify Apps will manage this route. Use Retry routing to apply it now.",
       "operatorRoutes": "Origin routes managed by you",
-      "openshipRoutes": "Other origin routes are managed by OpenShip.",
-      "openshipRoute": "Origin route managed by OpenShip",
-      "externalIngressDesc": "TLS terminates at your reverse proxy (Cloudflare Tunnel, Nginx Proxy Manager, or a load balancer). The domain need not point at this server, and OpenShip won't issue a certificate.",
+      "openshipRoutes": "Other origin routes are managed by Dify Apps.",
+      "openshipRoute": "Origin route managed by Dify Apps",
+      "externalIngressDesc": "TLS terminates at your reverse proxy (Cloudflare Tunnel, Nginx Proxy Manager, or a load balancer). The domain need not point at this server, and Dify Apps won't issue a certificate.",
       "dnsChallenge": "Use DNS-01 challenge",
       "dnsChallengeDesc": "Verify through a DNS provider or a temporary TXT record. Useful when port 80 is unavailable.",
       "dnsChallengeWildcardDesc": "Required for wildcard HTTPS. Use a connected DNS provider, or add a temporary TXT record during HTTPS setup.",
@@ -1251,8 +1251,8 @@
         "deployment": "This route is waiting for a deployment. Deploy the project to apply it.",
         "disabled": "This project or service is disabled. Enable it before checking the route.",
         "removing": "This domain is being removed. No verification is scheduled.",
-        "manual_certificate": "This domain uses an uploaded certificate. Upload a valid replacement, then recheck it. OpenShip does not renew it automatically.",
-        "managed_certificate": "TLS is managed by your external proxy or OpenShip Cloud. Check that provider’s configuration.",
+        "manual_certificate": "This domain uses an uploaded certificate. Upload a valid replacement, then recheck it. Dify Apps does not renew it automatically.",
+        "managed_certificate": "TLS is managed by your external proxy or a managed cloud service. Check that provider’s configuration.",
         "route_missing": "This configured route has not been applied. Retry routing to apply it. No automatic routing retry is scheduled.",
         "manual_dns": "This certificate uses manual TXT verification. Open HTTPS setup to confirm a new TXT record, or choose a connected DNS provider for automatic renewal.",
         "managed_owner": "This hostname and its certificate are managed by the owning service. Check that service’s domain settings."
@@ -1265,7 +1265,7 @@
       "automatic": "Automatic provider",
       "manual": "Manual TXT",
       "automaticHint": "Connect a DNS provider in Settings → Credentials to create certificate challenges and renew HTTPS automatically.",
-      "manualHint": "Add a temporary TXT record at your DNS provider. Each renewal needs a new TXT record; OpenShip will show when renewal is due.",
+      "manualHint": "Add a temporary TXT record at your DNS provider. Each renewal needs a new TXT record; Dify Apps will show when renewal is due.",
       "routing": "1. Point the domain at this server",
       "certificate": "2. Enable HTTPS",
       "startAutomatic": "Enable HTTPS automatically",
@@ -1424,7 +1424,7 @@
     "reviewResources": "Review affected resources ({count})",
     "openRuns": "Open server runs",
     "lastRun": "Last scan",
-    "appOpen": "Runs while OpenShip is open.",
+    "appOpen": "Runs while Dify Apps is open.",
     "scanStates": {
       "pending": "Pending",
       "running": "Running",
@@ -1435,7 +1435,7 @@
     "reviewReboot": "Review reboot",
     "applyReboot": "Schedule reboot",
     "rebooting": "Reboot scheduled; awaiting kernel verification",
-    "rebootInterruption": "This reboots the server in one minute and interrupts all its workloads. OpenShip will verify the running kernel when the host reconnects."
+    "rebootInterruption": "This reboots the server in one minute and interrupts all its workloads. Dify Apps will verify the running kernel when the host reconnects."
   },
   "sourceImageUpdate": {
     "github_access_required": "Give this repository Contents and Pull requests read/write access in your GitHub connection. An owner may need to approve updated App permissions.",

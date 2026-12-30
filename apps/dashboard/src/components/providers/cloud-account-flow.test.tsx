@@ -54,7 +54,7 @@ vi.mock("@/lib/api/credentials", () => ({
     cloudflareInventory: h.cloudflareInventory,
     update: h.update,
     providers: async () => ({
-      data: ["aws-compute", "azure-compute", "cloudflare", "digitalocean", "oblien"]
+      data: ["aws-compute", "azure-compute", "gcp-compute", "cloudflare", "digitalocean", "oblien"]
         .map(getCredentialProvider)
         .filter(Boolean),
     }),
@@ -261,7 +261,7 @@ it("opens each account resource through its owner and confirms VM deletion by na
   ).toBeTruthy();
   expect(host.querySelector('a[href="/providers/aws?account=account-alpha"]')).toBeNull();
   expect(host.querySelector('a[href="/providers/aws?view=accounts"]')).toBeTruthy();
-  expect(summary.querySelector('a[href="/billing/providers?account=account-alpha"]')).toBeTruthy();
+  expect(summary.querySelector('a[href^="/billing"]')).toBeNull();
   await render(panel(accountId));
   expect(h.inventory).toHaveBeenLastCalledWith({ provider: "aws", credentialId: accountId });
   expect(host.querySelector('a[href="/servers/server-2"]')?.textContent).toContain("Existing");
@@ -402,43 +402,13 @@ it("uses the same deletion flow for a Worker without VM fields or machine reques
   expect(h.machine).not.toHaveBeenCalled();
 });
 
-it("shows the authorized Oblien VM once, with only its granted actions and an owner console link", async () => {
-  h.attached.mockResolvedValue([]);
-  h.list.mockResolvedValue({data:[{id:accountId, provider:"oblien", name:"Production", status:"active", publicFields:{authorization:"oauth", vmId:"vm-a",vmName:"Build VM"}}]});
-  h.inventory.mockResolvedValue([{kind:"authorized-vm",provider:"oblien",id:"vm-a",name:"Build VM",credentialId:accountId}]);
-  h.power.mockResolvedValue({state:"running", actions:[]});
+it("rejects a stale Oblien account URL before requesting its inventory", async () => {
+  h.list.mockResolvedValue({ data: [{ id: accountId, provider: "oblien", name: "Production", status: "active" }] });
   await render(panel(accountId, null, "oblien"));
-  expect(h.power).toHaveBeenCalledWith("getConnectedVmPower",{credentialId:accountId, vmId:"vm-a"});
-  expect(host.querySelector('header a[href="/providers/oblien/compute?intent=create"]')?.textContent)
-    .toBe(baseDictionary.servers.compute.inventory.create);
-  expect(host.querySelector('aside a[href*="credentialId="]')?.textContent)
-    .toBe(baseDictionary.servers.providerPicker.connect);
-  expect(host.querySelector("aside")?.textContent).toContain("Resources1");
-  expect(host.textContent).not.toContain(baseDictionary.servers.accountInventory.emptyResources);
-  expect(host.querySelector('a[href="https://oblien.com/dashboard/vms/vm-a"]')).toBeTruthy();
-  expect(host.textContent).not.toContain(baseDictionary.servers.compute.power.stop);
-  h.power.mockResolvedValue({state:"running", actions:["stop"]});
-  const refresh = host.querySelector<HTMLButtonElement>('button[aria-label="Refresh"]')!;
-  await act(async () => refresh.click());
-  await act(async () => button(baseDictionary.servers.compute.power.stop).click());
-  expect(document.querySelector('[role="alertdialog"]')?.textContent).toContain("Build VM");
-  await act(async () => button(baseDictionary.servers.networks.cancel).click());
-  expect(h.power.mock.calls.every(([operation]) => operation === "getConnectedVmPower")).toBe(true);
-});
-
-it("opens a VM already attached to this account directly from provider services", async () => {
-  h.list.mockResolvedValue({ data: [{
-    id: accountId, provider: "oblien", name: "Production", status: "active",
-    publicFields: { authorization: "oauth", vmId: "vm-a", vmName: "Build VM" },
-  }] });
-  h.inventory.mockResolvedValue([
-    { kind: "server", provider: "oblien", id: "server-1", name: "Build VM", credentialId: accountId },
-  ]);
-  h.power.mockResolvedValue({ state: "running", actions: [] });
-  await render(panel(accountId, null, "oblien"));
-  expect(host.querySelector('aside a[href="/servers/server-1"]')?.textContent)
-    .toBe(baseDictionary.servers.compute.open);
-  expect(host.querySelector('aside a[href*="credentialId="]')).toBeNull();
+  expect(host.textContent).toContain(baseDictionary.settings.credentials.integrationUnavailable);
+  expect(h.power).not.toHaveBeenCalled();
+  expect(h.inventory).not.toHaveBeenCalled();
+  expect(host.querySelector('a[href*="oblien"]')).toBeNull();
 });
 
 it("confirms a stop before submitting the bound revision and opens the regional size catalog for settings", async () => {
@@ -1012,18 +982,19 @@ it("offers a single account setup link before reading the provider inventory", a
   expect(h.attached).not.toHaveBeenCalled();
 });
 
-it("opens VM setup directly from the first Oblien provider visit", async () => {
+it("keeps all seven BYOC providers and omits SaaS and billing links", async () => {
+  h.account = "";
   h.list.mockResolvedValue({ data: [] });
-  await render(panel(null, null, "oblien"));
-  const link = host.querySelector('a[href="/providers/oblien/compute"]');
-  expect(link?.textContent).toBe(baseDictionary.servers.setup.addServer);
-  expect(host.querySelector('a[href*="view=add"]')).toBeNull();
+  await render(<ProviderWorkspace />);
+  for (const provider of ["aws", "azure", "gcp", "cloudflare", "digitalocean", "hetzner-cloud", "ovh"]) {
+    expect(host.querySelector(`a[href="/providers/${provider}"]`), provider).toBeTruthy();
+  }
+  expect(host.querySelector('a[href*="oblien"], a[href^="/billing"]')).toBeNull();
 });
 
 it.each([
   ["aws", "aws-compute"],
   ["azure", "azure-compute"],
-  ["oblien", "oblien"],
   ["cloudflare", "cloudflare"],
 ] as const)(
   "keeps the empty %s action scoped to its account, including connection recovery",

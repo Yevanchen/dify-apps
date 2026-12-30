@@ -197,8 +197,8 @@ export function localizeDiagnosisMessage(
     } else if (core === "Request failed" && msgs.requestFailed) {
       localizedCore = msgs.requestFailed;
     } else if (
-      core ===
-        "Cannot reach OpenShip. Check the connection and server availability." &&
+      (core === "Cannot reach Dify Apps. Check the connection and server availability." ||
+        core === "Cannot reach OpenShip. Check the connection and server availability.") &&
       msgs.networkUnreachable
     ) {
       localizedCore = msgs.networkUnreachable;

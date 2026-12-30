@@ -101,7 +101,7 @@
       "noMatchesTitle": "Sin coincidencias",
       "noMatchesBody": "Prueba con otra categoría o término de búsqueda, o elige Imagen personalizada en la barra lateral.",
       "localImages": "Imágenes locales",
-      "openshipCloud": "OpenShip Cloud",
+      "openshipCloud": "Nube gestionada",
       "localDocker": "Docker local",
       "customEntryName": "Imagen personalizada",
       "customEntryDescription": "Descarga cualquier imagen de Docker pública o privada por etiqueta.",
@@ -200,7 +200,7 @@
           "reviewFailed": "No se pudo revisar la configuración compartida. No se han guardado los cambios."
         },
         "helpTitle": "Cómo funcionan las variables de entorno",
-        "description": "Se guarda en OpenShip. Al guardar se revisan los cambios compartidos si existe un origen en el proyecto. Las sobrescrituras del servicio prevalecen sobre Compose y el proyecto.",
+        "description": "Se guarda en Dify Apps. Al guardar se revisan los cambios compartidos si existe un origen en el proyecto. Las sobrescrituras del servicio prevalecen sobre Compose y el proyecto.",
         "sources": {
           "service": "Sobrescritura del servicio",
           "compose": "Compose",
@@ -424,7 +424,7 @@
     "connection": {
       "terminal": "Terminal",
       "statusTitle": "Estado del servicio no disponible",
-      "statusHint": "OpenShip no pudo confirmar el estado actual. Es posible que tu servicio siga funcionando.",
+      "statusHint": "Dify Apps no pudo confirmar el estado actual. Es posible que tu servicio siga funcionando.",
       "checkingTitle": "Comprobando el servicio",
       "checkingHint": "Esperando una respuesta del servidor. Ya puedes intentar abrir la terminal.",
       "startingTitle": "Esperando al servicio",
@@ -449,7 +449,7 @@
       "errorTitle": "Terminal no disponible",
       "errors": {
         "auth": "No se pudo verificar tu acceso. Inicia sesión de nuevo o revisa tus permisos.",
-        "connect": "OpenShip no pudo acceder a la consola del servicio. Inténtalo cuando el servidor vuelva a estar disponible.",
+        "connect": "Dify Apps no pudo acceder a la consola del servicio. Inténtalo cuando el servidor vuelva a estar disponible.",
         "notFound": "Este servicio no está disponible o no tienes acceso.",
         "notDeployed": "No hay un contenedor en ejecución al que conectarse. Comprueba el estado del servicio e inténtalo de nuevo.",
         "notSupported": "El entorno de ejecución de este servicio no admite una terminal interactiva.",

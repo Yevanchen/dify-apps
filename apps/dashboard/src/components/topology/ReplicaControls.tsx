@@ -130,7 +130,7 @@ export function ReplicaScaleReview({
         {review.migration ? (
           <div className="space-y-2 text-sm text-muted-foreground">
             <p>
-              OpenShip starts the current image on Swarm, checks the new instances and switches
+              Dify Apps starts the current image on Swarm, checks the new instances and switches
               your domains. The original container is removed after the switch. Your project and
               deployment history stay together.
             </p>

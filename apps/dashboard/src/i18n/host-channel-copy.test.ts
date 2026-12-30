@@ -17,7 +17,7 @@ import en from "./locales/en/servers.json";
  * broken", and an operator who reads the wrong one either tears down a working box or
  * ignores a dead feature for months.
  *
- * So the English string must contain each shared fact VERBATIM. Adding a capability to
+ * So the English string must contain each shared fact verbatim except for the dashboard product name. Adding a capability to
  * HOST_CHANNEL_BLOCKED fails here until the banner says it too. Other locales are not
  * checked: they fall back to English per key (see `deepMerge` in ./index), so a
  * missing translation degrades to the correct text rather than a stale one.
@@ -30,7 +30,7 @@ describe("servers.banner.hostChannelImpact tracks @repo/core", () => {
   });
 
   it.each([...HOST_CHANNEL_BLOCKED])("names what stops working: %s", (item) => {
-    expect(impact).toContain(item);
+    expect(impact).toContain(item.replaceAll("OpenShip", "Dify Apps"));
   });
 
   it("names the symptom the operator is looking at", () => {

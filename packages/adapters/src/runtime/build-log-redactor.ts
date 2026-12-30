@@ -1,16 +1,13 @@
 import { StringDecoder } from "node:string_decoder";
-import { BUILD_ENV_VARS } from "@repo/core";
-import { SecretValues } from "@repo/core/diagnostics";
+import { createSecretRedactor, type createSecretStreamRedactor, envSecretValues } from "@repo/core";
 import type { BuildConfig, LogCallback, LogEntry } from "../types";
 
 export function buildSecretValues(
   config: Pick<BuildConfig, "envVars" | "buildArgs" | "gitToken" | "gitSsh">,
 ): string[] {
   return [
-    ...Object.entries(config.envVars)
-      .filter(([key, value]) => BUILD_ENV_VARS[key] !== value)
-      .map(([, value]) => value),
-    ...Object.values(config.buildArgs ?? {}),
+    ...envSecretValues(config.envVars),
+    ...envSecretValues(config.buildArgs),
     config.gitToken ?? "",
     config.gitSsh?.privateKey ?? "",
   ];
@@ -19,11 +16,11 @@ export function buildSecretValues(
 /** One boundary for all BuildLogger consumers, including base64 terminal data. */
 export class BuildLogRedactor<Step extends string> {
   private values = new Set<string>();
-  private secrets = new SecretValues([]);
+  private secrets = createSecretRedactor();
   private outputStreams = new Map<
     string,
     {
-      filter: ReturnType<SecretValues["stream"]>;
+      filter: ReturnType<typeof createSecretStreamRedactor>;
       decoder: StringDecoder;
       onFlush?: (message: string) => void;
     }
@@ -32,7 +29,7 @@ export class BuildLogRedactor<Step extends string> {
     string,
     {
       decoder: StringDecoder;
-      filter: ReturnType<SecretValues["stream"]>;
+      filter: ReturnType<typeof createSecretStreamRedactor>;
       entry: LogEntry<Step>;
     }
   >();
@@ -44,7 +41,7 @@ export class BuildLogRedactor<Step extends string> {
     if (!added.length) return;
     this.flush();
     added.forEach((value) => this.values.add(value));
-    this.secrets = new SecretValues([...this.values]);
+    this.secrets = createSecretRedactor([...this.values]);
   }
 
   text(value: string): string {
@@ -61,7 +58,7 @@ export class BuildLogRedactor<Step extends string> {
   }
 
   write(entry: LogEntry<Step>): void {
-    if (!entry.rawData || this.secrets.empty) {
+    if (!entry.rawData) {
       this.emit?.({ ...entry, message: this.text(entry.message) });
       return;
     }

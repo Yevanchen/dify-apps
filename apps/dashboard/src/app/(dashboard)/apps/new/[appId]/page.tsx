@@ -223,10 +223,11 @@ export default function AppInstallPage() {
   const { t, locale } = useI18n();
   const w = t.projectSettings.appInstall;
   const { showToast } = useToast();
-  const { baseDomain, deployMode, selfHosted } = usePlatform();
+  const { baseDomain, deployMode, selfHosted: instanceSelfHosted } = usePlatform();
   // Desktop mode → the "open on localhost / forward the port" hints are relevant
   // (a VPS is already public; a local app is already localhost).
   const isDesktop = deployMode === "desktop";
+  const selfHosted = instanceSelfHosted || isDesktop;
   // Cloud status selects free vs. custom domains; the template's routing intent
   // is the same for Cloud, self-hosted, and local targets.
   const { connected: cloudConnected, loading: cloudLoading, requireCloud } = useCloud();
@@ -536,7 +537,7 @@ export default function AppInstallPage() {
     window.addEventListener("focus", refresh);
     return () => window.removeEventListener("focus", refresh);
   }, [selfHosted]);
-  const needsCloudUpgrade = cloudDestination && hostFit?.cloud?.status === "upgrade";
+  const needsCloudUpgrade = !selfHosted && cloudDestination && hostFit?.cloud?.status === "upgrade";
   const checkingCloudCapacity = cloudDestination && capacityLoading;
 
   const [draftRouting, setDraftRouting] = useState<
@@ -1562,7 +1563,7 @@ export default function AppInstallPage() {
         onGoToProject={() => projectId && router.push(`/projects/${projectId}`)}
         onViewBuild={() => deploymentId && router.push(`/build/${deploymentId}`)}
         onRetry={resetToForm}
-        recoveryAction={cloudFailure ? {
+        recoveryAction={!selfHosted && cloudFailure ? {
           label: cloudFailure.status === 409 ? t.billing.capacityEditor.title : t.billing.deployGate.manageBilling,
           pending: busy,
           onClick: () => { showCloudPricing(cloudFailure, resumeDeployment); },
@@ -1834,7 +1835,7 @@ export default function AppInstallPage() {
                                 />
                                 {st.ep.domainType === "free" && !cloudConnected && (
                                   <p className="mt-2 text-xs text-warning">
-                                    {w.routeFreeNeedsCloud}
+                                    {t.dashboard.controlPlane.selfHostedDeployment}
                                   </p>
                                 )}
                                 {st.ep.domainType === "custom" &&
@@ -1914,7 +1915,7 @@ export default function AppInstallPage() {
               <div className="mt-4">
                 <AppDestinationPicker
                   needsGpu={useGpu}
-                  selfHostedOnly={template.supportsCloud === false}
+                  selfHostedOnly={selfHosted || template.supportsCloud === false}
                   destinationKind={!targetDraftId && !projectId
                     ? template.supportsCloud === false ? "server" : parseDeployDestination(searchParams.get("destination"))
                     : undefined}
@@ -1967,7 +1968,7 @@ export default function AppInstallPage() {
                   </button>
                 </div>
               )}
-              {hostFit?.cloud?.status === "unavailable" && (
+              {!selfHosted && hostFit?.cloud?.status === "unavailable" && (
                 <p role="status" className="mt-3 text-xs text-muted-foreground">
                   {w.cloudFitUnavailable}
                 </p>

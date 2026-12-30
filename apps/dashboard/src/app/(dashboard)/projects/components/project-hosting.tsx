@@ -1,6 +1,5 @@
 import { providerImportLabel, COMPUTE_PROVIDERS, isHostedTarget } from "@repo/core";
 import { Icon } from "@repo/ui/icons";
-import { Logo } from "@/components/logo";
 import { InfrastructureProviderLogo, hasInfrastructureLogo } from "@/components/servers/InfrastructureProviderLogo";
 import type { Project } from "@/constants/mock";
 import type { Dictionary } from "@/i18n";
@@ -34,7 +33,7 @@ export function getHostingLabel(
         label: serverName || labels.server,
       };
     case "cloud":
-      return { icon: <Logo size={16} />, label: t.projects.filters.cloud };
+      return { icon: <Icon name="cloud" className={iconClass} />, label: t.projects.filters.cloud };
     case "cluster":
       return { icon: <Icon name="network" className={iconClass} />, label: labels.cluster };
     case "local":

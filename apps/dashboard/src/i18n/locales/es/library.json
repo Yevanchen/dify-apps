@@ -1,15 +1,15 @@
 {
   "ghCliConsent": {
     "title": "¿Leer tus repositorios?",
-    "body": "OpenShip puede listar tus repositorios de GitHub usando la CLI de gh en la que ya has iniciado sesión.",
-    "bodyWithLogin": "OpenShip puede listar tus repositorios de GitHub usando la CLI de gh con la sesión de @{login}.",
+    "body": "Dify Apps puede listar tus repositorios de GitHub usando la CLI de gh en la que ya has iniciado sesión.",
+    "bodyWithLogin": "Dify Apps puede listar tus repositorios de GitHub usando la CLI de gh con la sesión de @{login}.",
     "pointNoCloud": "No se envía nada a la nube: la lista nunca sale de esta máquina.",
     "pointDesktopOnly": "Solo funciona en la app de escritorio, con tu autenticación local de gh.",
     "pointReadOnly": "Solo lectura: lista los repos para que elijas uno para desplegar.",
     "allow": "Permitir"
   },
   "page": {
-    "title": "Nuevo proyecto",
+    "title": "Nueva app",
     "subtitle": "Despliega una aplicación o importa tu propio proyecto.",
     "tabs": {
       "repositories": "Repositorios",
@@ -38,7 +38,7 @@
     },
     "default": {
       "title": "Conecta {provider} para desplegar",
-      "descSelfHosted": "Elige cómo accede OpenShip a tus repositorios.",
+      "descSelfHosted": "Elige cómo accede Dify Apps a tus repositorios.",
       "descSaas": "Vincula tu cuenta de GitHub para explorar repos y desplegar en cada push.",
       "recommended": "Recomendado",
       "cloudApp": "OpenShip Cloud App",
@@ -50,7 +50,7 @@
       "useGhCli": "Usar la CLI de gh",
       "connecting": "Conectando…",
       "manual": "Conexión manual a GitHub",
-      "manualDesc": "Configurar en Configuración: tu propia GitHub App/OAuth o el CLI gh de esta instancia. Sin cuenta de OpenShip.",
+      "manualDesc": "Configurar en Configuración: tu propia GitHub App/OAuth o el CLI gh de esta instancia. Sin cuenta de Dify Apps.",
       "manualCta": "Configurar en Configuración",
       "byoc": "Clave SSH o token de acceso",
       "byocDesc": "Usa tus propias credenciales: una clave de despliegue por servidor o un token. Sin inicio de sesión.",
@@ -68,7 +68,7 @@
       "failed": "No se pudo conectar esta instalación.",
       "tryAgain": "Volver a empezar",
       "successTitle": "GitHub conectado",
-      "successDescription": "El acceso a los repositorios está listo. Puedes volver a OpenShip.",
+      "successDescription": "El acceso a los repositorios está listo. Puedes volver a Dify Apps.",
       "errorTitle": "La conexión con GitHub necesita atención",
       "returnToApp": "Volver a la biblioteca"
     },
@@ -106,7 +106,7 @@
     "inspectZip": "Inspeccionar ZIP",
     "tooLarge": "Hasta 100.000 archivos y 300 MB por carga.",
     "dropTitle": "Suelta tu carpeta de proyecto o haz clic para explorar",
-    "dropSubtitle": "OpenShip detecta la configuración del proyecto. Revísala antes de desplegar.",
+    "dropSubtitle": "Dify Apps detecta la configuración del proyecto. Revísala antes de desplegar.",
     "filesSingular": "{count} archivo",
     "filesPlural": "{count} archivos",
     "clearSelection": "Borrar selección",
@@ -203,7 +203,7 @@
     "public": "Públicos",
     "private": "Privados",
     "connection": "Conexión",
-    "openshipGithubApp": "OpenShip GitHub App",
+    "openshipGithubApp": "GitHub App",
     "connected": "Conectado",
     "notConnected": "No conectado",
     "ghCli": "CLI de gh",

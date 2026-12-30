@@ -82,7 +82,7 @@ export const ResourceNode = memo(function ResourceNode({
                   ? interpolate(t.scale.clusterKind, { name: DATABASE_ENGINES[resource.kind] })
                   : DATABASE_ENGINES[resource.kind]
                 : resource.kind === "edge"
-                  ? "OpenShip Edge"
+                  ? "Dify Apps Edge"
                   : t.scale.application}
           </p>
         </div>

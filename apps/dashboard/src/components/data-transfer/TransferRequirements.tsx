@@ -45,9 +45,7 @@ export function TransferRequirements({ manifest }: { manifest?: TransferManifest
                   {server.jumpHost && (
                     <>
                       {" "}
-                      · {d.jumpHostBefore && <>{d.jumpHostBefore} </>}
-                      <BlurIp>{server.jumpHost}</BlurIp>
-                      {d.jumpHostAfter && <> {d.jumpHostAfter}</>}
+                      · {d.jumpHost} <BlurIp>{server.jumpHost}</BlurIp>
                     </>
                   )}
                 </p>

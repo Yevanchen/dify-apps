@@ -488,3 +488,11 @@ describe("source refresh while switching environments", () => {
     expect(settings.gitData.branch).toBe("release");
   });
 });
+
+it("keeps nine app tabs and resolves old Actions URLs to Overview", async () => {
+  await render("actions", "server");
+  expect(settings.tabs.map(tab => tab.id)).toEqual([
+    "overview", "topology", "services", "domains", "deployments", "monitoring", "source", "backup", "advanced",
+  ]);
+  expectSelected("Overview", "overview", false);
+});

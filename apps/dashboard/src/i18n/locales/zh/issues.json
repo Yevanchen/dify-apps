@@ -1,6 +1,6 @@
 {
   "title": "监控",
-  "subtitle": "OpenShip 在你的项目、服务器和域名中发现的所有问题。",
+  "subtitle": "Dify Apps 在你的项目、服务器和域名中发现的所有问题。",
   "tabs": {
     "open": "概览",
     "health": "健康",
@@ -23,7 +23,7 @@
     "clear": "清除筛选"
   },
   "scopes": {
-    "platform": "OpenShip",
+    "platform": "Dify Apps",
     "server": "服务器",
     "project": "项目",
     "domain": "域名"
@@ -108,12 +108,12 @@
     "offlineHint": "显示的状态可能已过时。重新连接以刷新。",
     "retryStatus": "重试获取状态",
     "recheck": "重新检查",
-    "unknownHealth": "在 OpenShip 能够连接此服务器之前，容器健康状态未知。",
-    "monitoringHint": "OpenShip 无法连接受影响的服务器。它们当前的运行状况未知。",
+    "unknownHealth": "在 Dify Apps 能够连接此服务器之前，容器健康状态未知。",
+    "monitoringHint": "Dify Apps 无法连接受影响的服务器。它们当前的运行状况未知。",
     "details": "技术详情",
     "mailTitle": "邮件状态不可用",
-    "mailHint": "OpenShip 无法检查此邮件服务器。它可能仍在运行。请检查连接后重试。",
-    "apiTitle": "无法连接到 OpenShip",
+    "mailHint": "Dify Apps 无法检查此邮件服务器。它可能仍在运行。请检查连接后重试。",
+    "apiTitle": "无法连接到 Dify Apps",
     "apiHint": "状态更新可能会延迟。"
   },
   "actionLabels": {
@@ -148,7 +148,7 @@
     "certDnsUnresolved": "{domain} 尚未指向此服务器 — DNS A 记录缺失或尚未生效。请等待解析生效，然后从“域名”选项卡重试。",
     "certPort80Unreachable": "{domain} 的端口 80 无法从互联网访问 — 防火墙或云安全组阻止了连接，域名未指向此服务器，或者另一个代理占用了 :80 端口。",
     "certCloudflareProxy": "Cloudflare 代理正在响应 {domain} 的证书质询，而不是转发到此服务器：它将请求重定向到 HTTPS，然后拒绝了源站的 TLS。在颁发首张证书前，请将 SSL/TLS → Overview 设置为“Full”（非“Full (strict)”），或关闭橙色云朵，或上传 Cloudflare Origin CA 证书。",
-    "certRedirect404": "{domain} 的质询已从 HTTP 重定向到 HTTPS 并返回 404。如果使用了 Cloudflare，请检查“始终使用 HTTPS”设置并调整 SSL/TLS 为“Full”模式或暂时关闭代理。否则请检查 A 记录是否正确指向此服务器。",
+    "certRedirect404": "{domain} 的质询已从 HTTP 重定向到 HTTPS 并返回 404。如果 {domain} 使用了 Cloudflare，请检查“始终使用 HTTPS”设置并调整 SSL/TLS 为“Full”模式或暂时关闭代理。否则请检查 A 记录是否正确指向此服务器。",
     "certPort80NotAcme": "端口 80 已响应，但并非我们的 ACME 质询 — 另一个 Web 服务器仍在占用端口 80。请重新运行并选择接管/迁移。",
     "certRateLimited": "已达到 {domain} 的 Let's Encrypt 请求频率限制 — 请稍后再试。",
     "certPortBindFailure": "无法在端口 {port} 上启动 {domain} 的证书质询监听器：服务器上的其他进程已占用该端口。请重试，或使用  停止该进程。",
@@ -156,7 +156,7 @@
     "requestTimeout": "请求超时。服务器响应耗时过长。",
     "requestCancelled": "请求已取消。",
     "requestFailed": "请求失败。",
-    "networkUnreachable": "无法连接到 OpenShip。请检查网络连接及服务器可用性。",
+    "networkUnreachable": "无法连接到 Dify Apps。请检查网络连接及服务器可用性。",
     "hostUnreachable": "主机不可达",
     "sshConnectionRefused": "SSH 连接被拒绝"
   },
@@ -172,7 +172,7 @@
       "descCannotManage": "实例管理员可以启用自动检查。",
       "scheduleEveryMinute": "每分钟",
       "scheduleCustom": "自定义计划",
-      "runsWhileOpen": "保持 OpenShip 运行",
+      "runsWhileOpen": "保持 Dify Apps 运行",
       "runsInBackground": "在后台运行",
       "saving": "保存中…",
       "disable": "禁用监控",

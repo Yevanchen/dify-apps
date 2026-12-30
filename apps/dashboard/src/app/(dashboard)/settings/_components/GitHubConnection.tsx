@@ -13,7 +13,6 @@ import {
   type GitHubAccount,
   type CliAction,
 } from "@/context/GitHubContext";
-import { useCloud } from "@/context/CloudContext";
 import { useModal } from "@/context/ModalContext";
 import { usePlatform } from "@/context/PlatformContext";
 import {
@@ -160,7 +159,6 @@ export function GitHubConnection({ embedded = false, onManageClone }: {
 
   // The backend decides whether the App is operator-owned locally or proxied
   // through Openship Cloud. The dashboard only follows `requiresCloud`.
-  const { connected: cloudConnected, startConnect: startCloudConnect } = useCloud();
   const { showModal, hideModal } = useModal();
   const { selfHosted: isSelfHosted, deployMode } = usePlatform();
   // Backend-declared when we have it. `deployMode` remains only as the pre-load
@@ -168,6 +166,7 @@ export function GitHubConnection({ embedded = false, onManageClone }: {
   const isDesktop = capabilities?.desktop ?? deployMode === "desktop";
   const can = (kind: MethodKind) => {
     const m = capabilities?.methods.find((x) => x.kind === kind);
+    if (kind === "app" && (isSelfHosted || isDesktop) && (m?.requiresCloud ?? true)) return false;
     // A failed probe must not offer instance credentials on the Cloud website.
     return capabilities ? !!m?.available : isSelfHosted || kind === "app" || kind === "token";
   };
@@ -297,8 +296,6 @@ export function GitHubConnection({ embedded = false, onManageClone }: {
   const methods = (
     <MethodChooser
       can={can}
-      appRequiresCloud={capabilities?.methods.find((m) => m.kind === "app")?.requiresCloud ?? isSelfHosted}
-      cloudConnected={cloudConnected}
       connecting={connecting}
       showSignIn={!ghConnected}
       hostCliLogin={isSelfHosted && ghConnected && ghMethod === "host-cli" ? ghLogin : undefined}
@@ -307,7 +304,6 @@ export function GitHubConnection({ embedded = false, onManageClone }: {
       primaryMethod={capabilities?.primary ?? (isSelfHosted ? "device" : "app")}
       onSignIn={() => connect("cli")}
       onConnectApp={() => connect("oauth")}
-      onConnectCloud={startCloudConnect}
       onSsh={() => router.push("/servers")}
       onToken={() => setShowTokenForm(true)}
     />
@@ -741,8 +737,6 @@ function MethodChooser(props: {
   /** Backend-declared availability per method — never re-derived here. */
   can: (kind: "device" | "token" | "app" | "ssh-key" | "forwarding") => boolean;
   /** Backend-declared: does the App need an Openship Cloud link on this install? */
-  appRequiresCloud: boolean;
-  cloudConnected: boolean;
   connecting: boolean;
   showSignIn: boolean;
   /** A detected host login still needs an explicit selection for repository operations. */
@@ -752,14 +746,11 @@ function MethodChooser(props: {
   primaryMethod?: MethodKind | null;
   onSignIn: () => void;
   onConnectApp: () => void;
-  onConnectCloud: () => void;
   onSsh: () => void;
   onToken: () => void;
 }) {
   const {
     can,
-    appRequiresCloud,
-    cloudConnected,
     connecting,
     showSignIn,
     hostCliLogin,
@@ -768,7 +759,6 @@ function MethodChooser(props: {
     primaryMethod,
     onSignIn,
     onConnectApp,
-    onConnectCloud,
     onSsh,
     onToken,
   } = props;
@@ -795,17 +785,14 @@ function MethodChooser(props: {
     </button>
   );
 
-  // A cloud-backed App needs the cloud link first; an operator-owned local App
-  // reports requiresCloud=false and goes straight to its install flow.
-  const needsCloudFirst = appRequiresCloud && !cloudConnected;
   const eligibleLead = primaryMethod === "app" ? showApp : primaryMethod === "device" ? showSignIn : primaryMethod === "token";
   const lead = primary && primaryMethod && eligibleLead && can(primaryMethod) ? primaryMethod : null;
   const appRow = row(
     "app",
     "github",
     t.settings.github.methodApp,
-    needsCloudFirst ? t.settings.github.requiresCloud : t.settings.github.methodAppDesc,
-    needsCloudFirst ? onConnectCloud : onConnectApp,
+    t.settings.github.methodAppDesc,
+    onConnectApp,
   );
 
   // Every row is gated on the BACKEND's verdict. A method the resolver would
@@ -850,7 +837,7 @@ function MethodChooser(props: {
     <div className="space-y-3.5">
       <div className="space-y-2">
         <button
-          onClick={lead === "app" ? (needsCloudFirst ? onConnectCloud : onConnectApp) : lead === "token" ? onToken : onSignIn}
+          onClick={lead === "app" ? onConnectApp : lead === "token" ? onToken : onSignIn}
           disabled={connecting}
           className="inline-flex items-center gap-2 rounded-xl bg-foreground px-4 py-2 text-sm font-medium text-background transition-opacity hover:opacity-90 disabled:opacity-50"
         >
@@ -858,7 +845,7 @@ function MethodChooser(props: {
           {lead === "app" ? t.settings.github.methodApp : lead === "token" ? t.settings.github.usePat : t.settings.github.signIn}
         </button>
         <p className="text-xs text-muted-foreground leading-relaxed">
-          {lead === "app" ? (needsCloudFirst ? t.settings.github.requiresCloud : t.settings.github.methodAppDesc) : lead === "token" ? t.settings.github.methodTokenDesc : t.settings.github.signInDesc}
+          {lead === "app" ? t.settings.github.methodAppDesc : lead === "token" ? t.settings.github.methodTokenDesc : t.settings.github.signInDesc}
         </p>
       </div>
       {others.length > 0 && (

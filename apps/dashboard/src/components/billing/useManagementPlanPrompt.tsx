@@ -1,5 +1,6 @@
 "use client";
 
+import { useHostedServices } from "@/hooks/useHostedServices";
 import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/components/i18n-provider";
 import { Button } from "@/components/ui/button";
@@ -54,6 +55,7 @@ function PlanPrompt({ close, continueSetup }: { close: () => void; continueSetup
 
 /** Fetch pricing only after an Add action or an authoritative plan refusal. */
 export function useManagementPlanPrompt() {
+  const hosted = useHostedServices();
   const scope = useResourceScope();
   const [request, setRequest] = useState<{ scope: string; continueSetup?: () => void } | null>(
     null,
@@ -66,6 +68,7 @@ export function useManagementPlanPrompt() {
   }, [request, close]);
   function onRefusal(error: unknown) {
     if (
+      !hosted ||
       !(error instanceof ApiError) ||
       error.status !== 402 ||
       getApiErrorCode(error) !== "MANAGEMENT_PLAN_REQUIRED"
@@ -75,9 +78,9 @@ export function useManagementPlanPrompt() {
     return true;
   }
   return {
-    checkAdd: (continueSetup: () => void) => setRequest({ scope, continueSetup }),
+    checkAdd: (continueSetup: () => void) => hosted ? setRequest({ scope, continueSetup }) : continueSetup(),
     onRefusal,
-    dialog: request?.scope === scope && (
+    dialog: hosted && request?.scope === scope && (
       <PlanPrompt close={close} continueSetup={request.continueSetup ? continueSetup : undefined} />
     ),
   };

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ServerDetail } from "@repo/contracts";
 import { Icon } from "@repo/ui/icons";
 import { useI18n } from "@/components/i18n-provider";
-import { systemApi, type ServerInfo } from "@/lib/api/system";
+import type { ServerInfo } from "@/lib/api/system";
 import { useServerDestinations } from "@/hooks/useServerDestinations";
 import { useAddServerModal } from "@/components/servers/add-server-modal";
 import { ServerPicker } from "@/components/shared/ServerPicker";
@@ -100,23 +100,23 @@ export function useServerSelection({
 }: ServerSelectorProps, enabled = true) {
   const { selfHosted, deployMode } = usePlatform();
   const restrictedSource = migrationSource && !selfHosted;
-  const connectedOnly = selfHostedOnly || requiredCapability === "ssh" || restrictedSource || destinationKind === "server";
+  const local = selfHosted || deployMode === "desktop";
+  const connectedOnly = local || selfHostedOnly || requiredCapability === "ssh" || restrictedSource || destinationKind === "server";
   const requiresExplicitChoice = forDeployment && destinationKind === "server";
   const shouldUseSavedDefault = useSavedDefault && !requiresExplicitChoice;
   const { data, loading: destinationsLoading, error, refresh, contextKey, resourceKey } = useServerDestinations(enabled && !readOnly, restrictedSource ? "migration-source" : "deployment");
-  const [linking, setLinking] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [preference, setPreference] = useState<{ contextKey: string; serverId: string | null } | null>(null);
   const loadingPreference = shouldUseSavedDefault && !readOnly && preference?.contextKey !== contextKey;
-  const loading = destinationsLoading || loadingPreference || linking;
+  const loading = destinationsLoading || loadingPreference;
   const [internalId, setInternalId] = useState<string | null>(null);
   const autoSelected = useRef(false);
   const canAddServer = true;
   const openAddServer = useAddServerModal({
     connectedOnly,
     migrationSource: restrictedSource,
-    initialMode: destinationKind === "server" ? "connected" : destinationKind === "cloud" ? "managed" : undefined,
+    initialMode: connectedOnly ? "connected" : destinationKind === "cloud" ? "managed" : undefined,
   });
   const requestedId = value === undefined ? internalId : value;
   const selectedId = data?.servers.find(server => matchesServer(server, requestedId))?.id ?? requestedId;
@@ -124,42 +124,19 @@ export function useServerSelection({
   onSelectRef.current = onSelect;
   const selectionContext = useRef(resourceKey);
   selectionContext.current = resourceKey;
-  const selectionRequest = useRef(0);
 
   useEffect(() => {
     autoSelected.current = false;
     setInternalId(null);
     setActionError(null);
     setRemoving(false);
-    setLinking(false);
-    selectionRequest.current++;
   }, [resourceKey]);
 
-  async function selectServer(server: ServerDetail) {
+  function selectServer(server: ServerDetail) {
     autoSelected.current = true;
-    const owner = resourceKey;
-    const request = ++selectionRequest.current;
     setActionError(null);
-    try {
-      let selected = option(server);
-      if (selfHosted && forDeployment && server.source === "cloud") {
-        // Choosing an execution destination is the existing verified link
-        // action. Browsing the Cloud inventory never creates this capability.
-        setLinking(true);
-        const link = await systemApi.connectManagedServer({ serverId: server.id });
-        if (selectionContext.current !== owner || request !== selectionRequest.current) return;
-        selected = option({ ...server, id: link.serverId, source: "local", managed: link,
-          cloudReference: { serverId: server.id, workspaceId: server.managed!.id } });
-        refresh();
-      }
-      if (selectionContext.current !== owner || request !== selectionRequest.current) return;
-      setInternalId(selected.id);
-      onSelectRef.current(selected);
-    } catch (error) {
-      if (selectionContext.current === owner && request === selectionRequest.current) setActionError(getApiErrorMessage(error));
-    } finally {
-      if (selectionContext.current === owner && request === selectionRequest.current) setLinking(false);
-    }
+    setInternalId(server.id);
+    onSelectRef.current(option(server));
   }
 
   useEffect(() => {
@@ -169,13 +146,15 @@ export function useServerSelection({
       (settings) => { if (active) setPreference({ contextKey, serverId: settings.defaultServerId }); },
       (diagnosticFailure) => {
         observeCaughtError(diagnosticFailure, "dashboard/components/shared/ServerSelector");
- if (active) setPreference({ contextKey, serverId: null }); },
+        if (active) setPreference({ contextKey, serverId: null });
+      },
     );
     return () => { active = false; };
   }, [enabled, readOnly, shouldUseSavedDefault, contextKey]);
 
   const rows = sortForGpu(data?.servers ?? [], needsGpu).filter((server) => {
-    if (destinationKind === "cloud" && !server.managed) return false;
+    if (local && (server.managed || server.source === "cloud" || server.connection === "oblien")) return false;
+    if (!local && destinationKind === "cloud" && !server.managed) return false;
     if (destinationKind === "server" && server.managed) return false;
     if (selfHostedOnly && server.managed) return false;
     if (!restrictedSource && requiredCapability && !server.capabilities?.[requiredCapability]) return false;
@@ -189,7 +168,7 @@ export function useServerSelection({
   });
   const ids = rows.map((row) => row.id).join(",");
   const automaticCloud =
-    destinationKind !== "server" && !selfHostedOnly && !selfHosted && forDeployment &&
+    destinationKind !== "server" && !selfHostedOnly && !local && forDeployment &&
     (destinationKind === "cloud" ? rows.length === 0 : data?.servers.length === 0) && !selectedId;
   useEffect(() => {
     // Reopening the selector can reveal a space created by the last upload.
@@ -220,7 +199,7 @@ export function useServerSelection({
         ?? defaults.find(row => row.id === remembered)
         ?? (shouldUseSavedDefault ? defaults.find(row => deployMode === "desktop" && !DESKTOP_LOCAL_DEPLOY_ENABLED ? !row.isLocal : row.isLocal) : undefined)
         ?? defaults[0]!;
-      void selectServer(preferred);
+      selectServer(preferred);
     }
   }, [ids, enabled, disabled, readOnly, loading, error, selectedId, autoSelectFirst, value, contextKey, automaticCloud, shouldUseSavedDefault, preference, deployMode, requiresExplicitChoice]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -249,7 +228,7 @@ export function useServerSelection({
   }
   const select = (id: string) => {
     const server = rows.find((row) => row.id === id);
-    if (server) void selectServer(server);
+    if (server) selectServer(server);
   };
   const removeSource = async () => {
     if (!restrictedSource || !selectedId || removing) return;

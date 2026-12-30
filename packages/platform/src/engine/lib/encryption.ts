@@ -1,7 +1,8 @@
 /** API process composition over the shared encryption implementation. */
 import { createEncryption, type Encryption } from "@repo/platform";
+import { envSecretValues, isSecretEnvEntry } from "@repo/core";
 import { env } from "../config/env";
-import { isVaultRef, repos, resolveVaultRef, resolveVaultEnvMap as readVaultEnv, type Deployment } from "@repo/db";
+import { isVaultRef, repos, resolveVaultRef, resolveVaultEnvMap as readVaultEnv, type Deployment, type Service } from "@repo/db";
 import type { BuildLogger } from "@repo/adapters";
 import type { DeploymentConfigSnapshot } from "../modules/deployments/build.service";
 export { encryptWithKey, decryptWithKey, encryptBytesWithKey, decryptBytesWithKey } from "@repo/platform";
@@ -28,29 +29,46 @@ export async function resolveVaultEnvMap(values: Record<string, string>, logger?
   return resolved;
 }
 
-/** Read every scope in one query. A service and its project can use the same
- * variable name with different values, so never merge their maps by key. */
-export async function deploymentLogSecrets(dep: Deployment): Promise<string[]> {
+export type LogService = Pick<Service, "name"> & Partial<Pick<Service, "environment" | "buildArgs">>;
+
+/** A build already owns a decrypted snapshot and resolves Vault once per logger.
+ * Historical log reads recover these values from the deployment instead. */
+export async function deploymentLogSecrets(
+  dep: Deployment,
+  { buildEnv, services = [] }: { buildEnv?: Record<string, string>; services?: LogService[] } = {},
+): Promise<string[]> {
   const values = new Set<string>();
-  function collect(encrypted: Record<string, string>) {
-    for (const value of Object.values(decryptEnvMap(encrypted))) values.add(value);
-  }
+  const snapshot = dep.meta as DeploymentConfigSnapshot | null;
+  const declared = snapshot?.logSecretKeys;
+  const projectSecrets = new Set(Array.isArray(declared?.project) ? declared.project : []);
   try {
-    if (dep.envVars) collect(dep.envVars as Record<string, string>);
-  } catch {
-    // diagnostics-ignore: a retired encryption key must not disable pattern redaction.
-  }
-  try {
-    const rows = await repos.project.listEnvVars(dep.projectId, dep.environment);
-    collect(Object.fromEntries(rows.filter(row => !row.externalSecret).map((row, i) => [i, row.value])));
+    // A service override can share a project key but have a different flag or
+    // value. Keep the row index through decryption, including skipped errors.
+    const rows = (await repos.project.listEnvVars(dep.projectId, dep.environment))
+      .filter(row => !row.externalSecret);
+    const decrypted = decryptEnvMap(Object.fromEntries(rows.map((row, i) => [i, row.value])));
+    rows.forEach((row, i) => {
+      if (row.isSecret && !row.serviceId) projectSecrets.add(row.key);
+      const value = decrypted[i];
+      if (value && (row.isSecret || (!row.serviceId && projectSecrets.has(row.key)) || isSecretEnvEntry(row.key, value)))
+        values.add(value);
+    });
   } catch {
     // diagnostics-ignore: retain snapshot and pattern protection if live values are unavailable.
   }
-  const services = (dep.meta as DeploymentConfigSnapshot | null)?.composeServices ?? [];
-  for (const service of services) {
-    for (const value of [...Object.values(service.environment ?? {}), ...Object.values(service.buildArgs ?? {})])
-      if (typeof value === "string") values.add(value);
+  try {
+    const env = buildEnv ?? decryptEnvMap((dep.envVars ?? {}) as Record<string, string>);
+    for (const value of envSecretValues(env, projectSecrets)) values.add(value);
+  } catch {
+    // diagnostics-ignore: a retired encryption key must not disable pattern redaction.
   }
+  for (const service of [...(snapshot?.composeServices ?? []), ...services]) {
+    const names = declared?.services?.[service.name];
+    const secretKeys = Array.isArray(names) ? new Set(names) : undefined;
+    for (const value of envSecretValues(service.environment, secretKeys)) values.add(value);
+    for (const value of envSecretValues(service.buildArgs)) values.add(value);
+  }
+  if (buildEnv) return [...values];
   // shortcut: only current Vault values are available, pin KV versions if historic logs must survive rotation.
   await Promise.all([...values].filter(isVaultRef).map(async ref => {
     try {

@@ -1,5 +1,6 @@
 import { ENV_MASK } from "./constants";
 import { SecretValues } from "./diagnostics/secret-values";
+import { looksLikeSecretKey } from "./secret-keys";
 import { REDACTED_CREDENTIAL as MASK } from "./url-credentials";
 
 const PRIVATE_KEY =
@@ -17,6 +18,41 @@ function scrub(text: string) {
   return patterns(text.replace(PRIVATE_KEY, MASK));
 }
 
+function envValue(entry: unknown) {
+  return entry && typeof entry === "object" && "value" in entry ? entry.value : entry;
+}
+
+// Log and release history must also cover embedded names and access key IDs.
+// AUTH_MODE describes the authentication scheme (e.g. "api_key").
+const CREDENTIAL_NAME = /token|^access$|access[_-]?key|(?:database|redis)[_-]?url|auth(?![_-]?mode$)/i;
+
+export function isSecretEnvEntry(key: string, entry: unknown): boolean {
+  if (looksLikeSecretKey(key) || CREDENTIAL_NAME.test(key)) return true;
+  if (entry && typeof entry === "object" && (
+    ("secret" in entry && entry.secret === true) || ("isSecret" in entry && entry.isSecret === true)
+  )) return true;
+  const value = envValue(entry);
+  // Even the shortest syntax match ("sk-x") needs four characters. Explicit
+  // secrets above, including single digits, never pass through this guard.
+  return typeof value === "string" && value.length >= 4 &&
+    (value.includes("vault://") || scrub(value) !== value);
+}
+
+/** Classify before dropping names and flags. SecretValues takes confirmed
+ * literals only and must keep matching short, explicitly protected values. */
+export function envSecretValues(
+  env: Readonly<Record<string, unknown>> | null | undefined,
+  secretKeys?: ReadonlySet<string>,
+): string[] {
+  const values: string[] = [];
+  for (const [key, entry] of Object.entries(env ?? {})) {
+    const value = envValue(entry);
+    if (typeof value === "string" && value && (secretKeys?.has(key) || isSecretEnvEntry(key, entry)))
+      values.push(value);
+  }
+  return values;
+}
+
 // Match syntax before literals: even a known value of "1" must not break the
 // enc1: prefix. A compound literal may itself contain a scrubbed credential.
 function literalMatcher(values: readonly string[]) {
@@ -24,6 +60,7 @@ function literalMatcher(values: readonly string[]) {
 }
 
 export function redactSecrets(text: string, knownSecrets: readonly string[] = []): string {
+  if (!knownSecrets.length) return scrub(text);
   return literalMatcher(knownSecrets).redact(scrub(text));
 }
 
@@ -45,10 +82,9 @@ for (const marker of [
   "dsa_live_",
   "sk-",
   "enc1:",
-  "akia",
-  "eyj",
-  "bearer ",
-  "-----begin ",
+  "AKIA",
+  "eyJ",
+  "-----BEGIN ",
 ]) {
   for (let i = 1; i < marker.length; i++) prefixes.add(marker.slice(0, i));
 }
@@ -56,18 +92,34 @@ for (const marker of [
 function pendingStart(text: string) {
   for (const match of text.matchAll(CANDIDATE))
     if (match.index + match[0].length === text.length) return match.index;
-  const suffix = text.slice(-10).toLowerCase();
-  for (let i = 0; i < suffix.length; i++)
-    if (prefixes.has(suffix.slice(i))) {
-      const start = text.length - suffix.length + i;
-      if (start && /^[sb]/.test(suffix.slice(i)) && /\w/.test(text[start - 1])) continue;
-      return start;
-    }
+  // Only Bearer is case-insensitive. Holding an uppercase "O" for opsh_pat_
+  // changes ordinary build output boundaries (for example DNS errors).
+  const suffix = text.slice(-10);
+  for (let i = 0; i < suffix.length; i++) {
+    const fragment = suffix.slice(i);
+    const bearer = "bearer".startsWith(fragment.toLowerCase());
+    if (!bearer && !prefixes.has(fragment)) continue;
+    const start = text.length - fragment.length;
+    if (start && (bearer || fragment.startsWith("s")) && /\w/.test(text[start - 1])) continue;
+    return start;
+  }
   return text.length;
 }
 
+/** Compile once per logger and keep independent state for each output stream. */
+export function createSecretRedactor(knownSecrets: readonly string[] = []) {
+  const literals = literalMatcher(knownSecrets);
+  return {
+    redact: (text: string) => literals.redact(scrub(text)),
+    stream: () => secretStream(literals.stream()),
+  };
+}
+
 export function createSecretStreamRedactor(knownSecrets: readonly string[] = []) {
-  const literals = literalMatcher(knownSecrets).stream();
+  return createSecretRedactor(knownSecrets).stream();
+}
+
+function secretStream(literals: ReturnType<SecretValues["stream"]>) {
   let pending = "";
   let keyTail: string | undefined;
   let discarding = false;
@@ -106,6 +158,7 @@ export function createSecretStreamRedactor(knownSecrets: readonly string[] = [])
 
 const SECRET_KEY =
   /(?:^|[_-])(?:password|passwd|secret|token|api[_-]?key|private[_-]?key|secret[_-]?access[_-]?key|authorization)$/i;
+const ENV_MAPS = new Set(["env", "envVars", "environment", "buildArgs"]);
 
 export function redactSecretsDeep(
   value: unknown,
@@ -115,7 +168,7 @@ export function redactSecretsDeep(
   const literals = literalMatcher(knownSecrets);
   const seen = new WeakSet<object>();
   const mask = opts.maskValue ?? ENV_MASK;
-  function visit(item: unknown, depth: number): unknown {
+  function visit(item: unknown, depth: number, envMap = false): unknown {
     if (typeof item === "string") return literals.redact(scrub(item));
     if (!item || typeof item !== "object") return item;
     if (depth >= 32 || seen.has(item)) return mask;
@@ -124,20 +177,18 @@ export function redactSecretsDeep(
       ? item.map((child) => visit(child, depth + 1))
       : Object.fromEntries(
           Object.entries(item).map(([key, child]) => {
-            // The migration confirmation is required for the next MCP call.
-            const isSecret =
-              opts.maskSecretKeys !== false &&
-              key !== "confirmationToken" &&
-              SECRET_KEY.test(key.replace(/([a-z0-9])([A-Z])/g, "$1_$2"));
+            // Keep the broader env rules local to variable maps and rows.
+            // MCP metadata such as tokenType and confirmationToken must survive.
             if (
-              isSecret &&
-              typeof child === "string" &&
-              child &&
-              child !== MASK &&
-              child !== ENV_MASK
+              opts.maskSecretKeys !== false &&
+              child !== "" && child !== MASK && child !== ENV_MASK && child !== "[redacted]" &&
+              ((envMap && isSecretEnvEntry(key, child)) ||
+                (key === "value" && "key" in item && typeof item.key === "string" && isSecretEnvEntry(item.key, item)) ||
+                (typeof child === "string" && key !== "confirmationToken" &&
+                  SECRET_KEY.test(key.replace(/([a-z0-9])([A-Z])/g, "$1_$2"))))
             )
               return [key, mask];
-            return [key, visit(child, depth + 1)];
+            return [key, visit(child, depth + 1, ENV_MAPS.has(key))];
           }),
         );
     seen.delete(item);

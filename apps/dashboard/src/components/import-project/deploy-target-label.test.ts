@@ -20,7 +20,7 @@ describe("build location", () => {
     const html = renderToStaticMarkup(createElement(DeployTargetValue, { config }));
     expect(html).toContain(label);
     expect(html).toContain("cloudflare.svg");
-    expect(describeBuildStrategy(config, baseDictionary)).toBe("OpenShip · Docker");
+    expect(describeBuildStrategy(config, baseDictionary)).toBe("Dify Apps · Docker");
   });
   it.each([["static", "S3 + CloudFront"], ["node", "AWS Lambda"], ["compose", "ECS Fargate"]] as const)("shows the recorded %s AWS target and provider logo", (kind, label) => {
     const config = { deployTarget: "aws", buildStrategy: "local", awsRelease: { kind, credentialId: "account", region: "eu-west-1" } };

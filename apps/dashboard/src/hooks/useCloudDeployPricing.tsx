@@ -1,5 +1,6 @@
 "use client";
 
+import { useHostedServices } from "@/hooks/useHostedServices";
 import { useCallback, useEffect, useRef } from "react";
 import { useModal } from "@/context/ModalContext";
 import { CloudDeployPlanModal } from "@/components/billing/CloudDeployPlanModal";
@@ -11,6 +12,7 @@ import { ServerCapacityRecovery } from "@/components/servers/managed/ServerCapac
  * effects or Save. Reading billing first would incorrectly require billing:read
  * permission from every person who is otherwise allowed to deploy. */
 export function useCloudDeployPricing(selectedWorkspaceId?: string | null) {
+  const hosted = useHostedServices();
   const { showModal, hideModal } = useModal();
   const openModal = useRef<string | null>(null);
 
@@ -20,6 +22,7 @@ export function useCloudDeployPricing(selectedWorkspaceId?: string | null) {
   }, [hideModal]);
 
   return useCallback((error: unknown, onRetry?: () => Promise<unknown>): boolean => {
+    if (!hosted) return false;
     const restriction = cloudDeployRestriction(error);
     const capacity = cloudCapacityRestriction(error);
     const body = error instanceof ApiError ? error.body as { workspaceId?: unknown; code?: unknown; error?: unknown } | null : null;
@@ -56,5 +59,5 @@ export function useCloudDeployPricing(selectedWorkspaceId?: string | null) {
     });
     openModal.current = id;
     return true;
-  }, [showModal, hideModal, selectedWorkspaceId]);
+  }, [hosted, showModal, hideModal, selectedWorkspaceId]);
 }

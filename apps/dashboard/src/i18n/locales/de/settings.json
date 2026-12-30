@@ -139,8 +139,8 @@
     "manageOnGithub": "Auf GitHub verwalten",
     "disconnect": "Trennen",
     "disconnectTitle": "{label} trennen",
-    "disconnectAppLabel": "OpenShip GitHub-App",
-    "disconnectAppBody": "Dadurch wird der OpenShip-OAuth-Kontoeintrag entfernt. Die Installation der GitHub-App bleibt bestehen, bis du sie auf GitHub deinstallierst.",
+    "disconnectAppLabel": "Dify Apps GitHub-App",
+    "disconnectAppBody": "Dadurch wird der Dify Apps-OAuth-Kontoeintrag entfernt. Die Installation der GitHub-App bleibt bestehen, bis du sie auf GitHub deinstallierst.",
     "cloudExplainer": "Die OpenShip GitHub-App gehört openship.io. Verbinde deine Instanz mit OpenShip Cloud, um scoped Installations-Tokens zum Klonen privater Repos zu verwenden (funktioniert für lokale UND entfernte Deployments).",
     "connectCloud": "OpenShip Cloud verbinden",
     "noCloudTitle": "Private Repos ohne Cloud klonen",
@@ -161,8 +161,8 @@
       "usedForDeploys": "Für Deployments verwendet",
       "usedForDeploysTitle": "Keine Cloud-Verbindung — die gh CLI ist derzeit die primäre Quelle für alles",
       "activeWarnStrong": "Die gh CLI ist die aktive Quelle.",
-      "activeWarnRest": "Deployments auf entfernte Server werden abgelehnt — verbinde die OpenShip-App oder lege ein projektspezifisches Klon-Token fest, um auf entfernte Ziele zu deployen.",
-      "primaryNotePrefix": "Die OpenShip-App ist die primäre Quelle. Die gh CLI springt ein für",
+      "activeWarnRest": "Deployments auf entfernte Server werden abgelehnt — verbinde die Dify Apps-App oder lege ein projektspezifisches Klon-Token fest, um auf entfernte Ziele zu deployen.",
+      "primaryNotePrefix": "Die Dify Apps-App ist die primäre Quelle. Die gh CLI springt ein für",
       "primaryNoteStrong": "lokale Builds",
       "primaryNoteSuffix": "bei Repos außerhalb deiner App-Installationen.",
       "optionalPrefix": "Optional. Führe",
@@ -178,7 +178,7 @@
       "forwardOnNote": "Weiterleitung ist aktiv — gh CLI authentifiziert auch Klonvorgänge auf Remote-Servern. Ihre Identität wird pro Klonvorgang über SSH getunnelt; auf dem Server wird nichts gespeichert.",
       "forwardOffHint": "Vorerst nur lokale Builds. Aktivieren Sie „Meine Git-Identität an Build-Server weiterleiten“, um gh CLI auch für Deployments auf Remote-Servern zu nutzen.",
       "manageForward": "Weiterleitung verwalten",
-      "disconnectBody": "OpenShip entfernt diese Zugangsdaten von dieser Instanz und verwendet sie nicht mehr für Klonvorgänge. Sie bleiben bei GitHub gültig, bis Sie sie dort widerrufen. Sie können sich jederzeit wieder verbinden.",
+      "disconnectBody": "Dify Apps entfernt diese Zugangsdaten von dieser Instanz und verwendet sie nicht mehr für Klonvorgänge. Sie bleiben bei GitHub gültig, bis Sie sie dort widerrufen. Sie können sich jederzeit wieder verbinden.",
       "recheck": "Erneut prüfen"
     },
     "replaceToken": "GitHub-Token ersetzen",
@@ -186,7 +186,7 @@
     "tokenEditorDescription": "Verwende einen persönlichen GitHub-Zugriffstoken, um Repositories zu durchsuchen und auf dieser Instanz zu bauen.",
     "methodTokenDesc": "Verwende einen GitHub-Token zum Durchsuchen von Repositories und für lokale Builds.",
     "activeVia": "Verbunden über {method}",
-    "pickMethod": "Wählen Sie, wie OpenShip auf Ihre Repositories zugreift.",
+    "pickMethod": "Wählen Sie, wie Dify Apps auf Ihre Repositories zugreift.",
     "methodDevice": "GitHub-Anmeldung",
     "methodApp": "GitHub-App",
     "methodAppDesc": "Eingeschränkte, kurzlebige Installations-Token für lokale und Remote-Deployments.",
@@ -206,11 +206,11 @@
     "methodHostCli": "gh CLI auf diesem Host",
     "manageTokensOnGithub": "Token auf GitHub verwalten",
     "manageAccessOnGithub": "Zugriff auf GitHub verwalten",
-    "disconnectScopeNote": "Trennen entfernt diese Zugangsdaten aus OpenShip und stoppt deren Verwendung für Klonvorgänge. Sie bleiben bei GitHub gültig, bis Sie sie dort widerrufen.",
+    "disconnectScopeNote": "Trennen entfernt diese Zugangsdaten aus Dify Apps und stoppt deren Verwendung für Klonvorgänge. Sie bleiben bei GitHub gültig, bis Sie sie dort widerrufen.",
     "credentialRejected": "GitHub hat die gespeicherte Methode {method} abgelehnt.",
     "credentialRejectedImpact": "Sie wurde widerrufen, ist abgelaufen oder hat eine erforderliche Berechtigung verloren. Deployments, die damit klonen, schlagen fehl, bis Sie sich unten erneut verbinden.",
     "credentialUnreachable": "GitHub konnte mit {method} nicht erreicht werden.",
-    "credentialUnreachableImpact": "Dies ist meist ein Netzwerkproblem und keine ungültige Zugangsberechtigung — OpenShip verwendet sie weiterhin. Ein erneutes Verbinden hilft nicht, wenn GitHub unerreichbar ist.",
+    "credentialUnreachableImpact": "Dies ist meist ein Netzwerkproblem und keine ungültige Zugangsberechtigung — Dify Apps verwendet sie weiterhin. Ein erneutes Verbinden hilft nicht, wenn GitHub unerreichbar ist.",
     "credentialCheckedAt": "Zuletzt geprüft: {time}"
   },
   "deployDefaults": {
@@ -227,13 +227,13 @@
         "desc": "Ein konfigurierter SSH-Server"
       },
       "cloud": {
-        "label": "OpenShip Cloud",
+        "label": "Verwaltete Cloud",
         "desc": "Verwaltete Cloud-Infrastruktur"
       }
     },
     "labelFor": {
       "yourServer": "dein Server",
-      "cloud": "OpenShip Cloud"
+      "cloud": "Verwaltete Cloud"
     },
     "toast": {
       "pickServer": "Wähle zuerst einen Server aus",
@@ -269,10 +269,10 @@
   "githubSources": {
     "title": "Selbst gehostete GitHub-Apps",
     "description": "Verwalte die GitHub-Verbindung dieser Instanz mit verschlüsselten App-Zugangsdaten, direkten Webhooks und kurzlebigen Installationstokens.",
-    "publicUrlRequired": "Konfiguriere zuerst eine öffentliche HTTPS-URL für diese OpenShip-Instanz. GitHub muss den Einrichtungs-Callback und den Webhook erreichen können.",
+    "publicUrlRequired": "Konfiguriere zuerst eine öffentliche HTTPS-URL für diese Dify Apps-Instanz. GitHub muss den Einrichtungs-Callback und den Webhook erreichen können.",
     "createWithGithub": "Mit GitHub erstellen",
     "registerExisting": "Vorhandene App registrieren",
-    "manifestHelp": "OpenShip sendet ein App-Manifest mit minimalen Berechtigungen an GitHub. GitHub erstellt die App, gibt die Zugangsdaten einmalig zurück und öffnet danach die Repository-Installation.",
+    "manifestHelp": "Dify Apps sendet ein App-Manifest mit minimalen Berechtigungen an GitHub. GitHub erstellt die App, gibt die Zugangsdaten einmalig zurück und öffnet danach die Repository-Installation.",
     "nameLabel": "Quellenname",
     "namePlaceholder": "GitHub für Acme",
     "continueOnGithub": "Auf GitHub fortfahren",
@@ -290,9 +290,9 @@
     "makeDefault": "Als Standard festlegen",
     "manage": "Auf GitHub verwalten",
     "delete": "Löschen",
-    "confirmDelete": "{name} aus OpenShip löschen? Lokale Zugangsdaten und Installationsbindungen werden entfernt; die App bleibt auf GitHub installiert, bis du sie dort deinstallierst.",
+    "confirmDelete": "{name} aus Dify Apps löschen? Lokale Zugangsdaten und Installationsbindungen werden entfernt; die App bleibt auf GitHub installiert, bis du sie dort deinstallierst.",
     "editHelp": "Lass geheime Felder leer, um die bereits verschlüsselt gespeicherten Werte zu behalten.",
-    "manualHelp": "Gib die Zugangsdaten einer vorhandenen GitHub-App ein. OpenShip prüft den privaten Schlüssel vor dem Speichern.",
+    "manualHelp": "Gib die Zugangsdaten einer vorhandenen GitHub-App ein. Dify Apps prüft den privaten Schlüssel vor dem Speichern.",
     "appIdLabel": "App-Kennung",
     "clientIdLabel": "Client-Kennung",
     "clientSecretLabel": "Client-Geheimnis",
@@ -428,11 +428,11 @@
   },
   "mcp": {
     "title": "MCP",
-    "description": "Verbinde KI-Agenten über das Model Context Protocol mit deiner OpenShip-API.",
+    "description": "Verbinde KI-Agenten über das Model Context Protocol mit deiner Dify Apps-API.",
     "loading": "Wird geladen…",
     "connectAnother": "Weiteren Client verbinden",
     "bannerStrong": "Füge den untenstehenden Endpunkt in deinen MCP-Client ein",
-    "bannerRest": "(Claude, Cursor, …) — es öffnet sich ein Browserfenster, in dem du den Zugriff genehmigst und auswählst, worauf der Client zugreifen darf. Kein Token zum Kopieren. OpenShip ist ein standardkonformer OAuth-2.1-MCP-Server.",
+    "bannerRest": "(Claude, Cursor, …) — es öffnet sich ein Browserfenster, in dem du den Zugriff genehmigst und auswählst, worauf der Client zugreifen darf. Kein Token zum Kopieren. Dify Apps ist ein standardkonformer OAuth-2.1-MCP-Server.",
     "addToClient": "Zu deinem Client hinzufügen",
     "install": "Installieren",
     "endpoint": "Endpunkt",
@@ -572,13 +572,13 @@
     },
     "reachability": {
       "description": "Teammitglieder benötigen eine öffentliche URL, um diesen Workspace zu erreichen.",
-      "notInstalledTitle": "OpenShip eine öffentliche Adresse geben",
-      "notInstalledBody": "OpenShip ist noch nicht mit einer öffentlichen URL eingerichtet. Stellen Sie es mit einer öffentlichen Adresse bereit (z. B. `openship up --public-url …`) und fügen Sie hier eine Domain hinzu, damit Teammitglieder darauf zugreifen können.",
-      "noDomainTitle": "Domain zu OpenShip hinzufügen",
-      "noDomainBody": "Fügen Sie der OpenShip-App eine Domain hinzu, damit Teammitglieder diesen Workspace erreichen können — Einladungen werden automatisch aktiviert, sobald sie online ist.",
+      "notInstalledTitle": "Dify Apps eine öffentliche Adresse geben",
+      "notInstalledBody": "Dify Apps ist noch nicht mit einer öffentlichen URL eingerichtet. Stellen Sie es mit einer öffentlichen Adresse bereit (z. B. `openship up --public-url …`) und fügen Sie hier eine Domain hinzu, damit Teammitglieder darauf zugreifen können.",
+      "noDomainTitle": "Domain zu Dify Apps hinzufügen",
+      "noDomainBody": "Fügen Sie der Dify Apps-App eine Domain hinzu, damit Teammitglieder diesen Workspace erreichen können — Einladungen werden automatisch aktiviert, sobald sie online ist.",
       "addDomain": "Domain hinzufügen",
       "pendingTitle": "Domain-Einrichtung abschließen",
-      "pendingBody": "Ihre OpenShip-Domain wartet auf Verifizierung (DNS / SSL). Einladungen werden aktiviert, sobald sie live ist.",
+      "pendingBody": "Ihre Dify Apps-Domain wartet auf Verifizierung (DNS / SSL). Einladungen werden aktiviert, sobald sie live ist.",
       "viewDomain": "Domain anzeigen"
     }
   },
@@ -635,7 +635,7 @@
   "teamWorkspace": {
     "title": "Team-Arbeitsbereich",
     "description": "Versetze diese Instanz in den Mehrbenutzermodus.",
-    "body": "Derzeit ist diese Instanz für einen einzelnen Benutzer — nur du kannst dich anmelden. Wenn du bereit bist, Teammitglieder hinzuzufügen, migriere das Deployment an einen gemeinsamen Ort: deinen eigenen Server, OpenShip Cloud oder mache diesen Rechner über einen Tunnel erreichbar.",
+    "body": "Derzeit ist diese Instanz für einen einzelnen Benutzer — nur du kannst dich anmelden. Wenn du bereit bist, Teammitglieder hinzuzufügen, migriere das Deployment an einen gemeinsamen Ort: deinen eigenen Server, Verwaltete Cloud oder mache diesen Rechner über einen Tunnel erreichbar.",
     "currentMode": "Aktueller Modus",
     "singleUserLocal": "Einzelbenutzer (lokal)",
     "migrate": "Migrieren",
@@ -688,7 +688,7 @@
       "title": "Instanzstandort",
       "thisDesktop": "Dieser Computer",
       "thisServer": "Dieser Server",
-      "desktopHint": "Verbinde dich mit einer bestehenden Instanz oder verschiebe OpenShip auf einen Server, damit es online bleibt.",
+      "desktopHint": "Verbinde dich mit einer bestehenden Instanz oder verschiebe Dify Apps auf einen Server, damit es online bleibt.",
       "serverHint": "Jobs, Webhooks und Teamzugriff werden hier verwaltet.",
       "remoteHint": "Du verwendest die aktuellen Daten der entfernten Instanz.",
       "retiredHint": "Dieser Server verwaltet keine Projekte mehr. Verschiebe eine Instanz hierher, um ihn wieder zu nutzen.",
@@ -703,7 +703,7 @@
       "receiveInstance": "Eine Instanz hierher verschieben",
       "disconnect": "Zur lokalen Instanz zurückkehren",
       "moreOptions": "Weitere Instanzoptionen",
-      "memberTitle": "OpenShip über Desktop nutzen",
+      "memberTitle": "Dify Apps über Desktop nutzen",
       "memberHint": "Verbinde Desktop mit denselben Zugriffsrechten wie hier.",
       "loading": "Instanz wird geladen…",
       "sendHint": "Erstelle einen Umzugscode und wähle dann unter Weitere Optionen in den Instanzeinstellungen von Desktop „{action}“. Die Verwaltung bleibt hier, bis Desktop die Übergabe abschließt.",
@@ -716,9 +716,9 @@
       "pairHint": "Nutze deinen anderen Desktop mit den aktuellen Daten dieser Instanz und deinen bestehenden Berechtigungen. Es werden keine Daten verschoben.",
       "pairOwnDevice": "Dieser Code meldet dich mit deinem Konto an. Lade andere Personen über Team ein.",
       "teamAccessTitle": "Teameinladungen aktivieren",
-      "teamAccessHint": "Teameinladungen benötigen eine erreichbare Instanz. Gib OpenShip eine öffentliche Adresse oder verschiebe es auf einen ständig verfügbaren Server.",
+      "teamAccessHint": "Teameinladungen benötigen eine erreichbare Instanz. Gib Dify Apps eine öffentliche Adresse oder verschiebe es auf einen ständig verfügbaren Server.",
       "adminRequired": "Bitte deinen Instanzadministrator, dies einzurichten.",
-      "webhookAccessHint": "GitHub benötigt eine erreichbare OpenShip-API, um Deployment-Ereignisse zu senden. Verschiebe diese Instanz auf einen ständig verfügbaren Server oder gib ihrer API eine öffentliche Adresse."
+      "webhookAccessHint": "GitHub benötigt eine erreichbare Dify Apps-API, um Deployment-Ereignisse zu senden. Verschiebe diese Instanz auf einen ständig verfügbaren Server oder gib ihrer API eine öffentliche Adresse."
     },
     "transfer": {
       "installOnServer": "Neuinstallation",
@@ -746,7 +746,7 @@
     "descCloud": "Cloud",
     "descSelfHosted": "Selbst gehostet",
     "typeDesktop": "Desktop",
-    "typeCloud": "OpenShip Cloud",
+    "typeCloud": "Verwaltete Cloud",
     "typeSelfHosted": "Selbst gehostet",
     "deployMode": "Deploy-Modus: {mode}",
     "authNone": "Zero Auth",
@@ -775,7 +775,7 @@
       "invitationHint": "Deine lokale Instanz pausiert während der Verbindung. Es werden keine Daten verschoben."
     },
     "recovery": {
-      "title": "Ihre OpenShip-Instanz",
+      "title": "Ihre Dify Apps-Instanz",
       "subtitle": "Schließen Sie den Umzug ab oder verbinden Sie sich erneut, um Ihre Projekte weiter zu verwalten.",
       "checkConnection": "Verbindung prüfen",
       "signInRemote": "An Remote-Instanz anmelden"
@@ -783,7 +783,7 @@
   },
   "upgradeAuth": {
     "title": "Passwort hinzufügen",
-    "description": "Lege E-Mail und Passwort fest, um den Zugang zu OpenShip zu schützen. Projekte und Verlauf bleiben erhalten.",
+    "description": "Lege E-Mail und Passwort fest, um den Zugang zu Dify Apps zu schützen. Projekte und Verlauf bleiben erhalten.",
     "close": "Schließen",
     "name": "Name",
     "namePlaceholder": "Erika Mustermann",
@@ -1066,7 +1066,7 @@
       },
       "security.advisory": {
         "label": "Sicherheitshinweise",
-        "description": "Ein Sicherheitshinweis betrifft OpenShip oder einen bereitgestellten Dienst. Enthält Ursache und verfügbares Update."
+        "description": "Ein Sicherheitshinweis betrifft Dify Apps oder einen bereitgestellten Dienst. Enthält Ursache und verfügbares Update."
       }
     }
   },
@@ -1324,9 +1324,9 @@
   },
   "updates": {
     "title": "Updates",
-    "description": "Wie OpenShip nach neuen Releases sucht und sie anwendet",
+    "description": "Wie Dify Apps nach neuen Releases sucht und sie anwendet",
     "checking": "Nach Updates wird gesucht…",
-    "available": "OpenShip {version} ist verfügbar",
+    "available": "Dify Apps {version} ist verfügbar",
     "upToDate": "Du verwendest die neueste Version",
     "current": "Aktuell: {version}",
     "rerunToUpdate": " · führe deine Installation erneut aus, um zu aktualisieren",
@@ -1339,12 +1339,12 @@
     "viewChangelog": "Changelog & Releases anzeigen",
     "securityTitle": "Wie Update-Prüfungen funktionieren",
     "securityDescription": "Volle Transparenz darüber, was mit deiner Installation kommuniziert",
-    "security1": "OpenShip sucht nach Updates und Sicherheitshinweisen",
+    "security1": "Dify Apps sucht nach Updates und Sicherheitshinweisen",
     "securityOnlyGithub": "nur aus den öffentlichen GitHub-Releases",
-    "security2": "des Open-Source-Repositorys (",
-    "security3": "). Es",
+    "security2": "des Open-Source-Repositorys",
+    "security3": ". Es",
     "securityPulls": "zieht",
-    "security4": "diese Daten nur — kein Drittanbieterdienst und kein von OpenShip betriebener Server kann Updates oder Signale an deine Installation senden. Hinweise sind an jedes Release gebunden, sodass unveröffentlichte Änderungen dich nie erreichen. Kritische Sicherheitshinweise werden immer einmal angezeigt; alles andere richtet sich nach dem obigen Schalter."
+    "security4": "diese Daten nur — kein Drittanbieterdienst und kein von Dify Apps betriebener Server kann Updates oder Signale an deine Installation senden. Hinweise sind an jedes Release gebunden, sodass unveröffentlichte Änderungen dich nie erreichen. Kritische Sicherheitshinweise werden immer einmal angezeigt; alles andere richtet sich nach dem obigen Schalter."
   },
   "infrastructure": {
     "title": "Plattformkomponenten",
@@ -1360,8 +1360,8 @@
     "allHealthy": "Alle Plattform-Komponenten sind aktuell",
     "manageLink": "In Server verwalten",
     "hostControlLabel": "Auf diesem Rechner bereitstellen",
-    "hostControlDesc": "Erlaube OpenShip, Apps auf dem Server bereitzustellen, auf dem es selbst läuft – zusätzlich zu deinen verbundenen Servern. Aus bei Installation mit --no-host-control (nur Steuerungsebene) – aktiviere es, um diesen Rechner als Bereitstellungsziel hinzuzufügen.",
-    "hostControlEnvNote": "Dieser Rechner wurde bei der Installation auf reine Steuerungsebene gesetzt (--no-host-control). Das Aktivieren überschreibt das, sodass OpenShip hier bereitstellen kann.",
+    "hostControlDesc": "Erlaube Dify Apps, Apps auf dem Server bereitzustellen, auf dem es selbst läuft – zusätzlich zu deinen verbundenen Servern. Aus bei Installation mit --no-host-control (nur Steuerungsebene) – aktiviere es, um diesen Rechner als Bereitstellungsziel hinzuzufügen.",
+    "hostControlEnvNote": "Dieser Rechner wurde bei der Installation auf reine Steuerungsebene gesetzt (--no-host-control). Das Aktivieren überschreibt das, sodass Dify Apps hier bereitstellen kann.",
     "hostControlError": "Host-Steuerung konnte nicht geändert werden – nur der Eigentümer des Arbeitsbereichs dieses Rechners darf das."
   },
   "dataTransfer": {
@@ -1397,7 +1397,7 @@
     "import": {
       "title": "Daten importieren",
       "description": "Stelle eine exportierte Datei auf dieser Instanz wieder her.",
-      "intro": "Lade eine aus einer anderen OpenShip-Installation exportierte Datei. Gib die beim Export verwendete Passphrase ein, um auch Geheimnisse wiederherzustellen.",
+      "intro": "Lade eine aus einer anderen Dify Apps-Installation exportierte Datei. Gib die beim Export verwendete Passphrase ein, um auch Geheimnisse wiederherzustellen.",
       "importFromFile": "Aus Datei importieren…",
       "modalTitle": "Instanzdaten importieren",
       "modalSubtitle": "Stelle einen exportierten Snapshot wieder her.",
@@ -1415,7 +1415,7 @@
       "importing": "Wird importiert…",
       "import": "Importieren",
       "confirmWipe": "ALLE Daten auf dieser Instanz durch den importierten Snapshot ersetzen? Dies kann nicht rückgängig gemacht werden und du wirst abgemeldet.",
-      "notExport": "Das sieht nicht nach einer OpenShip-Exportdatei aus.",
+      "notExport": "Das sieht nicht nach einer Dify Apps-Exportdatei aus.",
       "cantRead": "Diese Datei konnte nicht gelesen werden — ist es ein gültiger Export?",
       "importFailed": "Import fehlgeschlagen.",
       "rowsRestored": "{count} Zeilen wiederhergestellt",
@@ -1424,13 +1424,13 @@
     },
     "backupTitle": "Sicherung & Wiederherstellung",
     "backupDesc": "Exportieren Sie eine Datei oder stellen Sie eine vorhandene Sicherung wieder her.",
-    "backupWarning": "Archivdateien enthalten die OpenShip-Datenbank und Anmeldeinformationen. Inhalte von Docker-Volumes verbleiben auf ihren Servern; verwenden Sie Projektsicherungen für Dienstdaten.",
+    "backupWarning": "Archivdateien enthalten die Dify Apps-Datenbank und Anmeldeinformationen. Inhalte von Docker-Volumes verbleiben auf ihren Servern; verwenden Sie Projektsicherungen für Dienstdaten.",
     "exportInstanceTitle": "Instanz oder Projekte exportieren",
     "exportInstanceDesc": "Wählen Sie eine vollständige Instanz oder ausgewählte Projekte mit Umgebungen und Abhängigkeiten.",
     "exportProjectTitle": "Projekt exportieren",
     "exportProjectDesc": "Laden Sie alle Projekteinstellungen, Umgebungswerte und Anmeldeinformationen als JSON herunter.",
     "exportProjectIntro": "Enthält alle Umgebungen, Dienste, Deployment-Verläufe, Analysen, Verbindungen, Domains, Backup-Einstellungen und Schlüssel. Die JSON-Datei ist unverschlüsselt und wird ohne Passwort importiert.",
-    "exportProjectReconnection": "Das Ziel benötigt dieselben Server oder dasselbe OpenShip Cloud-Konto, um vorhandene Workloads wieder anzubinden.",
+    "exportProjectReconnection": "Das Ziel benötigt dieselben Server oder dasselbe Verwaltete Cloud-Konto, um vorhandene Workloads wieder anzubinden.",
     "exportInstanceIntro": "Exportieren Sie die Steuerungsebene inklusive Umgebungswerten, Server-Schlüsseln, Konfiguration und Verlauf. Die JSON-Datei ist unverschlüsselt.",
     "scopeLabel": "Exportumfang",
     "scopeInstance": "Gesamte Instanz",
@@ -1457,7 +1457,7 @@
     "recordsSelected": "{count} Datensätze ausgewählt.",
     "recordsAcrossEnvsSelected": "{count} Datensätze über {envs} Umgebungen ausgewählt.",
     "selectAtLeastOne": "Wählen Sie mindestens ein Projekt oder eine Umgebung aus.",
-    "cloudNotice": "Cloud-Projekte funktionieren erst, wenn der Ziel-Workspace mit demselben OpenShip Cloud-Konto verbunden ist."
+    "cloudNotice": "Cloud-Projekte funktionieren erst, wenn der Ziel-Workspace mit demselben Verwaltete Cloud-Konto verbunden ist."
   },
   "migrate": {
     "chooseTitle": "In den Mehrbenutzermodus wechseln",
@@ -1561,7 +1561,7 @@
     "heading": "Zurück zum Einzelbenutzermodus wechseln",
     "intro": "Hole diese Instanz aus {mode} heraus und versetze sie zurück in den Solo-Modus auf diesem Rechner.",
     "modeServer": "deinem Server",
-    "modeCloud": "OpenShip Cloud",
+    "modeCloud": "Verwaltete Cloud",
     "modeTunnel": "dem Tunnel",
     "current": "Aktuell",
     "noUrl": "(keine URL aufgezeichnet)",
@@ -1604,7 +1604,7 @@
   },
   "credentials": {
     "title": "Verbindungen",
-    "description": "Tokens und Logins, die OpenShip für Sie nutzt — private Registry-Pulls, DNS-Einträge schreiben. Verschlüsselt gespeichert und nach dem Speichern nie wieder angezeigt.",
+    "description": "Tokens und Logins, die Dify Apps für Sie nutzt — private Registry-Pulls, DNS-Einträge schreiben. Verschlüsselt gespeichert und nach dem Speichern nie wieder angezeigt.",
     "noProviders": "Auf dieser Instanz sind keine Anbieter verfügbar.",
     "noneForProvider": "Noch keine hinzugefügt.",
     "add": "Hinzufügen",
@@ -1626,12 +1626,12 @@
       "useToken": "Zugriffstoken verwenden",
       "useCli": "GitLab CLI verwenden",
       "createToken": "Token auf GitLab erstellen",
-      "oauthHelp": "Erlaube OpenShip, mit deinem GitLab-Konto deine Repositorys zu lesen und Deployment-Webhooks zu verwalten.",
-      "cliHelp": "Melde dich auf dem Rechner an, auf dem OpenShip läuft. Durch die Verbindung kann dieser Arbeitsbereich das CLI-Konto für Repositoryzugriffe und Builds auf diesem Rechner verwenden.",
+      "oauthHelp": "Erlaube Dify Apps, mit deinem GitLab-Konto deine Repositorys zu lesen und Deployment-Webhooks zu verwalten.",
+      "cliHelp": "Melde dich auf dem Rechner an, auf dem Dify Apps läuft. Durch die Verbindung kann dieser Arbeitsbereich das CLI-Konto für Repositoryzugriffe und Builds auf diesem Rechner verwenden.",
       "connectionName": "Verbindungsname (optional)"
     },
-    "verifyNote": "OpenShip prüft die Zugangsdaten beim Anbieter, bevor sie gespeichert werden.",
-    "confirmDelete": "OpenShip entfernt die gespeicherten Zugangsdaten aus diesem Arbeitsbereich. Die Ressourcen beim Anbieter bleiben erhalten.",
+    "verifyNote": "Dify Apps prüft die Zugangsdaten beim Anbieter, bevor sie gespeichert werden.",
+    "confirmDelete": "Dify Apps entfernt die gespeicherten Zugangsdaten aus diesem Arbeitsbereich. Die Ressourcen beim Anbieter bleiben erhalten.",
     "toast": {
       "loadFailed": "Zugangsdaten konnten nicht geladen werden",
       "created": "Zugangsdaten hinzugefügt",
@@ -1702,13 +1702,13 @@
           },
           "accountId": {
             "label": "Workers-Konto-ID",
-            "help": "Das Cloudflare-Konto, in dem OpenShip Workers veröffentlicht."
+            "help": "Das Cloudflare-Konto, in dem Dify Apps Workers veröffentlicht."
           }
         }
       },
       "digitalocean": {
         "label": "DigitalOcean",
-        "summary": "OpenShip die benötigten DNS-Einträge für benutzerdefinierte Domains in DigitalOcean DNS schreiben lassen.",
+        "summary": "Dify Apps die benötigten DNS-Einträge für benutzerdefinierte Domains in DigitalOcean DNS schreiben lassen.",
         "fields": {
           "apiToken": {
             "label": "API-Token",
@@ -1872,13 +1872,13 @@
   },
   "edgeOrphans": {
     "title": "Nicht nachverfolgte Edge-Routen",
-    "description": "Hostnamen, die dieser Rechner noch bedient, über die OpenShip jedoch keine Aufzeichnungen hat",
+    "description": "Hostnamen, die dieser Rechner noch bedient, über die Dify Apps jedoch keine Aufzeichnungen hat",
     "scan": "Scannen",
     "scanning": "Wird gescannt…",
     "allClear": "Jeder vom Edge bediente Hostname ist erfasst.",
     "comparedTo": "Verglichen mit {count} erfassten Hostnamen.",
     "unavailable": "Edge konnte nicht geprüft werden",
-    "explain": "Das Entfernen eines Projekts mit „Nur aus OpenShip entfernen“ lässt dessen Route absichtlich weiterlaufen. Eine verbliebene App-Route liefert 502, sobald ihr Container weg ist, aber eine verbliebene STATISCHE Route liefert weiterhin die alten Dateien mit 200 aus — selbst auf einem Hostnamen, der inzwischen einem anderen Projekt zugewiesen wurde.",
+    "explain": "Das Entfernen eines Projekts mit „Nur aus Dify Apps entfernen“ lässt dessen Route absichtlich weiterlaufen. Eine verbliebene App-Route liefert 502, sobald ihr Container weg ist, aber eine verbliebene STATISCHE Route liefert weiterhin die alten Dateien mit 200 aus — selbst auf einem Hostnamen, der inzwischen einem anderen Projekt zugewiesen wurde.",
     "kindStatic": "Statische Dateien",
     "kindProxy": "App-Route",
     "staticWarning": "Liefert weiterhin Dateien aus. Beantwortet Anfragen heute.",

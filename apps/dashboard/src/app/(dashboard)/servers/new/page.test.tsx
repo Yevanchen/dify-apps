@@ -99,14 +99,13 @@ async function render(selfHosted: boolean, view = <AddServerPage />) {
     ),
   );
 }
-it.each([false, true])("opens managed plans from one compact action while retaining the connection form (selfHosted=%s)", async (selfHosted) => {
+it.each([false, true])("keeps BYOC shortcuts and the connection form without a managed plan CTA (selfHosted=%s)", async (selfHosted) => {
   await render(selfHosted);
   expect(host.textContent).toContain("Connected server form");
   const input = host.querySelector<HTMLInputElement>('input[aria-label="SSH host"]')!;
   input.value = "192.0.2.42";
   const aside = host.querySelector("aside")!;
   expect([...aside.querySelectorAll("a")].map(link => [link.textContent, link.getAttribute("href")])).toEqual([
-    ["Oblien", "/providers/oblien/compute?from=servers"],
     ["AWS", "/providers/aws/compute?from=servers"],
     ["Azure", "/providers/azure/compute?from=servers"],
     ["Google Cloud", "/providers/gcp/compute?from=servers"],
@@ -119,10 +118,9 @@ it.each([false, true])("opens managed plans from one compact action while retain
   const actions = [...host.querySelectorAll("button")].filter(button =>
     button.textContent?.includes(baseDictionary.servers.acquire.managed.label),
   );
-  expect(actions).toHaveLength(1);
+  expect(actions).toHaveLength(0);
   expect(host.textContent).not.toContain(baseDictionary.servers.acquire.connected.description);
-  await act(async () => actions[0]!.click());
-  expect(h.openManaged).toHaveBeenCalledOnce();
+  expect(h.openManaged).not.toHaveBeenCalled();
   expect(h.push).not.toHaveBeenCalled();
   expect(host.querySelector('input[aria-label="SSH host"]')).toBe(input);
   expect(input.value).toBe("192.0.2.42");

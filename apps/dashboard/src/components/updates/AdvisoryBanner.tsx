@@ -3,7 +3,6 @@
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Icon as UiIcon } from "@repo/ui/icons";
-import { changelogUrl } from "@repo/core";
 import { useI18n, interpolate } from "@/components/i18n-provider";
 import { SelfUpdateCommand } from "@/components/shared/CopyCommand";
 import DropdownMenu from "@/components/ui/DropdownMenu";
@@ -28,6 +27,12 @@ const SEVERITY = {
 } as const;
 
 export function ExternalLinkBtn({ href, children }: { href: string; children: React.ReactNode }) {
+  const url = URL.parse(href);
+  if (
+    !url || url.protocol !== "https:" ||
+    /(^|\.)(openship\.io|oblien\.com)$/.test(url.hostname) ||
+    (url.hostname === "github.com" && /^\/oblien\/openship(\/|$)/i.test(url.pathname))
+  ) return null;
   return (
     <a
       href={href}
@@ -81,7 +86,6 @@ export function AdvisoryBanner({
   const severityLabels = t.projectSettings.securityAdvisories.severity;
   const s = SEVERITY[advisory.severity];
   const Icon = s.Icon;
-  const changelog = state?.latestChangelogUrl ?? changelogUrl();
   return (
     <div className={onViewSecurity ? "mb-5" : "px-4 pt-4 sm:px-6 sm:pt-6"}>
       <div className={`flex items-start gap-3 rounded-2xl border ${s.border} ${s.bg} px-4 py-3.5`}>
@@ -177,9 +181,6 @@ export function AdvisoryBanner({
               // operator with a critical banner and no way to act on it.
               <SelfUpdateCommand />
             ) : null}
-            {!runtimeAdvisory && (
-              <ExternalLinkBtn href={changelog}>{w.viewChangelog}</ExternalLinkBtn>
-            )}
             {onViewSecurity && (
               <button
                 type="button"

@@ -47,20 +47,20 @@ const panelTones = (html: string) =>
 
 describe("grouping", () => {
   it("puts scopes needing attention before scopes with only advisories", () => {
-    expect(groupOrder(render())).toEqual(["Servers", "Projects", "Domains", "OpenShip"]);
+    expect(groupOrder(render())).toEqual(["Servers", "Projects", "Domains", "Dify Apps"]);
   });
 
   it("puts a project problem before platform and server updates", () => {
     const updates = ISSUE_FIXTURES.advisory!.filter((issue) => issue.scope !== "project");
     const project = ISSUE_FIXTURES.action!.find((issue) => issue.kind === "workload_unhealthy")!;
-    expect(groupOrder(render([...updates, project]))).toEqual(["Projects", "OpenShip", "Servers"]);
+    expect(groupOrder(render([...updates, project]))).toEqual(["Projects", "Dify Apps", "Servers"]);
   });
 
   it("omits a scope with nothing in it rather than showing an empty panel", () => {
     // The advisory bucket has no domain rows, so there must be no Domains panel —
     // an empty group reads as "checked and fine", which this surface never claims.
     const html = render(ISSUE_FIXTURES.advisory!);
-    expect(groupOrder(html)).toEqual(["OpenShip", "Servers", "Projects"]);
+    expect(groupOrder(html)).toEqual(["Dify Apps", "Servers", "Projects"]);
     expect(html).not.toContain("Custom hostnames and certificates");
   });
 
@@ -113,11 +113,11 @@ describe("tone comes from the worst row in the panel", () => {
   });
 
   it("drops advisories back to the muted surface the moment something louder shares the page", () => {
-    // In the mixed feed an outage is present, so the advisory-only OpenShip panel must
+    // In the mixed feed an outage is present, so the advisory-only Dify Apps panel must
     // NOT read amber — "a new version exists" can't look like "down" when both show at
     // once. The louder panels keep their own tone.
     const tones = panelTones(render(ISSUE_FIXTURES.mixed!));
-    expect(tones.OpenShip).toBe("text-foreground"); // advisory, muted beneath louder
+    expect(tones["Dify Apps"]).toBe("text-foreground"); // advisory, muted beneath louder
     expect(tones.Servers).toBe("text-danger"); // outage
     expect(tones.Domains).toBe("text-warning"); // action_required
   });
@@ -139,13 +139,11 @@ describe("tone comes from the worst row in the panel", () => {
 });
 
 describe("each row offers the fix the server attached, and only that", () => {
-  it("offers a scoped AI repair alongside app issue actions and removes it for resolved issues", () => {
+  it("retains the app health action without a link to the removed assistant", () => {
     const issue = ISSUE_FIXTURES.mixed!.find(row => row.kind === "workload_unhealthy")!;
     const html = render([issue]);
-    expect(html).toContain('aria-label="Fix with AI"');
-    expect(html).toContain("investigate=issue");
-    expect(html).toContain("intent=fix");
-    expect(html).toContain(`project=${issue.target.id}`);
+    expect(html).not.toContain('aria-label="Fix with AI"');
+    expect(html).not.toContain('href="/assistant');
     expect(html).toContain('href="/projects/p1/health"');
     expect(render([{ ...issue, resolvedAt: new Date().toISOString() }])).not.toContain("investigate=issue");
   });
