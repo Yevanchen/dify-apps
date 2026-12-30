@@ -1,4 +1,62 @@
 {
+  "fault": {
+    "layers": {
+      "code": "App-Code",
+      "config": "Konfiguration",
+      "infra": "Infrastruktur",
+      "unknown": "Ursache unbekannt"
+    },
+    "fixers": {
+      "you": "Du kannst das beheben",
+      "admin": "Admin erforderlich"
+    },
+    "causes": {
+      "memory": "Arbeitsspeicher erschöpft",
+      "crash": "App startet immer wieder neu",
+      "exited": "App beendet (Exit-Code {exitCode})",
+      "restart": "App beendet (Exit-Code {exitCode}) · {restarts} Neustart",
+      "restarts": "App beendet (Exit-Code {exitCode}) · {restarts} Neustarts",
+      "confirmed": "Durch {count} Prüfungen bestätigt"
+    },
+    "actions": {
+      "resources": "Ressourcen anpassen",
+      "logs": "Logs ansehen",
+      "server": "Server ansehen",
+      "monitoring": "Überwachung prüfen",
+      "components": "Komponenten prüfen",
+      "domains": "Domains prüfen",
+      "environment": "Variablen prüfen",
+      "deployments": "Deployment prüfen",
+      "health": "Zustand prüfen"
+    }
+  },
+  "diagnosis": {
+    "copy": "Diagnose für KI kopieren",
+    "copied": "Diagnose kopiert",
+    "note": "Variablenwerte sind ausgeblendet. Logs werden unverändert kopiert. Bitte vor dem Einfügen prüfen.",
+    "failed": "Diagnose konnte nicht kopiert werden",
+    "title": "Diagnose",
+    "route": "Pfad",
+    "summary": "Zustand",
+    "environment": "Umgebungsvariablen",
+    "hidden": "(ausgeblendet)",
+    "logs": "Logauszug",
+    "next": "Nächste Prüfung"
+  },
+  "homeStatus": {
+    "checking": "App-Zustand wird geprüft…",
+    "incomplete": "Nicht alles konnte geprüft werden",
+    "needOne": "{count} erfordert Aufmerksamkeit",
+    "needMany": "{count} erfordern Aufmerksamkeit",
+    "allRunning": "Alle laufen"
+  },
+  "honesty": {
+    "stale": "Aktualisierung fehlgeschlagen · Stand {time}",
+    "uptimeUnavailable": "Verfügbarkeit unbekannt",
+    "paused": "Vorfallsprotokoll · Automatischer Bildlauf pausiert",
+    "live": "Live-Logs ansehen",
+    "noExcerpt": "Für diesen Vorfall wurde kein Logauszug gespeichert."
+  },
   "title": "Monitoring",
   "subtitle": "Alles, was Dify Apps in deinen Projekten, Servern und Domains gefunden hat.",
   "tabs": {

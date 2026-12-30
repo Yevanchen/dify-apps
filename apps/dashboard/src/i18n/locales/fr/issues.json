@@ -1,4 +1,62 @@
 {
+  "fault": {
+    "layers": {
+      "code": "Code de l’application",
+      "config": "Configuration",
+      "infra": "Infrastructure",
+      "unknown": "Cause inconnue"
+    },
+    "fixers": {
+      "you": "Vous pouvez intervenir",
+      "admin": "Administrateur requis"
+    },
+    "causes": {
+      "memory": "Mémoire épuisée",
+      "crash": "L’application redémarre en boucle",
+      "exited": "L’application s’est arrêtée (code {exitCode})",
+      "restart": "L’application s’est arrêtée (code {exitCode}) · {restarts} redémarrage",
+      "restarts": "L’application s’est arrêtée (code {exitCode}) · {restarts} redémarrages",
+      "confirmed": "Confirmé par {count} contrôles"
+    },
+    "actions": {
+      "resources": "Ajuster les ressources",
+      "logs": "Voir les journaux",
+      "server": "Voir le serveur",
+      "monitoring": "Vérifier la surveillance",
+      "components": "Vérifier les composants",
+      "domains": "Vérifier les domaines",
+      "environment": "Vérifier les variables",
+      "deployments": "Examiner le déploiement",
+      "health": "Vérifier l’état"
+    }
+  },
+  "diagnosis": {
+    "copy": "Copier le diagnostic pour l’IA",
+    "copied": "Diagnostic copié",
+    "note": "Les valeurs des variables sont masquées. Les journaux sont copiés tels quels. Vérifiez-les avant de les coller.",
+    "failed": "Impossible de copier le diagnostic",
+    "title": "Diagnostic",
+    "route": "Chemin",
+    "summary": "État",
+    "environment": "Variables d’environnement",
+    "hidden": "(masqué)",
+    "logs": "Extrait du journal",
+    "next": "Prochaine vérification"
+  },
+  "homeStatus": {
+    "checking": "Vérification de l’état des applications…",
+    "incomplete": "Vérification incomplète",
+    "needOne": "{count} nécessite votre attention",
+    "needMany": "{count} nécessitent votre attention",
+    "allRunning": "Toutes en cours d’exécution"
+  },
+  "honesty": {
+    "stale": "Actualisation impossible · Données de {time}",
+    "uptimeUnavailable": "Disponibilité inconnue",
+    "paused": "Journaux de l’incident · Défilement automatique en pause",
+    "live": "Voir les journaux en direct",
+    "noExcerpt": "Aucun extrait de journal n’a été enregistré pour cet incident."
+  },
   "title": "Surveillance",
   "subtitle": "Tout ce qu'Dify Apps a trouvé d'anormal dans vos projets, serveurs et domaines.",
   "tabs": {

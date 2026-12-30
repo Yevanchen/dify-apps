@@ -1,9 +1,11 @@
 "use client";
 
 import { projectEnvironmentHref } from "@/context/project-environments";
+import { reportCaughtError as observeCaughtError } from "@repo/core/diagnostics";
 import { Icon as UiIcon } from "@repo/ui/icons";
 
 import React, { useState, useCallback, useEffect, useId, useRef, useMemo } from "react";
+import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useProjectSettings } from "@/context/ProjectSettingsContext";
 import { workloadOf } from "@/context/deployment/types";
@@ -20,10 +22,85 @@ import { hasSeparateApplication } from "@/lib/project-application";
 import { useRuntimeRoles } from "@/hooks/useRuntimeRoles";
 import { roleLogTargetKey, runtimeRoleLogTargets } from "@/lib/runtime-roles";
 import { Button } from "@/components/ui/button";
+import { CopyDiagnosisButton } from "@/components/issues/IssueRow";
+import { projectsApi, type ServiceIncidentRow } from "@/lib/api/projects";
+import { incidentDiagnosis, redactDiagnosisLogs } from "@/lib/project-diagnosis";
+import { getProjectStatus, projectStatusLabel } from "@/utils/project-status";
 
 type LogsTab = "terminal" | "server";
 
 export const LogsSettings = ({ applicationOnly = false }: { applicationOnly?: boolean }) => {
+  const params = useSearchParams();
+  const { id } = useProjectSettings();
+  if (params.get("previous") === "1") {
+    return <IncidentLogs key={`${id}:${params}`} />;
+  }
+  return <LiveLogs applicationOnly={applicationOnly} />;
+};
+
+// The live terminal always follows the stream on mount. The history endpoint
+// only tails the current runtime, so show the watcher's saved excerpt instead.
+function IncidentLogs() {
+  const { id, projectData } = useProjectSettings();
+  const { t } = useI18n();
+  const c = t.issues.honesty;
+  const params = useSearchParams();
+  const incident = params.get("incident");
+  const service = params.get("service");
+  const role = params.get("role");
+  const key = role ? `__role__:${role}:${params.get("replica") ?? "1"}` : service;
+  const [row, setRow] = useState<ServiceIncidentRow | null>();
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setFailed(false);
+    projectsApi.listIncidents(id).then(({ open = [], resolved = [] }) => {
+      if (!active) return;
+      const match = [...open, ...resolved].find(item => {
+        if (item.projectId !== id || (key && key !== item.serviceKey && key !== item.serviceId)) return false;
+        if (incident) return incident === item.id;
+        return item.kind === "crash_loop" || (item.exitCode != null && item.exitCode !== 0);
+      });
+      setRow(match ?? null);
+    }).catch(error => {
+      observeCaughtError(error, "dashboard/app/(dashboard)/projects/[id]/components/LogsSettings");
+      if (active) setFailed(true);
+    });
+    return () => { active = false; };
+  }, [id, key, incident, attempt]);
+
+  const live = new URLSearchParams(params);
+  live.delete("previous");
+  live.delete("incident");
+  const liveHref = projectEnvironmentHref(id, "logs") + (live.size ? `?${live}` : "");
+  return (
+    <section className="space-y-4 rounded-2xl bg-card p-5">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="me-auto text-sm font-medium">{c.paused}</h3>
+        {row && <CopyDiagnosisButton input={incidentDiagnosis(projectData, row)} />}
+        <Button asChild variant="secondary" size="sm">
+          <Link href={liveHref}><UiIcon name="play" className="size-4" />{c.live}</Link>
+        </Button>
+      </div>
+      {row && <p className="text-xs text-muted-foreground">{row.serviceName} · {row.openedAt}</p>}
+      {failed ? (
+        <div role="alert" className="flex items-center gap-2 text-sm text-muted-foreground">
+          {t.projects.health.loadFailed}
+          <Button variant="ghost" size="sm" onClick={() => setAttempt(n => n + 1)}>{t.issues.monitoring.health.retry}</Button>
+        </div>
+      ) : row === undefined ? (
+        <div aria-busy="true" className="h-40 rounded-xl bg-muted motion-safe:animate-pulse" />
+      ) : row?.logExcerpt ? (
+        <pre className="max-h-[60vh] overflow-auto rounded-xl bg-muted/50 p-4 font-mono text-xs whitespace-pre-wrap break-words" dir="ltr">
+          {redactDiagnosisLogs(row.logExcerpt)}
+        </pre>
+      ) : <p className="text-sm text-muted-foreground">{c.noExcerpt}</p>}
+    </section>
+  );
+}
+
+const LiveLogs = ({ applicationOnly }: { applicationOnly: boolean }) => {
   const {
     projectData,
     buildData,
@@ -422,7 +499,22 @@ export const LogsSettings = ({ applicationOnly = false }: { applicationOnly?: bo
           />
         )}
 
-        <div className="ms-auto">
+        <div className="ms-auto flex flex-wrap items-center gap-1">
+          <CopyDiagnosisButton
+            key={`${id}:${activeTab}:${selectedTarget}`}
+            lookupIncident={activeTab === "terminal" && projectData.runtimeUnhealthy}
+            serviceKey={activeTab === "terminal" ? selectedRole
+              ? `__role__:${selectedRole.role}:${selectedRole.replica}`
+              : terminalService?.id ?? "__app__" : undefined}
+            input={{
+              name: projectData.name,
+              projectId: id,
+              route: projectEnvironmentHref(id, "logs") + (activeTab !== "terminal" ? "" :
+                terminalService ? `?service=${encodeURIComponent(terminalService.id)}` : roleQuery),
+              status: projectStatusLabel(getProjectStatus(projectData), t),
+              logs: currentLogs,
+            }}
+          />
           <LogsActions
             onCopy={copyLogs}
             onDownload={downloadLogs}

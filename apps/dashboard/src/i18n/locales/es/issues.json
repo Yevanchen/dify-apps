@@ -1,4 +1,62 @@
 {
+  "fault": {
+    "layers": {
+      "code": "Código de la app",
+      "config": "Configuración",
+      "infra": "Infraestructura",
+      "unknown": "Causa desconocida"
+    },
+    "fixers": {
+      "you": "Puedes solucionarlo",
+      "admin": "Requiere un administrador"
+    },
+    "causes": {
+      "memory": "Se agotó la memoria",
+      "crash": "La app se reinicia continuamente",
+      "exited": "La app se detuvo (código {exitCode})",
+      "restart": "La app se detuvo (código {exitCode}) · {restarts} reinicio",
+      "restarts": "La app se detuvo (código {exitCode}) · {restarts} reinicios",
+      "confirmed": "Confirmado en {count} comprobaciones"
+    },
+    "actions": {
+      "resources": "Ajustar recursos",
+      "logs": "Ver registros",
+      "server": "Ver servidor",
+      "monitoring": "Revisar monitoreo",
+      "components": "Revisar componentes",
+      "domains": "Revisar dominios",
+      "environment": "Revisar variables",
+      "deployments": "Revisar despliegue",
+      "health": "Comprobar estado"
+    }
+  },
+  "diagnosis": {
+    "copy": "Copiar diagnóstico para IA",
+    "copied": "Diagnóstico copiado",
+    "note": "Los valores de las variables están ocultos. Los registros se copian tal cual. Revísalos antes de pegarlos.",
+    "failed": "No se pudo copiar el diagnóstico",
+    "title": "Diagnóstico",
+    "route": "Ruta",
+    "summary": "Estado",
+    "environment": "Variables de entorno",
+    "hidden": "(oculto)",
+    "logs": "Extracto del registro",
+    "next": "Siguiente comprobación"
+  },
+  "homeStatus": {
+    "checking": "Comprobando el estado de las apps…",
+    "incomplete": "No se pudo comprobar todo",
+    "needOne": "{count} requiere atención",
+    "needMany": "{count} requieren atención",
+    "allRunning": "Todas en ejecución"
+  },
+  "honesty": {
+    "stale": "No se pudo actualizar · Datos de las {time}",
+    "uptimeUnavailable": "Disponibilidad desconocida",
+    "paused": "Registros del incidente · Desplazamiento automático pausado",
+    "live": "Ver registros en vivo",
+    "noExcerpt": "No se guardaron registros de este incidente."
+  },
   "title": "Monitoreo",
   "subtitle": "Todo lo que Dify Apps encontró mal en tus proyectos, servidores y dominios.",
   "tabs": {

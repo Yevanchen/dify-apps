@@ -258,6 +258,8 @@ describe("cached monitoring reads", () => {
     expect(container.textContent).toContain("Partial");
     expect(container.textContent).not.toContain("Healthy at last check");
     expect(container.textContent).not.toContain("1 problems");
+    expect(container.textContent).not.toContain("0%");
+    expect(container.textContent).toContain("—");
   });
 
   it("uses newer automatic observations instead of stale manual-scan warnings", async () => {
@@ -326,6 +328,47 @@ describe("workload health views", () => {
       { ...web, projectId: "p3", projectName: "Reports", serviceName: "Charts", state: "unknown",
         serverId: "host2", serverName: "West", replicaCount: null, avgResponseTimeMs: null, p95ResponseTimeMs: null },
     ];
+  });
+
+  it("marks missing latency in both views without hiding an observed zero", async () => {
+    await render();
+    expect(group("Reports").textContent).toContain("—");
+    expect(group("Reports").textContent).not.toContain("0ms");
+    expect(group("Search").textContent).toContain("Avg 0ms");
+    await click("Flat");
+    expect(service("Charts")?.textContent).toContain("—");
+    expect(service("Charts")?.textContent).not.toContain("0ms");
+  });
+
+  it("keeps the snapshot and last successful read time on a failed poll until recovery", async () => {
+    vi.setSystemTime(new Date(2026, 9, 12, 9, 31, 54));
+    await render();
+    mocks.health.mockRejectedValueOnce(new Error("offline"));
+    await act(async () => { await vi.advanceTimersByTimeAsync(15_000); });
+    expect(container.textContent).toContain("Couldn't refresh · As of 09:31");
+    expect(container.textContent).toContain("P95 120ms");
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+    await click("Retry");
+    expect(container.textContent).not.toContain("Couldn't refresh");
+    expect(service("Web")).toBeTruthy();
+  });
+
+  it("does not mark a failed initial read stale or show a success score for partial coverage", async () => {
+    mocks.health.mockRejectedValueOnce(new Error("not available"));
+    await render();
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain("not available");
+    expect(container.textContent).not.toContain("As of");
+    snapshot.data = [snapshot.data[0]];
+    snapshot.currentScan = {
+      completedAt: new Date().toISOString(),
+      summary: {
+        servers: 2, projects: 1, workloads: 1, opened: 0, escalated: 0, resolved: 0, stale: 0,
+        unreachable: 1, unresolved: 0, skipped: 0, indeterminate: 0, pending: 0, recovering: 0, errors: 0,
+      },
+    };
+    await click("Retry");
+    expect(container.textContent).toContain("Partial");
+    expect(container.textContent).not.toContain("100%");
   });
 
   it("localizes known environments in both views and preserves unknown environment names", async () => {

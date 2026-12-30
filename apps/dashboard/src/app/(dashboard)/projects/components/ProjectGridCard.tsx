@@ -1,6 +1,6 @@
 "use client";
 
-import { hasProjectRepository, isProviderProjectKind } from "@repo/core";
+import { hasProjectRepository, isProviderProjectKind, isValidCustomHostname } from "@repo/core";
 import { Icon, type IconName } from "@repo/ui/icons";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -29,9 +29,36 @@ type Shortcut = {
   title?: string;
 };
 
-export default function ProjectGridCard({ project, updateAvailable }: {
+/** A separate link above the card's stretched link. A failed new deploy can still have a live release. */
+export function ProjectDomain({ project, domain, className }: {
+  project: Project;
+  domain: string;
+  className: string;
+}) {
+  const live = (project.activeDeploymentId || project.providerImport || project.appTemplateId === "openship")
+    && project.enabled !== false && !project.deletedAt && !project.deletionInProgress && !project.routingUnsynced;
+  if (!live || domain.startsWith("*.") || !isValidCustomHostname(domain)) {
+    return <p className={`truncate text-muted-foreground ${className}`} title={domain}>{domain}</p>;
+  }
+  return (
+    <a
+      href={`https://${domain}`}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={(event) => event.stopPropagation()}
+      title={domain}
+      className={`relative z-10 flex w-fit max-w-full items-center gap-1 rounded text-muted-foreground hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring ${className}`}
+    >
+      <span className="truncate">{domain}</span>
+      <Icon name="arrow-up-right" className="size-3 shrink-0" aria-hidden="true" />
+    </a>
+  );
+}
+
+export default function ProjectGridCard({ project, updateAvailable, healthKnown = true }: {
   project: Project;
   updateAvailable?: boolean;
+  healthKnown?: boolean;
 }) {
   const { t } = useI18n();
   const router = useRouter();
@@ -102,7 +129,7 @@ export default function ProjectGridCard({ project, updateAvailable }: {
                 "shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-medium " +
                 (stage === "preview"
                   ? "bg-info-bg text-info"
-                  : stage === "production"
+                  : stage === "production" && healthKnown
                     ? "bg-success-bg text-success"
                     : "bg-muted text-muted-foreground")
               }
@@ -111,7 +138,7 @@ export default function ProjectGridCard({ project, updateAvailable }: {
             </span>
           </div>
           {domain ? (
-            <p className="truncate text-sm text-muted-foreground" title={domain}>{domain}</p>
+            <ProjectDomain project={project} domain={domain} className="text-sm" />
           ) : branch ? (
             <p className="flex items-center gap-1 text-sm text-muted-foreground" title={branch}>
               <Icon name="git-branch" className="size-3.5 shrink-0" aria-hidden="true" />
@@ -121,7 +148,7 @@ export default function ProjectGridCard({ project, updateAvailable }: {
         </div>
         {status === "live" ? (
           <span className="inline-flex shrink-0 items-center gap-1.5">
-            <ServiceStatusIndicator status="running" />
+            {healthKnown && <ServiceStatusIndicator status="running" />}
             <ProjectStatusBadge project={project} className="bg-transparent text-xs font-medium text-muted-foreground" />
           </span>
         ) : (

@@ -1,4 +1,62 @@
 {
+  "fault": {
+    "layers": {
+      "code": "应用代码",
+      "config": "配置",
+      "infra": "基础设施",
+      "unknown": "原因待查"
+    },
+    "fixers": {
+      "you": "你可以处理",
+      "admin": "需管理员处理"
+    },
+    "causes": {
+      "memory": "内存不足",
+      "crash": "应用反复重启",
+      "exited": "应用已退出（退出码 {exitCode}）",
+      "restart": "应用已退出（退出码 {exitCode}）· 已重启 {restarts} 次",
+      "restarts": "应用已退出（退出码 {exitCode}）· 已重启 {restarts} 次",
+      "confirmed": "已通过 {count} 次检查确认"
+    },
+    "actions": {
+      "resources": "调整资源",
+      "logs": "查看日志",
+      "server": "查看服务器",
+      "monitoring": "检查监控",
+      "components": "检查组件",
+      "domains": "检查域名",
+      "environment": "检查变量",
+      "deployments": "查看部署",
+      "health": "检查健康状况"
+    }
+  },
+  "diagnosis": {
+    "copy": "复制诊断信息给 AI",
+    "copied": "已复制诊断信息",
+    "note": "变量值已隐藏，日志按原样复制。粘贴前请检查敏感信息。",
+    "failed": "无法复制诊断信息",
+    "title": "诊断信息",
+    "route": "路径",
+    "summary": "状态",
+    "environment": "环境变量",
+    "hidden": "（已隐藏）",
+    "logs": "日志摘录",
+    "next": "下一步检查"
+  },
+  "homeStatus": {
+    "checking": "正在检查应用健康状况…",
+    "incomplete": "部分状态未能核实",
+    "needOne": "{count} 项需关注",
+    "needMany": "{count} 项需关注",
+    "allRunning": "全部运行中"
+  },
+  "honesty": {
+    "stale": "刷新失败 · 数据截至 {time}",
+    "uptimeUnavailable": "暂无可用率数据",
+    "paused": "故障发生时的日志 · 已暂停自动滚动",
+    "live": "查看实时日志",
+    "noExcerpt": "没有为此次故障保存日志摘录。"
+  },
   "title": "监控",
   "subtitle": "Dify Apps 在你的项目、服务器和域名中发现的所有问题。",
   "tabs": {

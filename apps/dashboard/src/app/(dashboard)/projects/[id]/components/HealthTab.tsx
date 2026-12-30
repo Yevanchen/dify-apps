@@ -22,6 +22,9 @@ import { useI18n, interpolate } from "@/components/i18n-provider";
 import { timeAgo } from "@/lib/time";
 import type { Dictionary } from "@/i18n";
 import { InvestigationLink } from "@/components/assistant/InvestigationLink";
+import { CopyDiagnosisButton } from "@/components/issues/IssueRow";
+import { previousLogsHref } from "@/components/issues/issueFault";
+import { incidentDiagnosis, redactDiagnosisLogs } from "@/lib/project-diagnosis";
 import { formatDowntime, UptimeStrip } from "./UptimeStrip";
 
 type IncidentKind = ServiceIncidentRow["kind"];
@@ -48,12 +51,18 @@ function kindLabel(kind: IncidentKind, c: Dictionary["projects"]["health"]): str
 }
 
 export function HealthTab() {
-  const { t } = useI18n();
-  const c = t.projects.health;
   const { projectData } = useProjectSettings();
+  // A retained snapshot belongs to just one environment.
+  return <ProjectHealth key={projectData.id} projectData={projectData} />;
+}
+
+function ProjectHealth({ projectData }: { projectData: { id: string; name: string } }) {
+  const { t, locale } = useI18n();
+  const c = t.projects.health;
   const projectId = projectData.id;
 
   const [incidents, setIncidents] = useState<Incidents>();
+  const [lastRead, setLastRead] = useState<Date>();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -62,6 +71,7 @@ export function HealthTab() {
     if (!projectId) return;
     try {
       setIncidents(await projectsApi.listIncidents(projectId));
+      setLastRead(new Date());
       setFailed(false);
     } catch (diagnosticFailure) {
       observeCaughtError(diagnosticFailure, "dashboard/app/(dashboard)/projects/[id]/components/HealthTab");
@@ -93,6 +103,14 @@ export function HealthTab() {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-1">
+            {incidents && open.length === 0 && (
+              <CopyDiagnosisButton input={{
+                projectId,
+                name: projectData.name,
+                route: projectEnvironmentHref(projectId, "health"),
+                status: serverUnreachable ? c.serverDownTitle : watching ? c.emptyOpen : c.watchOffTitle,
+              }} />
+            )}
             {(["monitoring", "logs"] as const).map(tab => (
               <Link key={tab} href={projectEnvironmentHref(projectId, tab)}
                 className="rounded-lg px-2.5 py-2 text-[13px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground">
@@ -129,10 +147,18 @@ export function HealthTab() {
             })}
           />
         )}
-        {failed && <Banner tone="warning" icon={"warning"} title={c.loadFailed} body="" />}
-        {uptime && <UptimeStrip uptime={uptime} />}
+        {failed && (lastRead ? (
+          <p role="status" className="mt-4 text-xs text-muted-foreground">
+            {interpolate(t.issues.honesty.stale, {
+              time: lastRead.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }),
+            })}
+          </p>
+        ) : <Banner tone="warning" icon="warning" title={c.loadFailed} body="" />)}
+        {incidents && (uptime && Array.isArray(uptime.days) ? <UptimeStrip uptime={uptime} /> : (
+          <p className="mt-4 text-sm text-muted-foreground">{t.issues.honesty.uptimeUnavailable}</p>
+        ))}
 
-        <div className="mt-4">
+        {incidents && <div className="mt-4">
           <SectionLabel>{c.openTitle}</SectionLabel>
           {open.length === 0 ? (
             <p className="rounded-xl border border-dashed border-border/50 px-4 py-6 text-center text-sm text-muted-foreground">
@@ -141,14 +167,14 @@ export function HealthTab() {
           ) : (
             <ul className="space-y-2.5">
               {open.map((row) => (
-                <IncidentRow key={row.id} row={row} projectId={projectId} />
+                <IncidentRow key={row.id} row={row} project={projectData} />
               ))}
             </ul>
           )}
-        </div>
+        </div>}
       </div>
 
-      <div className="rounded-2xl border border-border/50 bg-card p-5">
+      {incidents && <div className="rounded-2xl border border-border/50 bg-card p-5">
         <SectionLabel>{interpolate(c.recentTitle, { days: String(historyDays) })}</SectionLabel>
         {resolved.length === 0 ? (
           <p className="rounded-xl border border-dashed border-border/50 px-4 py-6 text-center text-sm text-muted-foreground">
@@ -157,18 +183,19 @@ export function HealthTab() {
         ) : (
           <ul className="space-y-2.5">
             {resolved.map((row) => (
-              <IncidentRow key={row.id} row={row} projectId={projectId} />
+              <IncidentRow key={row.id} row={row} project={projectData} />
             ))}
           </ul>
         )}
-      </div>
+      </div>}
     </div>
   );
 }
 
 /* ── Row ─────────────────────────────────────────────────────────────────── */
 
-function IncidentRow({ row, projectId }: { row: ServiceIncidentRow; projectId: string }) {
+function IncidentRow({ row, project }: { row: ServiceIncidentRow; project: { id: string; name: string } }) {
+  const projectId = project.id;
   const { t } = useI18n();
   const c = t.projects.health;
   const [showLog, setShowLog] = useState(false);
@@ -222,9 +249,16 @@ function IncidentRow({ row, projectId }: { row: ServiceIncidentRow; projectId: s
         </div>
       </div>
 
-      {isOpen && row.projectId === projectId && (
-        <div className="mt-3">
-          <InvestigationLink target={{ kind: "issue", projectId, issueId: `incident:${row.id}` }} size="sm" />
+      {row.projectId === projectId && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {isOpen && <InvestigationLink target={{ kind: "issue", projectId, issueId: `incident:${row.id}` }} size="sm" />}
+          <Link
+            href={previousLogsHref(projectId, row.serviceKey, row.id)}
+            className="rounded-lg px-2 py-1.5 text-xs font-medium text-foreground hover:bg-muted"
+          >
+            {t.issues.fault.actions.logs}
+          </Link>
+          <CopyDiagnosisButton input={incidentDiagnosis(project, row)} />
         </div>
       )}
       {row.logExcerpt && (
@@ -239,7 +273,7 @@ function IncidentRow({ row, projectId }: { row: ServiceIncidentRow; projectId: s
           </button>
           {showLog && (
             <pre className="mt-1.5 max-h-56 overflow-auto rounded-lg bg-muted/50 p-2.5 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-muted-foreground">
-              {row.logExcerpt}
+              {redactDiagnosisLogs(row.logExcerpt)}
             </pre>
           )}
         </div>

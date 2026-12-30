@@ -1,4 +1,62 @@
 {
+  "fault": {
+    "layers": {
+      "code": "アプリのコード",
+      "config": "設定",
+      "infra": "インフラ",
+      "unknown": "原因不明"
+    },
+    "fixers": {
+      "you": "自分で対応可能",
+      "admin": "管理者の対応が必要"
+    },
+    "causes": {
+      "memory": "メモリ不足",
+      "crash": "アプリが再起動を繰り返しています",
+      "exited": "アプリが終了しました（終了コード {exitCode}）",
+      "restart": "アプリが終了しました（終了コード {exitCode}）· 再起動 {restarts} 回",
+      "restarts": "アプリが終了しました（終了コード {exitCode}）· 再起動 {restarts} 回",
+      "confirmed": "{count} 回のチェックで確認済み"
+    },
+    "actions": {
+      "resources": "リソースを調整",
+      "logs": "ログを表示",
+      "server": "サーバーを表示",
+      "monitoring": "監視を確認",
+      "components": "コンポーネントを確認",
+      "domains": "ドメインを確認",
+      "environment": "変数を確認",
+      "deployments": "デプロイを確認",
+      "health": "稼働状況を確認"
+    }
+  },
+  "diagnosis": {
+    "copy": "AI 用の診断情報をコピー",
+    "copied": "診断情報をコピーしました",
+    "note": "変数の値は非表示です。ログはそのままコピーされるため、貼り付ける前に内容をご確認ください。",
+    "failed": "診断情報をコピーできませんでした",
+    "title": "診断情報",
+    "route": "パス",
+    "summary": "状態",
+    "environment": "環境変数",
+    "hidden": "（非表示）",
+    "logs": "ログの抜粋",
+    "next": "次の確認事項"
+  },
+  "homeStatus": {
+    "checking": "アプリの稼働状況を確認中…",
+    "incomplete": "一部の状態を確認できませんでした",
+    "needOne": "要確認 {count} 件",
+    "needMany": "要確認 {count} 件",
+    "allRunning": "すべて稼働中"
+  },
+  "honesty": {
+    "stale": "更新できませんでした · {time} 時点",
+    "uptimeUnavailable": "稼働率を取得できません",
+    "paused": "障害発生時のログ · 自動スクロール停止中",
+    "live": "ライブログを表示",
+    "noExcerpt": "この障害のログは保存されていません。"
+  },
   "title": "モニタリング",
   "subtitle": "プロジェクト・サーバー・ドメイン全体でDify Appsが検出した問題の一覧です。",
   "tabs": {
