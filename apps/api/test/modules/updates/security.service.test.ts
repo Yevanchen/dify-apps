@@ -279,6 +279,13 @@ describe("security operations", () => {
       projects: [],
       pendingProjects: 0,
       unknownProjects: 0,
+      exposure: {
+        domains: [],
+        publicProductionCount: 0,
+        expiringSoonCount: 0,
+        invalidTlsCount: 0,
+        protectedCount: 0,
+      },
     });
     const candidates = await repos.securityAdvisory.candidates(9);
     expect(candidates.some((p) => p.id === f.project.id)).toBe(false);

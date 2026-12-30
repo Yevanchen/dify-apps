@@ -1348,6 +1348,27 @@
     "checkFailed": "İmaj güncellemeleri denetlenemedi.",
     "pinned": "İmajlar özetle sabitlenmiş. Güncellemek için yapılandırılan referansı düzenleyin."
   },
+  "domainExposure": {
+    "title": "Alan adı erişimi ve TLS geçerlilik süreleri",
+    "hint": "Yönlendirmeler herkese açık üretim alanlarına dahil edilmez. Eksik, geçersiz veya süresi 30 gün içinde dolacak sertifikaları kontrol edin.",
+    "total": "Toplam alan adı",
+    "publicProduction": "Herkese açık üretim",
+    "tlsAttention": "TLS kontrolü gerekli",
+    "protected": "Korumalı",
+    "all": "Tümü",
+    "publicProd": "Açık üretim",
+    "tls": "TLS sertifikası",
+    "forwardAuth": "ForwardAuth ile tek oturum açma",
+    "password": "Parola",
+    "expiry": "Son geçerlilik tarihi {date}",
+    "environment": {
+      "production": "Üretim",
+      "preview": "Önizleme",
+      "development": "Geliştirme"
+    },
+    "empty": "Erişebildiğiniz projelerde alan adı yok.",
+    "noMatches": "Bu filtreyle eşleşen alan adı yok."
+  },
   "securityAdvisories": {
     "applyPatch": "Güvenlik yamasını uygula",
     "runtimePatchDescription": "{runtime} {current} → {target}. Çalışma zamanı ve derleme imajlarını sonraki dağıtımlar için kaydeder.",

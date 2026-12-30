@@ -7,6 +7,7 @@ import { SECURITY_FEED_SOURCE } from "@repo/core";
 import { useI18n, interpolate } from "@/components/i18n-provider";
 import { useCloudResourceKey } from "@/context/CloudResourceContext";
 import { Button } from "@/components/ui/button";
+import { DomainExposurePanel } from "./DomainExposurePanel";
 import { SecurityProjectReview } from "./SecurityProjectReview";
 
 /** The same resource-scoped review in Monitoring, Settings and the banner dialog. */
@@ -23,6 +24,9 @@ export function SecurityOverviewPanel({
   const resourceKey = useCloudResourceKey();
   const [showOther, setShowOther] = useState(false);
   const scan = overview.scan;
+  const exposure = overview.exposure && (
+    <DomainExposurePanel key={resourceKey} exposure={overview.exposure} />
+  );
   const task = (
     <div className="rounded-xl bg-muted/40 p-4 text-sm space-y-1" role="status">
       <p className="font-medium">{hostCopy.scanTask}</p>
@@ -53,6 +57,7 @@ export function SecurityOverviewPanel({
   if (overview.checksEnabled === false)
     return (
       <div className="space-y-3 text-sm text-muted-foreground">
+        {exposure}
         {task}
         <p role="status">{copy.checksDisabled}</p>
         <Button variant="secondary" size="sm" asChild>
@@ -79,6 +84,7 @@ export function SecurityOverviewPanel({
   );
   return (
     <div className="space-y-4">
+      {exposure}
       {task}
       {(overview.servers ?? [])
         .filter((s) => s.supported)

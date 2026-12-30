@@ -3,7 +3,7 @@
 import { Icon as UiIcon } from "@repo/ui/icons";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Bar, BarChart, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import {
@@ -15,27 +15,49 @@ import {
 } from "@/lib/api";
 import { timeAgo } from "@/lib/time";
 import { useI18n, interpolate } from "@/components/i18n-provider";
+import type { Dictionary } from "@/i18n";
 import { CHART_TOOLTIP_STYLE } from "@/lib/chart-theme";
+import { useRowLink } from "@/components/overview/AlertPanel";
 import { Button } from "@/components/ui/button";
+import { SkeletonRow } from "@/components/ui/Skeleton";
+import { Tabs } from "@/components/ui/Tabs";
 import { useToast } from "@/components/toast";
 import { getActiveOrganizationId } from "@/lib/api/client";
 import type { MonitoringHealthSnapshot } from "@/lib/api/issues";
 import { AutomaticMonitoringCard } from "./AutomaticMonitoringCard";
 
-const getTone = (copy: any) => ({
-  healthy: { Icon: "check-circle", className: "text-success bg-success-bg", label: copy.statusHealthy },
-  unhealthy: { Icon: "warning", className: "text-warning bg-warning-bg", label: copy.statusUnhealthy },
-  crash_loop: { Icon: "warning", className: "text-danger bg-danger-bg", label: copy.statusCrashLoop },
-  down: { Icon: "server-off", className: "text-danger bg-danger-bg", label: copy.statusDown },
-  unknown: { Icon: "help-circle", className: "text-muted-foreground bg-muted", label: copy.statusUnknown },
-}) as const;
+type HealthCopy = Dictionary["issues"]["monitoring"]["health"];
+type HealthFilter = "all" | "problems";
+type HealthView = "tree" | "flat";
 
-/** Fleet health reads a cached snapshot produced by the server-grouped watcher.
- * Polling this view is therefore O(rows returned), never O(Docker connections). */
+const tone = {
+  healthy: { rank: 0, icon: "check-circle", text: "text-success", bg: "bg-success-bg", label: "statusHealthy" },
+  unknown: { rank: 1, icon: "help-circle", text: "text-muted-foreground", bg: "bg-muted", label: "statusUnknown" },
+  unhealthy: { rank: 2, icon: "warning", text: "text-warning", bg: "bg-warning-bg", label: "statusUnhealthy" },
+  crash_loop: { rank: 3, icon: "warning", text: "text-danger", bg: "bg-danger-bg", label: "statusCrashLoop" },
+  down: { rank: 3, icon: "server-off", text: "text-danger", bg: "bg-danger-bg", label: "statusDown" },
+} as const;
+
+const hasProblem = (row: WorkloadHealthRow) => row.state !== "healthy" && row.state !== "unknown";
+const serverKey = (row: WorkloadHealthRow) => `server:${row.serverId ?? row.serverName}`;
+const problemLabel = (n: number, copy: HealthCopy) =>
+  interpolate(n === 1 ? copy.badgeProblemOne : copy.badgeProblems, { n });
+
+function groupRows(rows: WorkloadHealthRow[], keyOf: (row: WorkloadHealthRow) => string) {
+  const groups = new Map<string, WorkloadHealthRow[]>();
+  for (const row of rows) {
+    const key = keyOf(row);
+    const group = groups.get(key);
+    if (group) group.push(row);
+    else groups.set(key, [row]);
+  }
+  return [...groups].map(([key, rows]) => ({ key, rows }));
+}
+
+/** Poll the watcher snapshot and stored metadata without probing the containers. */
 export function MonitoringHealth() {
   const { t } = useI18n();
-  const copy = (t.issues as any).monitoring.health;
-  const tone = useMemo(() => getTone(copy), [copy]);
+  const copy = t.issues.monitoring.health;
   const { toast } = useToast();
   const [rows, setRows] = useState<WorkloadHealthRow[]>([]);
   const [watching, setWatching] = useState<boolean | null>(null);
@@ -48,7 +70,9 @@ export function MonitoringHealth() {
   const [scanError, setScanError] = useState<string | null>(null);
   const [enabling, setEnabling] = useState(false);
   const [scanning, setScanning] = useState(false);
-  const [filter, setFilter] = useState<"all" | "problems">("all");
+  const [filter, setFilter] = useState<HealthFilter>("all");
+  const [view, setView] = useState<HealthView>("tree");
+  const [collapsed, setCollapsed] = useState(new Set<string>());
   const [query, setQuery] = useState("");
   const mounted = useRef(false);
   const pendingRead = useRef<Promise<void> | null>(null);
@@ -162,21 +186,34 @@ export function MonitoringHealth() {
       return !q || `${row.projectName} ${row.serviceName} ${row.serverName}`.toLowerCase().includes(q);
     });
   }, [rows, filter, query]);
-  const problems = rows.filter((row) => row.state !== "healthy" && row.state !== "unknown").length;
+  const servers = useMemo(() => groupRows(visible, serverKey).map(server => ({
+    ...server,
+    projects: groupRows(server.rows, row => `${server.key}:project:${row.projectId}`),
+  })), [visible]);
+  const groupKeys = servers.flatMap(server => [server.key, ...server.projects.map(project => project.key)]);
+  const anyCollapsed = groupKeys.some(key => collapsed.has(key));
+  const toggleGroup = (key: string) => setCollapsed(previous => {
+    const next = new Set(previous);
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    return next;
+  });
+  const problems = rows.filter(hasProblem).length;
   const metrics = useMemo(() => {
     const counts = { healthy: 0, unhealthy: 0, crash_loop: 0, down: 0, unknown: 0 };
     for (const row of rows) counts[row.state]++;
     const score = rows.length ? Math.round((counts.healthy / rows.length) * 100) : 0;
-    const servers = new Map<string, typeof counts>();
+    const byServer = new Map<string, typeof counts & { name: string }>();
     for (const row of rows) {
-      const current = servers.get(row.serverName) ?? { healthy: 0, unhealthy: 0, crash_loop: 0, down: 0, unknown: 0 };
+      const key = serverKey(row);
+      const current = byServer.get(key) ?? { name: row.serverName, healthy: 0, unhealthy: 0, crash_loop: 0, down: 0, unknown: 0 };
       current[row.state]++;
-      servers.set(row.serverName, current);
+      byServer.set(key, current);
     }
     return {
       counts,
       score,
-      serverRows: [...servers].map(([name, values]) => ({ name, ...values })),
+      serverRows: [...byServer.values()],
     };
   }, [rows]);
 
@@ -235,7 +272,7 @@ export function MonitoringHealth() {
               <h2 className="text-[15px] font-semibold">{copy.title}</h2>
               {!loading && (
                 <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${scanning ? "bg-primary/10 text-primary" : partialCoverage ? "bg-warning-bg text-warning" : problems > 0 ? "bg-danger-bg text-danger" : rows.length > 0 ? "bg-success-bg text-success" : "bg-muted text-muted-foreground"}`}>
-                  {loadError ? copy.badgeUnavailable : scanning ? copy.badgeChecking : partialCoverage ? copy.badgePartial : problems > 0 ? interpolate(copy.badgeProblems, { n: problems }) : rows.length > 0 ? copy.badgeHealthy : copy.badgeNotChecked}
+                  {loadError ? copy.badgeUnavailable : scanning ? copy.badgeChecking : partialCoverage ? copy.badgePartial : problems > 0 ? problemLabel(problems, copy) : rows.length > 0 ? copy.badgeHealthy : copy.badgeNotChecked}
                 </span>
               )}
               {!loading && currentAvailable && (
@@ -305,7 +342,7 @@ export function MonitoringHealth() {
                       : copy.continuous}
                 </p>
               </div>
-              <div className="grid grid-cols-[180px_1fr] items-center gap-3">
+              <div className="grid items-center gap-3 sm:grid-cols-[180px_minmax(0,1fr)]">
                 <div className="relative h-[180px]">
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
@@ -347,27 +384,212 @@ export function MonitoringHealth() {
       )}
 
       {!loading && rows.length > 0 && (
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={copy.searchPlaceholder} className="h-10 flex-1 rounded-xl border border-border/50 bg-card px-4 text-sm outline-none focus:ring-2 focus:ring-primary/20" />
-          <div className="inline-flex rounded-xl bg-muted/35 p-1">
-            {(["all", "problems"] as const).map((value) => <button key={value} onClick={() => setFilter(value)} className={`h-8 rounded-lg px-3 text-xs font-medium ${filter === value ? "border border-border/60 bg-card" : "text-muted-foreground"}`}>{value === "all" ? copy.filterAll : copy.filterProblems}</button>)}
-          </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            aria-label={copy.searchPlaceholder}
+            placeholder={copy.searchPlaceholder}
+            className="h-10 min-w-0 grow basis-full rounded-xl border border-border/50 bg-card px-4 text-sm outline-none focus:ring-2 focus:ring-primary/20 md:basis-56"
+          />
+          <Tabs<HealthFilter>
+            ariaLabel={copy.filterLabel}
+            tabs={[{ key: "all", label: copy.filterAll }, { key: "problems", label: copy.filterProblems }]}
+            value={filter}
+            onChange={setFilter}
+            variant="pills"
+            size="sm"
+            className="rounded-xl bg-muted/35 p-1"
+          />
+          <Tabs<HealthView>
+            ariaLabel={copy.viewLabel}
+            tabs={[{ key: "tree", label: copy.viewTree }, { key: "flat", label: copy.viewFlat }]}
+            value={view}
+            onChange={setView}
+            variant="pills"
+            size="sm"
+            className="rounded-xl bg-muted/35 p-1"
+          />
+          {view === "tree" && (servers.length > 1 || servers[0]?.projects.length > 1) && (
+            <Button variant="ghost" size="sm" onClick={() => setCollapsed(new Set(anyCollapsed ? [] : groupKeys))}>
+              {anyCollapsed ? copy.expandAll : copy.collapseAll}
+            </Button>
+          )}
         </div>
       )}
 
       <div className="overflow-hidden rounded-2xl border border-border/50 bg-card">
-        {loading ? <p className="p-8 text-center text-sm text-muted-foreground">{copy.loadingSnapshot}</p> : visible.length > 0 ? (
-          <ul className="divide-y divide-border/50">{visible.map((row) => {
-            const status = tone[row.state]; const Icon = status.Icon;
-            return <li key={`${row.projectId}:${row.serviceKey}`} className="flex items-center gap-3 px-4 py-3">
-              <span className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${status.className}`}><UiIcon name={Icon} className="size-4" /></span>
-              <div className="min-w-0 flex-1"><Link href={`/projects/${row.projectId}/health`} className="text-sm font-medium hover:underline">{row.serviceName}</Link><p className="truncate text-xs text-muted-foreground">{row.projectName} · {row.serverName}</p></div>
-              <div className="text-end"><p className={`text-xs font-medium ${status.className.split(" ")[0]}`}>{status.label}</p><p className="text-[11px] text-muted-foreground">{timeAgo(row.observedAt, t)}</p></div>
-            </li>;
-          })}</ul>
-        ) : rows.length === 0 ? <HealthEmptyState watching={watching} currentScan={currentScan} copy={copy} /> : <p className="p-8 text-center text-sm text-muted-foreground">{copy.emptyFiltered}</p>}
+        {loading ? (
+          <div role="status" className="space-y-4 p-4">
+            <span className="sr-only">{copy.loadingSnapshot}</span>
+            <SkeletonRow /><SkeletonRow /><SkeletonRow />
+          </div>
+        ) : rows.length === 0 ? (
+          <HealthEmptyState watching={watching} currentScan={currentScan} copy={copy} />
+        ) : visible.length === 0 ? (
+          <p className="p-8 text-center text-sm text-muted-foreground">{copy.emptyFiltered}</p>
+        ) : view === "flat" ? (
+          <ServiceList rows={visible} flat />
+        ) : servers.map(server => (
+          <HealthGroup
+            key={server.key}
+            rows={server.rows}
+            expanded={!collapsed.has(server.key)}
+            onToggle={() => toggleGroup(server.key)}
+          >
+            {server.projects.map(project => (
+              <HealthGroup
+                key={project.key}
+                project
+                rows={project.rows}
+                expanded={!collapsed.has(project.key)}
+                onToggle={() => toggleGroup(project.key)}
+              >
+                <ServiceList rows={project.rows} />
+              </HealthGroup>
+            ))}
+          </HealthGroup>
+        ))}
       </div>
     </div>
+  );
+}
+
+const chip = "max-w-full truncate rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground";
+
+function ProjectChips({ row, copy }: { row: WorkloadHealthRow; copy: HealthCopy }) {
+  const version = [row.deploymentVersion != null && `v${row.deploymentVersion}`, row.releaseVersion]
+    .filter(Boolean).join(" · ");
+  const latency = row.p95ResponseTimeMs ?? row.avgResponseTimeMs;
+  return (
+    <>
+      {row.environmentType && <span className={chip} dir="auto">{row.environmentType}</span>}
+      {version && <span className={chip} dir="ltr" title={version}>{version}</span>}
+      {latency != null && (
+        <span className={`${chip} tabular-nums`} title={copy.latencyHint}>
+          {interpolate(row.p95ResponseTimeMs != null ? copy.latencyP95 : copy.latencyAvg, { ms: latency })}
+        </span>
+      )}
+    </>
+  );
+}
+
+function ProjectLinks({ row, copy }: { row: WorkloadHealthRow; copy: HealthCopy }) {
+  return (
+    <div className="flex shrink-0 items-center text-muted-foreground">
+      {([
+        ["monitoring", "activity", copy.monitoringLink],
+        ["logs", "terminal", copy.logsLink],
+      ] as const).map(([path, icon, label]) => (
+        <Link
+          key={path}
+          href={`/projects/${row.projectId}/${path}`}
+          prefetch={false}
+          title={label}
+          aria-label={`${label} · ${row.projectName}`}
+          className="inline-flex size-8 items-center justify-center rounded-lg hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40"
+        >
+          <UiIcon name={icon} className="size-4" aria-hidden="true" />
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+function HealthGroup({ rows, project = false, expanded, onToggle, children }: {
+  rows: WorkloadHealthRow[];
+  project?: boolean;
+  expanded: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  const copy = useI18n().t.issues.monitoring.health;
+  const first = rows[0];
+  const worst = rows.reduce((a, b) => tone[b.state].rank > tone[a.state].rank ? b : a);
+  const status = tone[worst.state];
+  const problems = rows.filter(hasProblem).length;
+  const Heading = project ? "h4" : "h3";
+  return (
+    <section className="border-t border-border/50 first:border-t-0">
+      <div className={`flex items-center gap-1 pe-2 ${project ? "bg-muted/15 ps-4 sm:ps-8" : "bg-muted/40 ps-3"}`}>
+        <Heading className="min-w-0 flex-1">
+          <button
+            type="button"
+            aria-expanded={expanded}
+            onClick={onToggle}
+            className="flex w-full items-center gap-2 rounded-lg py-2.5 text-start hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/40"
+          >
+            <UiIcon name={expanded ? "chevron-down" : "chevron-right"} aria-hidden="true"
+              className={`size-3.5 shrink-0 text-muted-foreground ${expanded ? "" : "rtl:rotate-180"}`} />
+            <UiIcon name={project ? "folder" : "server"} className="hidden size-4 shrink-0 text-muted-foreground sm:block" aria-hidden="true" />
+            <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+              <span className="truncate text-sm font-semibold">{project ? first.projectName : first.serverName}</span>
+              {project && <ProjectChips row={first} copy={copy} />}
+              <span className={`ms-auto flex items-center gap-1 text-xs font-medium ${status.text}`}>
+                <span className="size-1.5 shrink-0 rounded-full bg-current" />
+                {copy[status.label]}
+              </span>
+              {problems > 0 && (
+                <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${status.text} ${status.bg}`}>
+                  {problemLabel(problems, copy)}
+                </span>
+              )}
+            </span>
+          </button>
+        </Heading>
+        {project && <ProjectLinks row={first} copy={copy} />}
+      </div>
+      {expanded && children}
+    </section>
+  );
+}
+
+function ServiceList({ rows, flat = false }: { rows: WorkloadHealthRow[]; flat?: boolean }) {
+  return (
+    <ul className="divide-y divide-border/50">
+      {rows.map(row => (
+        <ServiceRow key={`${row.serverId}:${row.projectId}:${row.serviceKey}:${row.containerId}`} row={row} flat={flat} />
+      ))}
+    </ul>
+  );
+}
+
+function ServiceRow({ row, flat }: { row: WorkloadHealthRow; flat: boolean }) {
+  const { t } = useI18n();
+  const copy = t.issues.monitoring.health;
+  const { linkRef, onRowClick } = useRowLink();
+  const status = tone[row.state];
+  return (
+    <li
+      onClick={onRowClick}
+      className={`flex cursor-pointer items-center gap-2 py-2 pe-2 transition-colors hover:bg-muted/35 focus-within:bg-muted/35 sm:gap-3 ${flat ? "ps-3" : "ps-5 sm:ps-14"}`}
+    >
+      <span className={`flex size-7 shrink-0 items-center justify-center rounded-lg ${status.text} ${status.bg}`}>
+        <UiIcon name={status.icon} className="size-4" aria-hidden="true" />
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Link ref={linkRef} href={`/projects/${row.projectId}/health`} className="truncate text-sm font-medium hover:underline">
+              {row.serviceName}
+            </Link>
+            {flat && <ProjectChips row={row} copy={copy} />}
+            {row.healthCheckPath && (
+              <code dir="ltr" title={`${copy.probe} · ${row.healthCheckPath}`} className={chip}>{row.healthCheckPath}</code>
+            )}
+            {row.replicaCount != null && <span dir="ltr" className={chip} title={copy.replicas}>×{row.replicaCount}</span>}
+          </div>
+          {flat && <p className="truncate text-xs text-muted-foreground">{row.projectName} · {row.serverName}</p>}
+        </div>
+        <div className="flex flex-wrap items-center gap-x-2 sm:block sm:text-end">
+          <p className={`text-xs font-medium ${status.text}`}>{copy[status.label]}</p>
+          <time dateTime={row.observedAt} className="block text-[11px] text-muted-foreground">{timeAgo(row.observedAt, t)}</time>
+        </div>
+      </div>
+      <ProjectLinks row={row} copy={copy} />
+      <UiIcon name="chevron-right" className="size-3.5 shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden="true" />
+    </li>
   );
 }
 
@@ -378,7 +600,7 @@ function HealthEmptyState({
 }: {
   watching: boolean | null;
   currentScan: CurrentHealthScanResult | null;
-  copy: any;
+  copy: HealthCopy;
 }) {
   const incomplete = currentScan ? hasPartialCoverage(currentScan) : false;
   const title = incomplete
@@ -414,7 +636,7 @@ function hasPartialCoverage(scan: CurrentHealthScanResult): boolean {
   return unreachable + unresolved + skipped + errors + indeterminate + offline > 0;
 }
 
-function coverageText(scan: CurrentHealthScanResult, copy: any): string {
+function coverageText(scan: CurrentHealthScanResult, copy: HealthCopy): string {
   const parts: string[] = [];
   const { unreachable, unresolved, skipped, errors, indeterminate, offline = 0 } = scan.summary;
   if (offline) parts.push(copy.coverageOffline);
@@ -426,7 +648,7 @@ function coverageText(scan: CurrentHealthScanResult, copy: any): string {
   return parts.join(" · ");
 }
 
-function statusSlices(counts: Record<WorkloadHealthRow["state"], number>, copy: any) {
+function statusSlices(counts: Record<WorkloadHealthRow["state"], number>, copy: HealthCopy) {
   return [
     { key: "healthy" as const, label: copy.statusHealthy, value: counts.healthy, color: "var(--color-success-solid)" },
     { key: "unhealthy" as const, label: copy.statusUnhealthy, value: counts.unhealthy, color: "var(--color-warning-solid)" },

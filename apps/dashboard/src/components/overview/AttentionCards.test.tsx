@@ -46,6 +46,13 @@ const broken = (key: keyof typeof ISSUE_FIXTURES) =>
   ISSUE_FIXTURES[key]!.filter((i) => i.severity !== "advisory");
 
 describe("IssuesCard", () => {
+  it("renders linked compact rows without an App Router or an extra arrow beside Fix", () => {
+    const html = issues(ISSUE_FIXTURES.outage!.slice(0, 1));
+    expect(html).toMatch(/<li class="[^"]*hover:bg-muted\/35/);
+    expect(html).toContain('href="/servers/s1?tab=components"');
+    expect(html).not.toContain('data-icon="chevron-right"');
+  });
+
   it("presents unavailable monitoring as a connection notice with no repair action", () => {
     const issue: SystemIssue = {
       id: "platform:monitoring-offline", kind: "monitoring_offline", severity: "action_required",

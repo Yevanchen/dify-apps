@@ -6,7 +6,7 @@ import { diagnostics as errorDiagnostics } from "@repo/core/diagnostics";
 import { findActiveDeployment } from "@repo/platform/engine/lib/active-deployment";
 import { AppError, NotFoundError, isWildcardHostname, normalizeCustomHostname, normalizeResponsePath, safeErrorMessage, type RouteRuleSpec } from "@repo/core";
 import { OperationError, type ProjectRoutingSchemas } from "@repo/contracts";
-import { repos } from "@repo/db";
+import { and, db, eq, gte, or, repos, schema } from "@repo/db";
 import type { ResourceServices } from "../../../resource-operations";
 import type { ExecutionContext } from "../../../context";
 import { env } from "../../config";
@@ -19,6 +19,7 @@ import type { AddDomainResult } from "../domains/domain.service";
 import { HEALTH_WATCH_JOB, healthWatchActive } from "../monitoring/health-watch-policy";
 import { isCustomerProject } from "../billing/management.service";
 import { resolveProjectDeployTarget } from "./project-deploy-target";
+import { computeProjectUptime } from "./project-uptime";
 
 async function localProject(ctx: ExecutionContext, id: string) {
   if (env.CLOUD_MODE && !await isCustomerProject(ctx.organizationId, id)) throw new NotFoundError("Operation");
@@ -126,19 +127,36 @@ export const projectRoutingOperations: ResourceServices<typeof ProjectRoutingSch
   },
   async getIncidents(ctx, id) {
     const project = await localProject(ctx, id);
-    const rows = (await repos.serviceIncident.listForProject(id, 100))
+    const limit = 100;
+    const rows = (await repos.serviceIncident.listForProject(id, limit))
       .filter(row => row.organizationId === ctx.organizationId && row.projectId === id);
     const historyDays = 30;
-    const cutoff = Date.now() - historyDays * 86_400_000;
+    const now = Date.now();
+    const cutoff = new Date(now - historyDays * 86_400_000);
+    const open = rows.filter(row => row.status === "open");
+    const resolved = rows.filter(row => row.status !== "open" && row.resolvedAt && row.resolvedAt >= cutoff);
+    // The list is capped, but a long-running incident may predate all 100 rows.
+    // Only read timing fields for the full window, never extra logs or details.
+    const table = schema.serviceIncident;
+    const history = rows.length < limit ? null : await db.query.serviceIncident.findMany({
+      columns: { kind: true, openedAt: true, resolvedAt: true, status: true },
+      where: and(eq(table.projectId, id), eq(table.organizationId, ctx.organizationId),
+        or(eq(table.status, "open"), gte(table.resolvedAt, cutoff))),
+    });
     const deployment = project.activeDeploymentId ? await findActiveDeployment(project) : null;
     const serverId = (deployment?.meta as { serverId?: string } | null)?.serverId;
     const incident = serverId ? await repos.serviceIncident.findOpenForServer(serverId) : null;
+    const serverUnreachable = incident?.organizationId === ctx.organizationId ? incident : null;
     const job = await repos.job.findByKey(HEALTH_WATCH_JOB);
+    const watching = healthWatchActive(job);
     return {
-      open: rows.filter(row => row.status === "open"),
-      resolved: rows.filter(row => row.status !== "open" && (row.resolvedAt?.getTime() ?? 0) >= cutoff),
-      historyDays, serverUnreachable: incident?.organizationId === ctx.organizationId ? incident : null,
-      watching: healthWatchActive(job),
+      open, resolved, historyDays, serverUnreachable, watching,
+      uptime: computeProjectUptime({
+        open: history ? history.filter(row => row.status === "open") : open,
+        resolved: history ? history.filter(row => row.status !== "open") : resolved,
+        historyDays, serverUnreachable, watching, now,
+        projectCreatedAt: project.createdAt, hasActiveDeployment: !!deployment,
+      }),
     };
   },
   async connectDomain(ctx, id, input) {

@@ -1,4 +1,8 @@
-import { describe, expect, it, vi } from "vitest";
+// @vitest-environment happy-dom
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { I18nProvider } from "@/components/i18n-provider";
@@ -16,8 +20,7 @@ vi.mock("@/hooks/use-scoped-resource", () => ({ useResourceScope: () => "user:or
  * sent `infraFix` instead of `resolveWith`. Markup assertions catch each of those;
  * none of them would throw.
  *
- * Server-rendered like AttentionCards.test.tsx — no jsdom. Clicking belongs to
- * `useIssueActions`; what's tested here is that the right control is even present.
+ * Use static markup for grouping and mount the rows for pointer interactions.
  */
 
 const render = (issues = ISSUE_FIXTURES.mixed!) =>
@@ -26,6 +29,90 @@ const render = (issues = ISSUE_FIXTURES.mixed!) =>
       <IssueList issues={issues} busyIds={new Set()} onResolve={() => {}} onInfraFix={() => {}} />
     </I18nProvider>,
   );
+
+describe("issue row navigation", () => {
+  let root: Root;
+  let host: HTMLDivElement;
+  const navigate = vi.fn();
+  const onResolve = vi.fn();
+  const onInfraFix = vi.fn();
+  const onRecheck = vi.fn();
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    host.addEventListener("click", (event) => {
+      const link = event.target instanceof Element && event.target.closest("a");
+      if (!link) return;
+      event.preventDefault();
+      navigate(link.getAttribute("href"));
+    });
+    await act(async () =>
+      root.render(
+        <I18nProvider>
+          <IssueList
+            issues={ISSUE_FIXTURES.mixed!}
+            busyIds={new Set()}
+            onResolve={onResolve}
+            onInfraFix={onInfraFix}
+            onRecheck={onRecheck}
+          />
+        </I18nProvider>,
+      ),
+    );
+  });
+  afterEach(async () => {
+    await act(async () => root.unmount());
+    host.remove();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+  const row = (href: string) => host.querySelector(`a[href="${href}"]`)!.closest("li")!;
+
+  it("follows the title from the diagnosis or trailing arrow without doubling the View link", () => {
+    const href = "/servers/s1?tab=components";
+    const server = row(href);
+    const arrow = server.querySelector('[data-icon="chevron-right"]')!;
+    expect(arrow.classList.contains("rtl:rotate-180")).toBe(true);
+    server.querySelector<HTMLParagraphElement>("p[title]")!.click();
+    arrow.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(navigate.mock.calls).toEqual([[href], [href]]);
+
+    const app = row("/projects/p1/health");
+    expect(app.querySelector('[data-icon="chevron-right"]')).toBeNull();
+    app.querySelectorAll("a").forEach((link) => link.click());
+    expect(navigate.mock.calls.slice(2)).toEqual([["/projects/p1/health"], ["/projects/p1/health"]]);
+  });
+
+  it("leaves fixes, rechecks and the entire technical disclosure to their own controls", () => {
+    row("/servers/s1?tab=components").querySelector("button")!.click();
+    row("/projects/p1/domains").querySelector("button")!.click();
+    const server = row("/servers/s2");
+    server.querySelector("button")!.click();
+    server.querySelector("summary")!.click();
+    server.querySelector<HTMLParagraphElement>("details p")!.click();
+    expect(onInfraFix).toHaveBeenCalledOnce();
+    expect(onResolve).toHaveBeenCalledOnce();
+    expect(onRecheck).toHaveBeenCalledOnce();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it("ignores modified clicks, other mouse buttons and selected text", () => {
+    const app = row("/projects/p1/health");
+    for (const init of [
+      { metaKey: true }, { ctrlKey: true }, { altKey: true },
+      { shiftKey: true }, { button: 1 }, { button: 2 },
+    ]) {
+      app.dispatchEvent(new MouseEvent("click", { ...init, bubbles: true }));
+    }
+    vi.spyOn(window.getSelection()!, "toString").mockReturnValue("HTTP 502");
+    app.click();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+});
 
 /** Panel headers in document order — the grouping, independent of row content. */
 const groupOrder = (html: string) =>
@@ -199,6 +286,8 @@ describe("each row offers the fix the server attached, and only that", () => {
       expect(html).toContain(issue.message);
       expect(html).not.toMatch(/<a\b/);
       expect(html).not.toContain(">View<");
+      expect(html).not.toContain("hover:bg-muted/35");
+      expect(html).not.toContain('data-icon="chevron-right"');
     },
   );
 

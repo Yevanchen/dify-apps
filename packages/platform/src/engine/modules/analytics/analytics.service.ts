@@ -121,6 +121,23 @@ function averageResponseTimeMs(totalSeconds: number, requests: number): number {
   return requests > 0 ? (totalSeconds / requests) * 1000 : 0;
 }
 
+/** Nearest rank over minute averages, weighted by requests. The edge stores
+ * duration sums, so individual request latencies cannot be recovered. */
+function weightedP95Ms(buckets: MgmtAnalyticsBucket[]): number | null {
+  const samples = buckets.filter((b) => b.requests > 0).map((b) => ({
+    ms: averageResponseTimeMs(b.response_time, b.requests),
+    requests: b.requests,
+  }));
+  const rank = Math.ceil(samples.reduce((sum, b) => sum + b.requests, 0) * 0.95);
+  samples.sort((a, b) => a.ms - b.ms);
+  let count = 0;
+  for (const sample of samples) {
+    count += sample.requests;
+    if (count >= rank) return sample.ms;
+  }
+  return null;
+}
+
 /** Reduce an array of buckets into a summary. */
 export function summariseBuckets(
   buckets: MgmtAnalyticsBucket[],
@@ -138,6 +155,7 @@ export function summariseBuckets(
     bandwidthIn: totalIn,
     bandwidthOut: totalOut,
     avgResponseTimeMs: averageResponseTimeMs(totalResponseTimeSeconds, totalReqs),
+    p95ResponseTimeMs: weightedP95Ms(buckets),
     lastUpdated,
   };
 }
@@ -162,6 +180,7 @@ function summariseCloudBuckets(
     bandwidthIn: totalIn,
     bandwidthOut: totalOut,
     avgResponseTimeMs: averageResponseTimeMs(totalResponseTimeSeconds, totalReqs),
+    p95ResponseTimeMs: null,
     lastUpdated,
   };
 }
@@ -180,6 +199,7 @@ export function buildHourlyPeriods(
       bandwidthIn: number;
       bandwidthOut: number;
       responseTimeSeconds: number;
+      buckets: MgmtAnalyticsBucket[];
     }
   >();
 
@@ -191,6 +211,7 @@ export function buildHourlyPeriods(
       bandwidthIn: 0,
       bandwidthOut: 0,
       responseTimeSeconds: 0,
+      buckets: new Array<MgmtAnalyticsBucket>(),
     };
 
     current.requests += bucket.requests;
@@ -198,6 +219,7 @@ export function buildHourlyPeriods(
     current.bandwidthIn += bucket.bandwidth_in;
     current.bandwidthOut += bucket.bandwidth_out;
     current.responseTimeSeconds += bucket.response_time;
+    current.buckets.push(bucket);
     hourly.set(hourKey, current);
   }
 
@@ -221,6 +243,7 @@ export function buildHourlyPeriods(
         current?.responseTimeSeconds ?? 0,
         current?.requests ?? 0,
       ),
+      p95ResponseTimeMs: weightedP95Ms(current?.buckets ?? []),
       topPaths: [],
       trafficByHour: {},
     });
@@ -268,6 +291,7 @@ function buildCloudHourlyPeriods(
         bucket?.response_time_sum ?? 0,
         bucket?.requests ?? 0,
       ),
+      p95ResponseTimeMs: null,
       topPaths: [],
       trafficByHour: {},
     });
@@ -285,6 +309,7 @@ const EMPTY_SUMMARY: AnalyticsSummary = {
   bandwidthIn: 0,
   bandwidthOut: 0,
   avgResponseTimeMs: 0,
+  p95ResponseTimeMs: null,
   lastUpdated: null,
 };
 
@@ -365,6 +390,7 @@ export interface AnalyticsSummary {
   bandwidthOut: number;
   /** Average response time in ms */
   avgResponseTimeMs: number | null;
+  p95ResponseTimeMs: number | null;
   /** Last flush timestamp */
   lastUpdated: string | null;
 }
@@ -379,6 +405,7 @@ export interface AnalyticsPeriod {
   bandwidthIn: number;
   bandwidthOut: number;
   avgResponseTimeMs: number | null;
+  p95ResponseTimeMs: number | null;
   /**
    * ALWAYS EMPTY, and structurally so — not a stub waiting to be filled.
    *

@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "@/components/i18n-provider";
-import type { MonitoringHealthSnapshot } from "@/lib/api/issues";
+import type { MonitoringHealthSnapshot, WorkloadHealthRow } from "@/lib/api/issues";
 import { MonitoringHealth } from "./MonitoringHealth";
 
 const mocks = vi.hoisted(() => ({
@@ -298,5 +298,138 @@ describe("cached monitoring reads", () => {
     await render();
     expect(container.textContent).toContain("Healthy at last check");
     expect(container.textContent).not.toContain("Current check completed with partial coverage");
+  });
+});
+
+describe("workload health views", () => {
+  const group = (name: string) => [...container.querySelectorAll<HTMLButtonElement>("button[aria-expanded]")]
+    .find(element => element.textContent?.includes(name))!;
+  const service = (name: string) => [...container.querySelectorAll<HTMLAnchorElement>('a[href$="/health"]')]
+    .find(element => element.textContent === name)?.closest("li");
+
+  beforeEach(() => {
+    const web: WorkloadHealthRow = {
+      projectId: "p1", projectName: "Store", projectSlug: "store",
+      serviceId: "web", serviceKey: "web", serviceName: "Web",
+      serverId: "host1", serverName: "East", containerId: "c1",
+      state: "healthy", observedAt: new Date().toISOString(),
+      environmentType: "staging", deploymentVersion: 7, releaseVersion: "2.1.0",
+      healthCheckPath: "/ready", replicaCount: 3, avgResponseTimeMs: 42, p95ResponseTimeMs: 120,
+    };
+    snapshot.data = [
+      web,
+      { ...web, serviceId: "jobs", serviceKey: "jobs", serviceName: "Jobs", containerId: "c2",
+        state: "unhealthy", healthCheckPath: "redis-cli ping", replicaCount: 1 },
+      { ...web, projectId: "p2", projectName: "Search", serviceName: "Index", state: "down",
+        containerId: "", replicaCount: 0, healthCheckPath: null, p95ResponseTimeMs: null, avgResponseTimeMs: 0 },
+      { ...web, projectId: "p3", projectName: "Reports", serviceName: "Charts", state: "unknown",
+        serverId: "host2", serverName: "West", replicaCount: null, avgResponseTimeMs: null, p95ResponseTimeMs: null },
+    ];
+  });
+
+  it("opens the server → project → service hierarchy with the worst state and confirmed problem counts", async () => {
+    await render();
+    expect(button("Tree")?.getAttribute("aria-pressed")).toBe("true");
+    expect(container.querySelectorAll("h3 button[aria-expanded=true]")).toHaveLength(2);
+    expect(container.querySelectorAll("h4 button[aria-expanded=true]")).toHaveLength(3);
+    const east = group("East");
+    const store = group("Store");
+    expect(east.closest("section")!.contains(store)).toBe(true);
+    expect(east.textContent).toContain("Down");
+    expect(east.textContent).toContain("2 problems");
+    expect(store.textContent).toContain("Unhealthy");
+    expect(store.textContent).toContain("1 problem");
+    expect(group("West").textContent).toContain("Unknown");
+    expect(group("West").textContent).not.toContain("problem");
+    expect(store.closest("section")!.querySelectorAll("li")).toHaveLength(2);
+    expect(service("Web")?.closest("section")).toBe(store.closest("section"));
+    for (const label of ["staging", "v7", "2.1.0", "P95 120ms"]) expect(store.textContent).toContain(label);
+    expect(group("Search").textContent).toContain("Avg 0ms");
+    expect(group("Reports").textContent).not.toContain("ms");
+    expect(service("Web")?.querySelector("code")?.textContent).toBe("/ready");
+    expect(service("Web")?.textContent).toContain("×3");
+    expect(service("Web")?.querySelector("time")?.dateTime).toBe(snapshot.data[0].observedAt);
+    expect(service("Index")?.textContent).toContain("×0");
+    expect(service("Charts")?.textContent).not.toContain("×");
+    const header = store.closest("h4")!.parentElement!;
+    expect(header.querySelector('a[title="Monitoring"]')?.getAttribute("href")).toBe("/projects/p1/monitoring");
+    expect(header.querySelector('a[title="Logs"]')?.getAttribute("href")).toBe("/projects/p1/logs");
+    expect(store.querySelector("a")).toBeNull();
+  });
+
+  it("toggles each level independently and preserves collapsed groups on refresh", async () => {
+    await render();
+    await act(async () => group("Store").click());
+    expect(group("Store").getAttribute("aria-expanded")).toBe("false");
+    expect(service("Web")).toBeUndefined();
+    expect(service("Index")).toBeTruthy();
+    await act(async () => group("East").click());
+    expect(group("Store")).toBeUndefined();
+    expect(service("Charts")).toBeTruthy();
+    await act(async () => { await vi.advanceTimersByTimeAsync(15_000); });
+    expect(group("East").getAttribute("aria-expanded")).toBe("false");
+    await act(async () => group("East").click());
+    expect(group("Store").getAttribute("aria-expanded")).toBe("false");
+    await act(async () => group("Store").click());
+    expect(service("Web")).toBeTruthy();
+    await click("Collapse all");
+    expect(container.querySelectorAll('a[href$="/health"]')).toHaveLength(0);
+    expect(group("West").getAttribute("aria-expanded")).toBe("false");
+    await click("Expand all");
+    expect(container.querySelectorAll('a[href$="/health"]')).toHaveLength(4);
+  });
+
+  it("groups the filtered rows and shows bulk controls only for multiple groups", async () => {
+    snapshot.data = snapshot.data.slice(0, 3);
+    await render();
+    expect(button("Collapse all")).toBeDefined();
+    await click("Needs attention");
+    expect(service("Web")).toBeUndefined();
+    expect(service("Jobs")).toBeTruthy();
+    await click("Flat");
+    expect(button("Flat")?.getAttribute("aria-pressed")).toBe("true");
+    expect(group("East")).toBeUndefined();
+    expect(button("Collapse all")).toBeUndefined();
+    expect(service("Web")).toBeUndefined();
+    await click("All services");
+    for (const label of ["Store · East", "v7", "2.1.0", "/ready", "×3", "P95 120ms"]) {
+      expect(service("Web")?.textContent).toContain(label);
+    }
+    await click("Tree");
+    snapshot.data = snapshot.data.slice(0, 2);
+    await act(async () => { await vi.advanceTimersByTimeAsync(15_000); });
+    expect(group("Store")).toBeDefined();
+    expect(button("Collapse all")).toBeUndefined();
+  });
+
+  it.each(["Tree", "Flat"])("follows the service link from the %s row while leaving other links and selections alone", async view => {
+    await render();
+    await click(view);
+    const row = service("Web")!;
+    const links = [...row.querySelectorAll("a")];
+    const hrefs = ["/projects/p1/health", "/projects/p1/monitoring", "/projects/p1/logs"];
+    expect(links.map(a => a.getAttribute("href"))).toEqual(hrefs);
+    expect(container.querySelector("a a")).toBeNull();
+    const navigations: string[] = [];
+    container.addEventListener("click", event => {
+      const link = event.target instanceof Element && event.target.closest("a");
+      if (!link) return;
+      event.preventDefault();
+      navigations.push(link.getAttribute("href")!);
+    });
+    row.click();
+    row.querySelector("code")!.click();
+    const arrow = row.querySelector('[data-icon="chevron-right"]')!;
+    expect(arrow.classList.contains("rtl:rotate-180")).toBe(true);
+    arrow.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    for (const link of links) link.click();
+    expect(navigations).toEqual([hrefs[0], hrefs[0], hrefs[0], ...hrefs]);
+
+    for (const init of [{ metaKey: true }, { ctrlKey: true }, { altKey: true }, { shiftKey: true }, { button: 1 }, { button: 2 }]) {
+      row.dispatchEvent(new MouseEvent("click", { ...init, bubbles: true }));
+    }
+    vi.spyOn(window.getSelection()!, "toString").mockReturnValue("/ready");
+    row.click();
+    expect(navigations).toHaveLength(6);
   });
 });

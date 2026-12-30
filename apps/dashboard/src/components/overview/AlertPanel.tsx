@@ -1,8 +1,9 @@
 "use client";
 
 import { Icon as UiIcon, type IconName } from "@repo/ui/icons";
-
-import type { ReactNode } from "react";
+import Link from "next/link";
+import { useRef, type MouseEvent, type ReactNode } from "react";
+import { cn } from "@/lib/utils";
 
 /**
  * The shell both home attention surfaces share: a card with a header strip (icon
@@ -126,6 +127,27 @@ export default function AlertPanel({
   );
 }
 
+/** Let the title link handle navigation, including when no App Router is mounted. */
+export function useRowLink() {
+  const linkRef = useRef<HTMLAnchorElement>(null);
+  function onRowClick(event: MouseEvent<HTMLElement>) {
+    const { target } = event;
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey || event.ctrlKey || event.shiftKey || event.altKey ||
+      !(target instanceof Element) ||
+      !event.currentTarget.contains(target) ||
+      target.closest(
+        'a, button, summary, details, input, select, textarea, [role="button"], [role="link"], [role="switch"]',
+      ) ||
+      window.getSelection()?.toString()
+    ) return;
+    linkRef.current?.click();
+  }
+  return { linkRef, onRowClick };
+}
+
 /**
  * One list entry in either card: a tinted component tile, a title line carrying
  * an optional secondary label and the action, then any detail lines.
@@ -142,6 +164,8 @@ export function AlertRow({
   density = "compact",
   icon: Icon,
   title,
+  href,
+  hasViewLink,
   label,
   children,
   action,
@@ -149,19 +173,27 @@ export function AlertRow({
   tone: AlertTone;
   density?: AlertDensity;
   icon: IconName;
-  /** ReactNode so a row can link its own title (the Issues feed does); plain
-   *  strings still work and are what the home cards pass. */
   title: ReactNode;
+  href?: string | null;
+  hasViewLink?: boolean;
   label?: string;
   children?: ReactNode;
   action: ReactNode;
 }) {
   const s = TONE[tone];
   const compact = density === "compact";
+  const { linkRef, onRowClick } = useRowLink();
   return (
-    <li className={`@container ${compact ? "py-2.5" : "py-3.5"} first:pt-0 last:pb-0`}>
+    <li
+      onClick={href ? onRowClick : undefined}
+      className={cn(
+        "@container flex items-center gap-2 first:pt-0 last:pb-0",
+        compact ? "py-2.5" : "py-3.5",
+        href && "-mx-2.5 cursor-pointer rounded-xl px-2.5 transition-colors hover:bg-muted/35",
+      )}
+    >
       <div
-        className={`grid items-center ${
+        className={`grid min-w-0 flex-1 items-center ${
           compact
             ? "grid-cols-[1.75rem_minmax(0,1fr)_auto] gap-x-2.5 gap-y-1"
             : "grid-cols-[2rem_minmax(0,1fr)] gap-x-3 gap-y-1.5 @2xl:grid-cols-[2rem_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,1fr)]"
@@ -181,7 +213,11 @@ export function AlertRow({
           <p
             className={`min-w-0 truncate ${compact ? "flex-1 text-[13px]" : "max-w-full text-sm @2xl:col-start-2 @2xl:row-start-1"} font-medium text-foreground`}
           >
-            {title}
+            {href ? (
+              <Link ref={linkRef} href={href} className="truncate hover:text-primary">
+                {title}
+              </Link>
+            ) : title}
           </p>
           {label && (
             <span
@@ -208,6 +244,9 @@ export function AlertRow({
           {action}
         </div>
       </div>
+      {!compact && href && !hasViewLink && (
+        <UiIcon name="chevron-right" aria-hidden className="size-4 shrink-0 text-muted-foreground/60 rtl:rotate-180" />
+      )}
     </li>
   );
 }

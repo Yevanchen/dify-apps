@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { projectTrafficCapabilities } from "@repo/core";
 import { I18nProvider } from "@/components/i18n-provider";
 import { MonitoringView } from "./MonitoringView";
+import { buildLatencySeries } from "./LatencyChart";
 import { ResponseMix } from "./ResponseMix";
 import { TopPathsEmptyState } from "./TopPathsEmptyState";
 import { resolveHues } from "./VisitorMap";
@@ -122,6 +123,56 @@ describe("analytics blocks are actually rendered", () => {
   it("renders scope tabs for a multi-service project", () => {
     const html = render();
     for (const s of MOCK_SERVICES) expect(html).toContain(s.name);
+  });
+});
+
+describe("response latency and project links", () => {
+  it("shows the server P95 in the average tile and explains the hourly series outside the SVG", () => {
+    const html = render();
+    expect(html).toContain("P95 179ms");
+    expect(html).toContain("Response latency");
+    expect(html).toContain("P95 uses minute averages weighted by request count.");
+    expect(html).not.toContain("No latency samples");
+  });
+
+  it("supports average-only providers without claiming to know their P95", () => {
+    const html = render({
+      analytics: {
+        ...analytics,
+        performance: { ...analytics.performance, p95ResponseTimeMs: null },
+        trafficByHour: analytics.trafficByHour.map(p => ({ ...p, p95ResponseTimeMs: null })),
+      },
+    });
+    expect(html).toContain("Response latency");
+    expect(html).not.toContain("P95");
+    expect(html).not.toContain("No latency samples");
+  });
+
+  it("distinguishes an empty series from unsupported, loading and failed reads", () => {
+    const empty = "No latency samples in the last 24 hours.";
+    expect(render({ analytics: { ...analytics, trafficByHour: [] } })).toContain(empty);
+    expect(render({ analytics: null, isLoadingAnalytics: true })).not.toContain(empty);
+    expect(render({ analytics: null, analyticsError: "Offline" })).not.toContain(empty);
+    const html = render({ capabilities: projectTrafficCapabilities({ deployTarget: "aws" }) });
+    expect(html).not.toContain("Response latency");
+    expect(html).not.toContain("P95");
+  });
+
+  it("keeps missing intervals and missing measurements as gaps, including across midnight", () => {
+    const points = buildLatencySeries([
+      { from: "2026-09-24T23:30Z", to: "2026-09-25T00:00Z", requests: 2, avgResponseTimeMs: 0, p95ResponseTimeMs: 0 },
+      { from: "2026-09-25T02:00Z", to: "2026-09-25T03:00Z", requests: 6, avgResponseTimeMs: 42, p95ResponseTimeMs: null },
+    ]);
+    expect(points.map(p => [p.avg, p.p95])).toEqual([[0, 0], [null, null], [42, null]]);
+    expect(points[0].timestamp).toBe(Date.parse("2026-09-24T23:45Z"));
+  });
+
+  it("links only to available sections of the current project and omits links in previews", () => {
+    const html = render({ projectId: "app" });
+    expect(html).toContain('href="/projects/app/health"');
+    expect(html).toContain('href="/projects/app/logs"');
+    expect(render({ projectId: "app", healthAvailable: false })).not.toContain("/projects/app/health");
+    expect(render()).not.toContain('href="/projects/');
   });
 });
 
@@ -395,6 +446,7 @@ describe("chart tooltips are opaque", () => {
     const { readFileSync } = await import("node:fs");
     for (const f of [
       "src/components/monitoring/ResourceHistoryChart.tsx",
+      "src/components/monitoring/LatencyChart.tsx",
       "src/components/monitoring/CountryDonut.tsx",
       "src/components/billing/UsageChart.tsx",
     ]) {

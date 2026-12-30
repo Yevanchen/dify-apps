@@ -65,6 +65,7 @@ describe("UpdateCenter", () => {
         securityAvailable: true,
         runtimeAdvisories: [],
         affectedResourceCount: 0,
+        exposureAttentionCount: 0,
         dismissAdvisory: vi.fn(),
         reload: vi.fn(),
         refresh: vi.fn(),

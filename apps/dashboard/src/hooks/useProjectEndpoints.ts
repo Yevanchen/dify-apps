@@ -57,6 +57,7 @@ export interface AnalyticsSummaryResponse {
   bandwidthIn: number;
   bandwidthOut: number;
   avgResponseTimeMs: number | null;
+  p95ResponseTimeMs?: number | null;
   lastUpdated: string | null;
 }
 
@@ -68,6 +69,7 @@ export interface AnalyticsPeriodResponse {
   bandwidthIn: number;
   bandwidthOut: number;
   avgResponseTimeMs: number | null;
+  p95ResponseTimeMs?: number | null;
 }
 
 /** /analytics/geo — the daily rollup behind the country map and top-paths list. */
@@ -128,6 +130,8 @@ export interface AnalyticsOverviewResponse {
   periods: AnalyticsPeriodResponse[];
 }
 
+type ResponseTimes = Pick<AnalyticsPeriodResponse, "avgResponseTimeMs" | "p95ResponseTimeMs">;
+
 /** Legacy combined shape used by display components. Derived from summary
  *  + periods via `mapAnalyticsData`. */
 export interface AnalyticsData {
@@ -149,6 +153,7 @@ export interface AnalyticsData {
   performance: {
     avgResponseTime: number | null;
     avgResponseTimeMs: number | null;
+    p95ResponseTimeMs: number | null;
     totalResponseTime: number | null;
     minResponseTime: string;
     maxResponseTime: string;
@@ -162,7 +167,7 @@ export interface AnalyticsData {
     avgResponseSize: number;
   };
   topPaths: Array<{ path: string; count: number; percentage: string }>;
-  trafficByHour: Array<Pick<AnalyticsPeriodResponse, "from" | "to" | "requests">>;
+  trafficByHour: Array<Pick<AnalyticsPeriodResponse, "from" | "to" | "requests"> & Partial<ResponseTimes>>;
   limited: boolean;
 }
 
@@ -608,6 +613,15 @@ export function useAnalyticsData(id: string | null | undefined, domain?: string 
   };
 }
 
+// Older servers return a zero average for idle windows. A measured zero with
+// traffic is valid, but an idle period must leave a gap in both series.
+function responseTimes(requests: number, data: ResponseTimes) {
+  return {
+    avgResponseTimeMs: requests > 0 ? data.avgResponseTimeMs ?? null : null,
+    p95ResponseTimeMs: requests > 0 ? data.p95ResponseTimeMs ?? null : null,
+  };
+}
+
 export function mapAnalyticsData(
   summary: AnalyticsSummaryResponse,
   periods: AnalyticsPeriodResponse[],
@@ -624,6 +638,7 @@ export function mapAnalyticsData(
     Math.ceil((new Date(lastRequest).getTime() - new Date(firstRequest).getTime()) / 3_600_000),
   );
   const { pageRequests, totalRequests } = summary;
+  const { avgResponseTimeMs, p95ResponseTimeMs } = responseTimes(totalRequests, summary);
   return {
     success: true,
     domain,
@@ -639,11 +654,12 @@ export function mapAnalyticsData(
       avgRequestsPerHour: Math.round(totalRequests / timeRangeHours),
     },
     performance: {
-      avgResponseTime: summary.avgResponseTimeMs === null ? null : summary.avgResponseTimeMs / 1000,
-      avgResponseTimeMs: summary.avgResponseTimeMs,
-      totalResponseTime: summary.avgResponseTimeMs === null ? null : summary.avgResponseTimeMs * totalRequests,
-      minResponseTime: summary.avgResponseTimeMs === null ? "—" : `${summary.avgResponseTimeMs.toFixed(0)}ms`,
-      maxResponseTime: summary.avgResponseTimeMs === null ? "—" : `${summary.avgResponseTimeMs.toFixed(0)}ms`,
+      avgResponseTime: avgResponseTimeMs === null ? null : avgResponseTimeMs / 1000,
+      avgResponseTimeMs,
+      p95ResponseTimeMs,
+      totalResponseTime: avgResponseTimeMs === null ? null : avgResponseTimeMs * totalRequests,
+      minResponseTime: avgResponseTimeMs === null ? "—" : `${avgResponseTimeMs.toFixed(0)}ms`,
+      maxResponseTime: avgResponseTimeMs === null ? "—" : `${avgResponseTimeMs.toFixed(0)}ms`,
     },
     bandwidth: {
       totalIn: summary.bandwidthIn,
@@ -658,6 +674,7 @@ export function mapAnalyticsData(
       from: period.from,
       to: period.to,
       requests: period.requests,
+      ...responseTimes(period.requests, period),
     })),
     limited: false,
   };

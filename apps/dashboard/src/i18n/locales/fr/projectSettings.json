@@ -1348,6 +1348,27 @@
     "checkFailed": "Impossible de vérifier les mises à jour d’images.",
     "pinned": "Les images sont épinglées par digest. Modifiez la référence configurée pour les actualiser."
   },
+  "domainExposure": {
+    "title": "Exposition des domaines et expiration des certificats TLS",
+    "hint": "Les domaines publics en production excluent les redirections. Vérifiez les certificats manquants, non valides ou qui expirent dans les 30 prochains jours.",
+    "total": "Nombre de domaines",
+    "publicProduction": "Domaines publics en production",
+    "tlsAttention": "TLS à vérifier",
+    "protected": "Protégés",
+    "all": "Tous",
+    "publicProd": "Prod. publique",
+    "tls": "Certificat TLS",
+    "forwardAuth": "SSO via ForwardAuth",
+    "password": "Mot de passe",
+    "expiry": "Expiration le {date}",
+    "environment": {
+      "production": "En production",
+      "preview": "Aperçu",
+      "development": "Développement"
+    },
+    "empty": "Aucun domaine dans les projets auxquels vous avez accès.",
+    "noMatches": "Aucun domaine ne correspond à ce filtre."
+  },
   "securityAdvisories": {
     "applyPatch": "Appliquer le correctif de sécurité",
     "runtimePatchDescription": "{runtime} {current} → {target}. Enregistre les images d’exécution et de compilation pour les prochains déploiements.",

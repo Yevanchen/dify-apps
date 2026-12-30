@@ -48,6 +48,13 @@ These confirmed decisions govern product scope and supersede conflicting prototy
 
 **Known minor out-of-scope residuals**: `apps/desktop/src/main/index.ts:546` (Electron desktop startup update check, outside enterprise server/browser scope) and `TeamReachabilityCard.tsx:84` / `GitSettings.tsx:520` (still link to `/settings?tab=instance&move=1`, which harmlessly opens Settings → Instance).
 
+### 2026-12-30 Follow-up · Monitoring Upgrades (M1–M4)
+
+1. **Cross-project Domain Exposure & TLS overview (M1)**: Added optional `overview.exposure` (`DomainExposureItem[]`, `publicProductionCount`, `expiringSoonCount`, `invalidTlsCount`, `protectedCount`) to `SecurityOverviewSchema` from batched `domain` and `route_protection` queries (decrypting `secret` only inside `route-protection.repo.ts` to inspect `mode`; never leaking secrets). Rendered `DomainExposurePanel` in `/monitoring?tab=security` even when CVE checks are disabled, with KPI pills, filters, and full-row `<Link>` drill-down to `/projects/:id/domains`. Added `exposureAttentionCount` on `UseUpdates` without altering CVE `AdvisoryBanner` gating.
+2. **Health tree view & high-density rows (M2)**: Enriched `/api/issues/health` snapshots via `health-enrichment.ts` with DB-derived `environmentType`, `deploymentVersion`, `releaseVersion`, `healthCheckPath`, `replicaCount`, and 24h weighted `avgResponseTimeMs` / `p95ResponseTimeMs` (analytics read failures degrade to `null`). Upgraded `MonitoringHealth.tsx` with a collapsible `Server → Project → Service` Tree view (plus Flat toggle), metadata chips, full-row click-through to `/projects/:id/health`, and sibling Monitoring/Logs links.
+3. **Project 30-day Uptime strip & 24h P95 latency (M3)**: Added `computeProjectUptime` (30 UTC days, overlapping incidents merged, SLA % over monitored span) to `/api/projects/:id/incidents` and `UptimeStrip.tsx` on `HealthTab.tsx`. Added request-weighted `p95ResponseTimeMs` to `/api/analytics/overview` summary and hourly periods with `LatencyChart.tsx` on `MonitoringView.tsx`, plus cross-links between `Health`, `Monitoring`, and `Logs`.
+4. **Full-row drill-down & Security badge wiring (M4)**: Added safe full-row click-through (`href`, nested interactive guards, modified-click & selection guards, RTL trailing chevrons) to `AlertRow` / `IssueRow`, `DeploymentCard` (`/build/[id]`), and `SecurityProjectReview` (plus quick Health/Monitoring/Domains links). Wired `securityCount + exposureAttentionCount` into the `Security` tab badge while keeping `AdvisoryBanner` strictly for CVE findings.
+
 ## Fork Boundary: What Changes vs. What Stays Upstream
 
 | Area | Policy | Details |

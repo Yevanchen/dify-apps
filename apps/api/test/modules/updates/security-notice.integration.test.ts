@@ -196,6 +196,13 @@ it("inspects on a newly published advisory, delivers once, and clears it only af
     projects: [],
     pendingProjects: 0,
     unknownProjects: 0,
+    exposure: {
+      domains: [],
+      publicProductionCount: 0,
+      expiringSoonCount: 0,
+      invalidTlsCount: 0,
+      protectedCount: 0,
+    },
   });
   await expect(client.updates.checkSecurity(project.id)).rejects.toThrow(/disabled/);
   expect((await scanSecurityAdvisories()).checked).toBe(0);

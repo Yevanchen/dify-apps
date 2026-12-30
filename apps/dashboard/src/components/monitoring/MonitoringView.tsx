@@ -29,8 +29,11 @@ import { Icon as UiIcon } from "@repo/ui/icons";
  */
 
 import React from "react";
+import Link from "next/link";
+import { projectEnvironmentHref } from "@/context/project-environments";
 import { useI18n, interpolate } from "@/components/i18n-provider";
 import { AnalyticsError } from "./AnalyticsError";
+import { LatencyChart } from "./LatencyChart";
 import { ResourceCards } from "./ResourceCards";
 import { ResourceHistoryChart, type UsageHistoryBucket } from "./ResourceHistoryChart";
 import { VisitorMap } from "./VisitorMap";
@@ -44,6 +47,8 @@ import type { ProjectUsage } from "@/hooks/useProjectUsageStream";
 import type { AnalyticsData, AnalyticsGeoResponse } from "@/hooks/useProjectEndpoints";
 
 export interface MonitoringViewProps {
+  projectId?: string;
+  healthAvailable?: boolean;
   capabilities?: ReturnType<typeof projectTrafficCapabilities>;
   awsCompose?: boolean;
   analytics: AnalyticsData | null;
@@ -144,6 +149,8 @@ export const MonitoringView: React.FC<MonitoringViewProps> = ({
   geo,
   aliasHostname,
   capabilities = projectTrafficCapabilities({}),
+  projectId,
+  healthAvailable = capabilities.detailedTraffic,
   awsCompose = false,
   isLoadingGeo,
   history,
@@ -204,6 +211,17 @@ export const MonitoringView: React.FC<MonitoringViewProps> = ({
   const visitorsLabel = isCloudGeo ? m.visitors : m.visitorDays;
 
   const hasAnalytics = !!analytics;
+  const p95 = analytics?.performance.p95ResponseTimeMs;
+  const quickLinks = projectId && (
+    <div className="flex flex-wrap justify-end gap-1">
+      {(["health", "logs"] as const).map(tab => tab === "health" && !healthAvailable ? null : (
+        <Link key={tab} href={projectEnvironmentHref(projectId, tab)}
+          className="rounded-lg px-2.5 py-2 text-[13px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground">
+          {t.projects.sidebar.tabs[tab]}
+        </Link>
+      ))}
+    </div>
+  );
 
   const domainSelector = scope === "domain" && domains.length > 1 && onDomainScopeChange ? (
     <DomainSwitcher
@@ -217,11 +235,12 @@ export const MonitoringView: React.FC<MonitoringViewProps> = ({
     : responseTime ? "grid-cols-2 sm:grid-cols-3" : bandwidth ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1";
 
   if (scope === "none" && !showResources) {
-    return <p className="text-sm text-muted-foreground">{m.trafficUnsupported}</p>;
+    return <>{quickLinks}<p className="text-sm text-muted-foreground">{m.trafficUnsupported}</p></>;
   }
 
   return (
     <div className="space-y-5">
+      {quickLinks}
       {/* Unmissable while fixtures are driving the page — every number below is fake,
           and mistaking it for real data is the one failure this must not enable. */}
       {previewVariant && onPreviewChange && (
@@ -292,7 +311,7 @@ export const MonitoringView: React.FC<MonitoringViewProps> = ({
                   ? "…"
                   : "—"
             }
-            hint={t.projects.stats.responseTime}
+            hint={p95 == null ? t.projects.stats.responseTime : `P95 ${p95.toFixed(0)}ms`}
           />}
           {bandwidth && <StatTile
             icon={<UiIcon name="arrows-up-down" className="size-4" />}
@@ -402,6 +421,10 @@ export const MonitoringView: React.FC<MonitoringViewProps> = ({
           {!detailedTraffic && domainSelector}
           {trafficChart}
         </CollapsibleCard>
+      )}
+
+      {responseTime && (!showAnalyticsError || hasAnalytics) && (
+        <LatencyChart periods={analytics?.trafficByHour ?? []} isLoading={isLoadingAnalytics && !hasAnalytics} />
       )}
 
       {/* Two short lists, side by side rather than two more full-width screens. */}

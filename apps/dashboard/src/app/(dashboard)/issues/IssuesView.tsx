@@ -68,6 +68,7 @@ export function IssuesView() {
   const c = t.issues;
   const security = useUpdates();
   const securityCount = security.affectedResourceCount;
+  const exposureCount = security.exposureAttentionCount;
   const securityCopy = t.projectSettings.securityAdvisories;
   const { selfHosted, deployMode } = usePlatform();
   const online = useBrowserOnline();
@@ -445,7 +446,7 @@ export function IssuesView() {
         value={tab}
         onChange={setTab}
         selfHosted={selfHosted}
-        securityCount={securityCount}
+        securityCount={securityCount + exposureCount}
       />
 
       {tab !== "deployments" &&

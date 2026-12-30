@@ -143,6 +143,13 @@ export interface WorkloadHealthRow {
   containerId: string;
   state: "healthy" | "down" | "crash_loop" | "unhealthy" | "unknown";
   observedAt: string;
+  environmentType?: string | null;
+  deploymentVersion?: number | null;
+  releaseVersion?: string | null;
+  healthCheckPath?: string | null;
+  replicaCount?: number | null;
+  avgResponseTimeMs?: number | null;
+  p95ResponseTimeMs?: number | null;
 }
 
 export interface HealthCheckSummary {

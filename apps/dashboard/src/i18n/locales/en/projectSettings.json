@@ -1348,6 +1348,27 @@
     "checkFailed": "Could not check image updates.",
     "pinned": "Images are pinned by digest. Edit the configured reference to update them."
   },
+  "domainExposure": {
+    "title": "Domain exposure & TLS expiry",
+    "hint": "Public production excludes redirects. TLS attention covers missing or invalid certificates and those expiring within 30 days.",
+    "total": "Total domains",
+    "publicProduction": "Public production",
+    "tlsAttention": "TLS attention",
+    "protected": "Protected",
+    "all": "All",
+    "publicProd": "Public prod",
+    "tls": "TLS",
+    "forwardAuth": "ForwardAuth SSO",
+    "password": "Password",
+    "expiry": "Expiry {date}",
+    "environment": {
+      "production": "Production",
+      "preview": "Preview",
+      "development": "Development"
+    },
+    "empty": "There are no domains in the projects you can access.",
+    "noMatches": "No domains match this filter."
+  },
   "securityAdvisories": {
     "applyPatch": "Apply security patch",
     "runtimePatchDescription": "{runtime} {current} → {target}. Saves the runtime and build images for future deployments.",

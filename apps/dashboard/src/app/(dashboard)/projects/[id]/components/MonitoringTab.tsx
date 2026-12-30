@@ -70,7 +70,7 @@ function initialPreview(): MockVariant | null {
 }
 
 export const MonitoringTab = () => {
-  const { id, projectData, domain } = useProjectSettings();
+  const { id, projectData, domain, tabs } = useProjectSettings();
   // Desktop runs no background sampler, so the persisted history series is always
   // empty there — hide the chart and skip its poll. The live "right now" card still
   // works (it reads the local Docker socket) and is unaffected.
@@ -348,6 +348,8 @@ export const MonitoringTab = () => {
 
   return (
     <MonitoringView
+      projectId={id}
+      healthAvailable={tabs?.some(tab => tab.sections?.some(section => section.id === "health"))}
       capabilities={capabilities}
       awsCompose={awsCompose}
       analytics={analytics}

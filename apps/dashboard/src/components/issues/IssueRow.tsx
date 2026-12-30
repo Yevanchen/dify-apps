@@ -163,6 +163,8 @@ export function IssueRow({
   const updating = issue.kind === "update_available" && (busy || issueUpdateInProgress(issue));
   const resolving = busy || updating;
   const connectionIssue = !issue.resolvedAt && isMonitoringConnectionIssue(issue);
+  const recheck = connectionIssue ? onRecheck : undefined;
+  const viewHref = recheck || issue.infraFix || fix ? null : targetHref;
   const affectedServers = Array.isArray(issue.details?.affectedServers)
     ? issue.details.affectedServers.filter((server): server is { name: string; reason?: string } =>
       !!server && typeof server === "object" && typeof server.name === "string")
@@ -208,11 +210,9 @@ export function IssueRow({
       tone={tone}
       density={density}
       icon={Icon}
-      title={targetHref ? (
-        <Link href={targetHref} className="truncate hover:text-primary">
-          {displayTitle}
-        </Link>
-      ) : displayTitle}
+      title={displayTitle}
+      href={targetHref}
+      hasViewLink={!!viewHref}
       label={kindLabel}
       action={
         <div className="flex flex-wrap items-center gap-2">
@@ -224,8 +224,8 @@ export function IssueRow({
               className={compact ? "h-7 w-7 p-0" : "h-8"}
             />
           )}
-          {connectionIssue && onRecheck ? (
-            <button type="button" onClick={onRecheck} disabled={rechecking} title={c.rescan} className={cn(actionClass, "disabled:opacity-60")}>
+          {recheck ? (
+            <button type="button" onClick={recheck} disabled={rechecking} title={c.rescan} className={cn(actionClass, "disabled:opacity-60")}>
               <UiIcon name={rechecking ? "spinner" : "refresh"} className={cn("size-3", rechecking && "animate-spin")} />
               {rechecking ? c.rescanning : c.connectivity.recheck}
             </button>
@@ -255,8 +255,8 @@ export function IssueRow({
               {resolving && <UiIcon name="spinner" className="size-3 animate-spin" />}
               {updating ? c.updating : actionLabel}
             </button>
-          ) : targetHref ? (
-            <Link href={targetHref} className={linkClass}>
+          ) : viewHref ? (
+            <Link href={viewHref} className={linkClass}>
               {c.view}
               <UiIcon name="arrow-right" className="size-3 rtl:rotate-180" />
             </Link>

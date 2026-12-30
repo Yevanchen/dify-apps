@@ -47,6 +47,24 @@
   - `apps/api` 定向回归：**29/29** 文件，**473/473** 用例通过（含跨 worker 联调 `mint-org-binding.test.ts` 12/12 与 `assistant.integration.test.ts` 66/66）
 - **范围外已知残留**：`apps/desktop/src/main/index.ts:546`（Electron 桌面端启动检查仍访问上游，企业服务端/浏览器路径不触发）；`TeamReachabilityCard.tsx:84` 与 `GitSettings.tsx:520` 仍链向 `/settings?tab=instance&move=1`（打开后安全落到 Settings → Instance）。
 
+### 2026-12-30 增量 · 监控体验优化（M1–M4）
+
+基于 `e4297abbe` 完成 4 项前后端监控升级（均通过 10 语言对齐，零硬编码色与零 emoji）：
+
+- **M1（Security 跨项目暴露面与 TLS 到期）**：`packages/contracts/src/updates.ts`、`packages/db/src/repos/route-protection.repo.ts`（`listByProjects` 仅在仓储内解密读取 `mode`，绝不返回密钥）、`security-overview.ts`（即使 `checksEnabled: false` 仍返回 `exposure`）、`DomainExposurePanel.tsx`、`SecurityOverviewPanel.tsx` 与 `useUpdates.ts`（新增 `exposureAttentionCount`，不影响 `Open` 页签 CVE 横幅）。
+- **M2（Health 树形视图与单行信息密度）**：`packages/contracts/src/issues.ts`、`health-enrichment.ts`、`issues.operations.ts` 为 `/api/issues/health` 补齐环境、版本、探针路径、副本数及 24h 加权延迟（统计异常降级为 `null`）；`MonitoringHealth.tsx` 支持 `Server → Project → Service` 可折叠树视图（默认展开）与平铺切换、高密度标签、整行跳 `/projects/:id/health` 及独立监控/日志链接。
+- **M3（单项目 30 天可用性竖条与 24h P95 延迟）**：`project-uptime.ts` 合并重叠故障按 30 个 UTC 日计算 SLA 与状态条（`UptimeStrip.tsx`）；`analytics.service.ts` 按请求数加权计算分钟均值 P95（`LatencyChart.tsx`）；`Health`、`Monitoring`、`Logs` 页签补齐互跳。
+- **M4（整行点击下钻与 Security 角标）**：`AlertRow` / `IssueRow`、`DeploymentCard`（跳转 `/build/[id]`）与 `SecurityProjectReview` 支持安全的整行点击下钻与 RTL 箭头；`IssuesView.tsx` 将 `securityCount + exposureAttentionCount` 写入 `Security` 页签角标，`AdvisoryBanner` 仅展示漏洞公告。
+- **验证结果**：
+  - `bun run lint`：**24/24** 包通过
+  - `bun run errors:check`：**5,138** 错误边界，**0** 未登记
+  - `node apps/dashboard/scripts/check-i18n.mjs`：`missing: 0, extra: 0, untranslated: 383`（与基线一致）
+  - `NODE_OPTIONS="--no-webstorage" bun run --cwd apps/dashboard test`：**465/465** 文件，**5,686/5,686** 用例通过（修复 `ar/issues.json` `badgeProblemOne` `{n}` 占位符与 `SecurityProjectReview.test.tsx` 过渡用例后复跑 2/2 文件、12/12 通过）
+  - `packages/contracts`：**6/6** 文件，**62/62** 用例通过
+  - `packages/platform`（定向）：**8/8** 文件，**78/78** 用例通过
+  - `packages/sdk`（`native-runtime.test.ts`）：**1/1** 文件，**14/14** 用例通过
+  - `apps/api`（`updates` / `analytics` / `monitoring` 定向）：**28/28** 文件，**388/388** 用例通过（修复 `security-notice.integration.test.ts:194` 后复跑通过）
+
 ---
 
 ## 1. 架构与依赖选型

@@ -26,8 +26,6 @@ vi.mock("@/components/i18n-provider", () => ({
   useI18n: () => ({ t: baseDictionary }),
   interpolate: (text: string, values: Record<string, string>) => text.replace(/\{(\w+)\}/g, (_, key) => values[key] ?? key),
 }));
-vi.mock("./DeploymentMenu", () => ({ DeploymentMenu: () => null }));
-vi.mock("./CommitDetailsModal", () => ({ CommitDetailsModal: () => null }));
 
 function pageResponse(page = 1, total = 45, projectId = "project") {
   return {
@@ -77,6 +75,45 @@ function button(label: string) {
   return node!;
 }
 const click = async (label: string) => act(async () => button(label).click());
+
+it("opens the actual build from the deployment row and arrow, respecting modifiers and selection", async () => {
+  h.project.mockResolvedValueOnce(pageResponse(1, 1));
+  await render();
+  const link = container.querySelector<HTMLAnchorElement>('a[href="/build/dep-project-1"]')!;
+  expect(link.textContent).toBe("project");
+  const row = link.closest<HTMLElement>(".group")!;
+  const navigate = vi.fn((event: Event) => event.preventDefault());
+  link.addEventListener("click", navigate);
+  const arrow = row.querySelector('[data-icon="chevron-right"]')!;
+  expect(arrow.classList.contains("rtl:rotate-180")).toBe(true);
+  row.querySelector("p")!.click();
+  arrow.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  expect(navigate).toHaveBeenCalledTimes(2);
+
+  row.dispatchEvent(new MouseEvent("click", { bubbles: true, metaKey: true }));
+  row.dispatchEvent(new MouseEvent("click", { bubbles: true, ctrlKey: true }));
+  vi.spyOn(window.getSelection()!, "toString").mockReturnValue("Release 1");
+  row.click();
+  expect(navigate).toHaveBeenCalledTimes(2);
+});
+
+it("keeps the menu, copy action and commit modal independent of build navigation", async () => {
+  h.project.mockResolvedValueOnce(pageResponse(1, 1));
+  await render();
+  const link = container.querySelector('a[href="/build/dep-project-1"]')!;
+  const navigate = vi.fn((event: Event) => event.preventDefault());
+  link.addEventListener("click", navigate);
+  const copy = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+  const menu = container.querySelector('[data-icon="more-vertical"]')!.closest("button")!;
+  await act(async () => menu.click());
+  await click(baseDictionary.deployments.menu.copyBuildId);
+  expect(copy).toHaveBeenCalledWith("dep-project-1");
+  await click("commit-");
+  expect(container.textContent).toContain(baseDictionary.deployments.modal.title);
+  await act(async () => container.querySelector<HTMLElement>(".fixed.inset-0")!.click());
+  expect(container.textContent).not.toContain(baseDictionary.deployments.modal.title);
+  expect(navigate).not.toHaveBeenCalled();
+});
 
 it("navigates every project page, including the last partial page", async () => {
   await render();

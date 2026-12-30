@@ -14,7 +14,7 @@ import {
   type UpdateState,
 } from "@repo/core";
 import { useDeploymentInfo } from "@/hooks/useDeploymentInfo";
-import type { AdvisoryFeedResult, SecurityOverview } from "@repo/contracts";
+import { domainExposureRisk, type AdvisoryFeedResult, type SecurityOverview } from "@repo/contracts";
 import { useCloudResourceKey } from "@/context/CloudResourceContext";
 import { getApiRequestScopeVersion } from "@/lib/api/client";
 import { updatesApi } from "@/lib/api/updates";
@@ -266,6 +266,7 @@ export interface UseUpdates {
   securityOverview: SecurityOverview;
   runtimeAdvisories: RuntimeAdvisory[];
   affectedResourceCount: number;
+  exposureAttentionCount: number;
   /** null while loading; false when no trustworthy snapshot is available. */
   securityAvailable: boolean | null;
   desktop: boolean;
@@ -298,6 +299,12 @@ export function useUpdates(): UseUpdates {
   const currentResult = result?.scope === scope ? result : null;
   const securityOverview = currentResult?.overview ?? EMPTY_OVERVIEW;
   const runtimeAdvisories = runtimeNotices(securityOverview, resourceKey);
+  const attention = new Set<string>();
+  const now = Date.now();
+  for (const item of securityOverview.exposure?.domains ?? []) {
+    const { publicProduction, tlsAttention } = domainExposureRisk(item, now);
+    if (publicProduction || tlsAttention) attention.add(item.domainId);
+  }
 
   const mode: AdvisoryMode = isDesktop()
     ? "desktop"
@@ -409,6 +416,7 @@ export function useUpdates(): UseUpdates {
     securityOverview,
     securityAvailable: currentResult?.securityAvailable ?? null,
     runtimeAdvisories,
+    exposureAttentionCount: attention.size,
     affectedResourceCount:
       securityOverview.checksEnabled === false
         ? 0

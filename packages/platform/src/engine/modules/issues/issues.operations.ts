@@ -16,6 +16,7 @@ import { runJobNow, systemJobAvailability } from "../jobs/job.service";
 import { getCurrentHealthScan, listWorkloadHealthSnapshots, runCurrentHealthScan } from "../monitoring/health-watch";
 import { continuousHealthAvailable, containerHealthEventsAvailable, HEALTH_WATCH_JOB, healthWatchActive } from "../monitoring/health-watch-policy";
 import { listOrganizationIssues, OPEN_ISSUES_DEADLINE_MS } from "./issues.service";
+import { enrichWorkloadHealthRows } from "./health-enrichment";
 import { env } from "../../config/env";
 
 const RESCAN_JOBS = [HEALTH_WATCH_JOB, "infra:scan", "domains:verify-pending", "updates:scan"] as const;
@@ -71,13 +72,19 @@ export const issuesDependencies: IssueDependencies = {
         authorization.checkPermissionOnResource({ ...ctx, scopeMode: "fixed" }, { resourceType: "job", resourceId: "*", action: "write" }),
       ]);
       const serverNames = new Map(servers.map(server => [server.id, server.name ?? server.sshHost]));
+      const localServerId = servers.find(server => server.isLocal)?.id ?? null;
       const visible = [];
       for (const row of rows) {
         if (!all && !(await authorization.checkPermissionOnResource({ ...ctx, scopeMode: "fixed" }, { resourceType: "project", resourceId: row.projectId, action: "read" }))) continue;
-        visible.push({ ...row, serverName: row.serverId ? serverNames.get(row.serverId) ?? row.serverId : "This server" });
+        visible.push({
+          ...row,
+          serverName: row.serverId ? serverNames.get(row.serverId) ?? row.serverId : "This server",
+          analyticsServerId: row.serverId && !serverNames.has(row.serverId) ? null : row.serverId ?? localServerId,
+        });
       }
       return {
-        workloads: visible, watching: healthWatchActive(job),
+        workloads: visible.length > 0 ? await enrichWorkloadHealthRows(ctx.organizationId, visible) : [],
+        watching: healthWatchActive(job),
         capabilities: { current: all, continuous: available },
         currentScan: all ? getCurrentHealthScan(ctx.organizationId) : null,
         watcher: {

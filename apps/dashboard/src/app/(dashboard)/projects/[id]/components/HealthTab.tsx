@@ -14,26 +14,18 @@ import { Icon as UiIcon, type IconName } from "@repo/ui/icons";
  */
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { projectsApi, type ServiceIncidentRow } from "@/lib/api/projects";
 import { useProjectSettings } from "@/context/ProjectSettingsContext";
+import { projectEnvironmentHref } from "@/context/project-environments";
 import { useI18n, interpolate } from "@/components/i18n-provider";
 import { timeAgo } from "@/lib/time";
 import type { Dictionary } from "@/i18n";
 import { InvestigationLink } from "@/components/assistant/InvestigationLink";
+import { formatDowntime, UptimeStrip } from "./UptimeStrip";
 
 type IncidentKind = ServiceIncidentRow["kind"];
-
-/** Matches `formatDowntime` in the API's incident service, so the tab and the
- *  alert message that pointed here quote the same duration. */
-function formatDowntime(ms: number): string {
-  const seconds = Math.max(0, Math.round(ms / 1000));
-  if (seconds < 60) return `${seconds}s`;
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ${seconds % 60}s`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ${minutes % 60}m`;
-  return `${Math.floor(hours / 24)}d ${hours % 24}h`;
-}
+type Incidents = Awaited<ReturnType<typeof projectsApi.listIncidents>>;
 
 /* `down` is the loudest thing a container can do; `unhealthy` is still serving
    (or at least still up), so it reads as a warning rather than an outage. */
@@ -61,11 +53,7 @@ export function HealthTab() {
   const { projectData } = useProjectSettings();
   const projectId = projectData.id;
 
-  const [open, setOpen] = useState<ServiceIncidentRow[]>([]);
-  const [resolved, setResolved] = useState<ServiceIncidentRow[]>([]);
-  const [historyDays, setHistoryDays] = useState(30);
-  const [serverUnreachable, setServerUnreachable] = useState<ServiceIncidentRow | null>(null);
-  const [watching, setWatching] = useState(true);
+  const [incidents, setIncidents] = useState<Incidents>();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -73,12 +61,7 @@ export function HealthTab() {
   const refresh = useCallback(async () => {
     if (!projectId) return;
     try {
-      const res = await projectsApi.listIncidents(projectId);
-      setOpen(res.open ?? []);
-      setResolved(res.resolved ?? []);
-      setHistoryDays(res.historyDays ?? 30);
-      setServerUnreachable(res.serverUnreachable ?? null);
-      setWatching(res.watching);
+      setIncidents(await projectsApi.listIncidents(projectId));
       setFailed(false);
     } catch (diagnosticFailure) {
       observeCaughtError(diagnosticFailure, "dashboard/app/(dashboard)/projects/[id]/components/HealthTab");
@@ -94,13 +77,14 @@ export function HealthTab() {
   }, [refresh]);
 
   if (loading) return <HealthSkeleton />;
+  const { open = [], resolved = [], historyDays = 30, serverUnreachable, watching = true, uptime } = incidents ?? {};
 
   return (
     <div className="space-y-5">
       <div className="rounded-2xl border border-border/50 bg-card p-5">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-start gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+        <div className="flex flex-wrap items-start gap-3">
+          <div className="flex min-w-0 flex-1 basis-64 items-start gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
               <UiIcon name="activity" className="size-[18px]" />
             </div>
             <div>
@@ -108,16 +92,25 @@ export function HealthTab() {
               <p className="text-xs text-muted-foreground">{c.subtitle}</p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              setRefreshing(true);
-              void refresh();
-            }}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-border/60 px-3 py-2 text-[13px] font-medium text-foreground transition-colors hover:bg-muted/50"
-          >
-            <UiIcon name="refresh" className={`size-4 ${refreshing ? "animate-spin" : ""}`} /> {c.refresh}
-          </button>
+          <div className="flex flex-wrap items-center gap-1">
+            {(["monitoring", "logs"] as const).map(tab => (
+              <Link key={tab} href={projectEnvironmentHref(projectId, tab)}
+                className="rounded-lg px-2.5 py-2 text-[13px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground">
+                {t.projects.sidebar.tabs[tab]}
+              </Link>
+            ))}
+            <button
+              type="button"
+              disabled={refreshing}
+              onClick={() => {
+                setRefreshing(true);
+                void refresh();
+              }}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-border/60 px-3 py-2 text-[13px] font-medium text-foreground transition-colors hover:bg-muted/50"
+            >
+              <UiIcon name="refresh" className={`size-4 ${refreshing ? "motion-safe:animate-spin" : ""}`} /> {c.refresh}
+            </button>
+          </div>
         </div>
 
         {/* Both banners answer "is this list even trustworthy right now?" — the
@@ -137,6 +130,7 @@ export function HealthTab() {
           />
         )}
         {failed && <Banner tone="warning" icon={"warning"} title={c.loadFailed} body="" />}
+        {uptime && <UptimeStrip uptime={uptime} />}
 
         <div className="mt-4">
           <SectionLabel>{c.openTitle}</SectionLabel>

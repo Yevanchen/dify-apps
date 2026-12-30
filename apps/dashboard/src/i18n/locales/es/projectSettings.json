@@ -1348,6 +1348,27 @@
     "checkFailed": "No se pudieron buscar actualizaciones de imágenes.",
     "pinned": "Las imágenes están fijadas por digest. Edita la referencia configurada para actualizarlas."
   },
+  "domainExposure": {
+    "title": "Exposición de dominios y vencimiento de certificados TLS",
+    "hint": "Los dominios públicos de producción excluyen las redirecciones. Revisa los certificados que faltan, no son válidos o vencen en los próximos 30 días.",
+    "total": "Total de dominios",
+    "publicProduction": "Producción pública",
+    "tlsAttention": "TLS requiere atención",
+    "protected": "Protegidos",
+    "all": "Todos",
+    "publicProd": "Prod. pública",
+    "tls": "Certificado TLS",
+    "forwardAuth": "Inicio de sesión único con ForwardAuth",
+    "password": "Contraseña",
+    "expiry": "Vencimiento {date}",
+    "environment": {
+      "production": "Producción",
+      "preview": "Vista previa",
+      "development": "Desarrollo"
+    },
+    "empty": "No hay dominios en los proyectos a los que tienes acceso.",
+    "noMatches": "Ningún dominio coincide con este filtro."
+  },
   "securityAdvisories": {
     "applyPatch": "Aplicar parche de seguridad",
     "runtimePatchDescription": "{runtime} {current} → {target}. Guarda las imágenes de ejecución y compilación para futuros despliegues.",

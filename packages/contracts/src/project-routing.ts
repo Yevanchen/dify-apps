@@ -19,6 +19,7 @@ export interface ProjectRoutingStreams {
 }
 
 const nullableString = Type.Union([Type.String(), Type.Null()]);
+const nullableNumber = Type.Union([Type.Number(), Type.Null()]);
 /** Display-only state of a hostname another subsystem permits this project to route.
  * No domain ID or verification credentials: ownership and certificate actions stay with it. */
 export const ProjectRoutingClaimSchema = Type.Object({
@@ -80,9 +81,27 @@ export const ServiceIncidentSchema = Type.Object({
   notifiedAt: nullableString, logExcerpt: nullableString, openedAt: Type.String(), resolvedAt: nullableString,
   lastSeenAt: Type.String(), createdAt: Type.String(), updatedAt: Type.String(),
 });
+export const ProjectUptimeDaySchema = Type.Object({
+  date: Type.String({ pattern: "^\\d{4}-\\d{2}-\\d{2}$" }),
+  status: Type.Union([
+    Type.Literal("operational"), Type.Literal("degraded"),
+    Type.Literal("outage"), Type.Literal("unmonitored"),
+  ]),
+  downtimeMs: Type.Integer({ minimum: 0, maximum: 86_400_000 }),
+  incidentCount: Type.Integer({ minimum: 0 }),
+});
+export type ProjectUptimeDay = Static<typeof ProjectUptimeDaySchema>;
+export const ProjectUptimeSummarySchema = Type.Object({
+  days: Type.Array(ProjectUptimeDaySchema),
+  uptimePct: nullableNumber,
+  totalDowntimeMs: Type.Integer({ minimum: 0 }),
+  monitoredMs: Type.Integer({ minimum: 0 }),
+});
+export type ProjectUptimeSummary = Static<typeof ProjectUptimeSummarySchema>;
 export const ProjectIncidentsSchema = Type.Object({
   open: Type.Array(ServiceIncidentSchema), resolved: Type.Array(ServiceIncidentSchema),
   historyDays: Type.Integer(), serverUnreachable: Type.Union([ServiceIncidentSchema, Type.Null()]), watching: Type.Boolean(),
+  uptime: Type.Optional(ProjectUptimeSummarySchema),
 });
 export const ConnectProjectDomainInputSchema = Type.Object({
   domain: Type.String({ minLength: 1, maxLength: 253 }), includeWww: Type.Optional(Type.Boolean()),

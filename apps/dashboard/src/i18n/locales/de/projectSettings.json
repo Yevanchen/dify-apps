@@ -1348,6 +1348,27 @@
     "checkFailed": "Image-Updates konnten nicht geprüft werden.",
     "pinned": "Images sind per Digest fixiert. Bearbeite die konfigurierte Referenz, um sie zu aktualisieren."
   },
+  "domainExposure": {
+    "title": "Domainzugriff und TLS-Ablaufdaten",
+    "hint": "Weiterleitungen zählen nicht als öffentliche Produktionsdomains. Prüfen Sie fehlende oder ungültige Zertifikate und solche, die in den nächsten 30 Tagen ablaufen.",
+    "total": "Domains insgesamt",
+    "publicProduction": "Öffentliche Produktionsdomains",
+    "tlsAttention": "TLS prüfen",
+    "protected": "Geschützt",
+    "all": "Alle",
+    "publicProd": "Produktion öffentlich",
+    "tls": "TLS-Zertifikat",
+    "forwardAuth": "SSO über ForwardAuth",
+    "password": "Passwort",
+    "expiry": "Ablaufdatum {date}",
+    "environment": {
+      "production": "Produktion",
+      "preview": "Vorschau",
+      "development": "Entwicklung"
+    },
+    "empty": "Die Projekte, auf die Sie zugreifen können, haben keine Domains.",
+    "noMatches": "Keine Domain entspricht diesem Filter."
+  },
   "securityAdvisories": {
     "applyPatch": "Sicherheitspatch anwenden",
     "runtimePatchDescription": "{runtime} {current} → {target}. Speichert Laufzeit- und Build-Images für künftige Bereitstellungen.",

@@ -1,11 +1,14 @@
 "use client";
 
 import { DisclosureSummary } from "@/components/ui/DisclosureSummary";
+import { Icon as UiIcon } from "@repo/ui/icons";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { ProjectSecurityResult } from "@repo/contracts";
 import { useI18n } from "@/components/i18n-provider";
+import { useRowLink } from "@/components/overview/AlertPanel";
 import { useCloudResourceKey } from "@/context/CloudResourceContext";
+import { projectEnvironmentHref } from "@/context/project-environments";
 import { useToast } from "@/context/ToastContext";
 import { useRuntimeUpdate } from "@/hooks/useRuntimeUpdate";
 import { getApiErrorMessage, getApiRequestScopeVersion } from "@/lib/api/client";
@@ -63,6 +66,9 @@ export function SecurityProjectReview({
 }) {
   const { t } = useI18n();
   const copy = t.projectSettings.securityAdvisories;
+  const tabs = t.projects.sidebar.tabs;
+  const deploymentsHref = projectEnvironmentHref(projectId, "deployments");
+  const { linkRef, onRowClick } = useRowLink();
   const { showToast } = useToast();
   const router = useRouter();
   const resourceKey = useCloudResourceKey();
@@ -159,10 +165,10 @@ export function SecurityProjectReview({
       setPolicyBusy(false);
     }
   };
-  return (
-    <details className="rounded-2xl bg-card p-4" open={findings.length > 0 ? true : undefined}>
+  const review = (
+    <details open={findings.length > 0 ? true : undefined}>
       <DisclosureSummary className="cursor-pointer text-sm font-medium text-foreground">
-        {name ?? copy.title}
+        {copy.title}
         {findings.length > 0 && <span className="ms-2 text-warning">{findings.length}</span>}
       </DisclosureSummary>
       <div className="mt-4 space-y-4">
@@ -356,9 +362,7 @@ export function SecurityProjectReview({
                 <Button
                   size="sm"
                   variant="secondary"
-                  onClick={() =>
-                    router.push(`/projects/${encodeURIComponent(projectId)}/deployments`)
-                  }
+                  onClick={() => router.push(deploymentsHref)}
                 >
                   {copy.openSourceRedeploy}
                 </Button>
@@ -412,5 +416,38 @@ export function SecurityProjectReview({
         )}
       </div>
     </details>
+  );
+
+  return (
+    <section aria-label={name} className="space-y-2 rounded-2xl bg-card p-4">
+      <header
+        className="-mx-2.5 flex cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 transition-colors hover:bg-muted/35"
+        onClick={onRowClick}
+      >
+        <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          <Link
+            ref={linkRef}
+            href={deploymentsHref}
+            title={tabs.deployments}
+            className="truncate text-sm font-medium text-foreground hover:text-primary"
+          >
+            {name ?? tabs.deployments}
+          </Link>
+          <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            {(["health", "monitoring", "domains"] as const).map((tab) => (
+              <Link
+                key={tab}
+                href={projectEnvironmentHref(projectId, tab)}
+                className="hover:text-foreground hover:underline"
+              >
+                {tabs[tab]}
+              </Link>
+            ))}
+          </div>
+        </div>
+        <UiIcon name="chevron-right" aria-hidden className="size-4 shrink-0 text-muted-foreground/60 rtl:rotate-180" />
+      </header>
+      {review}
+    </section>
   );
 }

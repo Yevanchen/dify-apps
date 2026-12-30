@@ -72,7 +72,62 @@ export const ProjectSecurityResultSchema = Type.Object({
     }),
   ),
 });
+export const DomainExposureItemSchema = Type.Object(
+  {
+    domainId: Type.String(),
+    hostname: Type.String(),
+    projectId: Type.String(),
+    projectName: Type.String(),
+    environmentType: Type.String(),
+    isPrimary: Type.Boolean(),
+    verified: Type.Boolean(),
+    status: Type.String(),
+    protection: Type.Union([
+      Type.Literal("forward_auth"),
+      Type.Literal("password"),
+      Type.Literal("public"),
+    ]),
+    protectionStatus: Type.Union([
+      Type.Literal("applied"),
+      Type.Literal("pending"),
+      Type.Literal("none"),
+    ]),
+    sslStatus: Type.String(),
+    sslIssuer: nullableString,
+    sslExpiresAt: nullableString,
+    externalIngress: Type.Boolean(),
+    manualSsl: Type.Boolean(),
+    redirectTo: nullableString,
+  },
+  { additionalProperties: false },
+);
+export const SecurityExposureOverviewSchema = Type.Object({
+  domains: Type.Array(DomainExposureItemSchema),
+  publicProductionCount: Type.Integer(),
+  expiringSoonCount: Type.Integer(),
+  invalidTlsCount: Type.Integer(),
+  protectedCount: Type.Integer(),
+});
+export type DomainExposureItem = Static<typeof DomainExposureItemSchema>;
+export type SecurityExposureOverview = Static<typeof SecurityExposureOverviewSchema>;
+
+/** Keep server ordering, dashboard filters and attention counts on the same rules. */
+export function domainExposureRisk(item: DomainExposureItem, now: number) {
+  const publicProduction =
+    !item.redirectTo && item.environmentType === "production" && item.protection === "public";
+  const invalidTls =
+    !item.externalIngress &&
+    (item.sslStatus === "expired" ||
+      item.sslStatus === "error" ||
+      (item.sslStatus === "none" && item.verified));
+  // Already expired certificates also fall within the renewal window.
+  const expiringSoon =
+    item.sslExpiresAt != null && Date.parse(item.sslExpiresAt) - now <= 30 * 86_400_000;
+  return { publicProduction, invalidTls, expiringSoon, tlsAttention: invalidTls || expiringSoon };
+}
+
 export const SecurityOverviewSchema = Type.Object({
+  exposure: Type.Optional(SecurityExposureOverviewSchema),
   servers: Type.Optional(Type.Array(ServerSecurityResultSchema)),
   scan: Type.Optional(Type.Object({
     status: Type.String(), startedAt: nullableString, finishedAt: nullableString,

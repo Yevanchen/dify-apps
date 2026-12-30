@@ -1348,6 +1348,27 @@
     "checkFailed": "无法检查镜像更新。",
     "pinned": "镜像已通过摘要固定。请编辑配置的引用以更新镜像。"
   },
+  "domainExposure": {
+    "title": "域名访问与 TLS 证书到期情况",
+    "hint": "公开生产域名不含重定向域名。证书缺失、无效、已过期或将在 30 天内到期的域名均需关注。",
+    "total": "域名总数",
+    "publicProduction": "公开生产域名",
+    "tlsAttention": "TLS 需关注",
+    "protected": "已配置保护",
+    "all": "全部",
+    "publicProd": "生产环境公开",
+    "tls": "TLS 证书",
+    "forwardAuth": "ForwardAuth 单点登录",
+    "password": "密码保护",
+    "expiry": "到期日 {date}",
+    "environment": {
+      "production": "生产",
+      "preview": "预览",
+      "development": "开发"
+    },
+    "empty": "你有权访问的项目中还没有域名。",
+    "noMatches": "没有符合此筛选条件的域名。"
+  },
   "securityAdvisories": {
     "applyPatch": "应用安全补丁",
     "runtimePatchDescription": "{runtime} {current} → {target}。保存运行时和构建镜像，供后续部署使用。",

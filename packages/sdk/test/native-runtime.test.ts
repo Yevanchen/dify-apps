@@ -695,7 +695,13 @@ describe("owned native platform on Node", () => {
       expect(await controls.updateRouteRule(projectId, { ruleId: rule.id, enabled: false })).toMatchObject({ enabled: false });
       await controls.removeRouteRule(projectId, rule.id);
       expect(await controls.listRouteRules(projectId)).toEqual([]);
-      expect(await controls.getIncidents(projectId)).toEqual({ open: [], resolved: [], historyDays: 30, serverUnreachable: null, watching: false });
+      const incidents = await controls.getIncidents(projectId);
+      expect(incidents).toEqual({
+        open: [], resolved: [], historyDays: 30, serverUnreachable: null, watching: false,
+        uptime: { days: expect.any(Array), uptimePct: null, totalDowntimeMs: 0, monitoredMs: 0 },
+      });
+      expect(incidents.uptime?.days).toHaveLength(30);
+      expect(incidents.uptime?.days.every(day => day.status === "unmonitored")).toBe(true);
       await expect(controls.bindStorage(projectId, { bucket: "uploads", provider: "custom" })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
       await expect(controls.createConnection(projectId, { sourceProjectId: projects[1]!.id, outputId: "url", envKey: "DATABASE_URL" })).rejects.toMatchObject({ code: "NOT_FOUND" });
       await expect(controls.clearBuildCache(projectId)).rejects.toMatchObject({ code: "FORBIDDEN" });

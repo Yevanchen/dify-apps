@@ -6,6 +6,7 @@ import React, { useState } from "react";
 import { gitRepositoryLink } from "@repo/core";
 import Link from "next/link";
 import { DeploymentMenu } from "./DeploymentMenu";
+import { useRowLink } from "@/components/overview/AlertPanel";
 import { ProviderActionDialog } from "@/components/providers/ProviderActionDialog";
 import { Button } from "@/components/ui/button";
 import { projectsApi } from "@/lib/api";
@@ -122,6 +123,7 @@ export const DeploymentCard: React.FC<DeploymentCardProps> = ({
   appTemplateId,
 }) => {
   const { t } = useI18n();
+  const { linkRef, onRowClick } = useRowLink();
   const [isCommitModalOpen, setIsCommitModalOpen] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const statusConfig = getStatusConfig(deployment.status);
@@ -146,12 +148,10 @@ export const DeploymentCard: React.FC<DeploymentCardProps> = ({
     deployment.commit?.message && deployment.commit.message !== "Manual deployment";
 
   return (
-    <div className="group relative grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 px-4 py-4 transition-colors first:rounded-t-2xl last:rounded-b-2xl hover:bg-muted/25 sm:flex sm:items-center sm:gap-4">
-      <Link
-        href={`/build/${deployment.id}`}
-        aria-label={deployment.projectName || t.deployments.card.unknownProject}
-        className="absolute inset-0 z-0"
-      />
+    <div
+      onClick={isMenuOpen || isCommitModalOpen ? undefined : onRowClick}
+      className="group relative grid cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 px-4 py-4 transition-colors first:rounded-t-2xl last:rounded-b-2xl hover:bg-muted/35 sm:flex sm:items-center sm:gap-4"
+    >
       {/* Project icon → catalog logo → framework or service icon */}
       <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-muted/45 transition-colors group-hover:bg-muted/65">
         <ProjectIcon project={deployment} appTemplateId={appTemplateId} className="size-5" />
@@ -160,9 +160,13 @@ export const DeploymentCard: React.FC<DeploymentCardProps> = ({
       {/* Main info */}
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 mb-0.5 flex-wrap">
-          <p className="min-w-0 text-sm font-medium text-foreground truncate">
+          <Link
+            ref={linkRef}
+            href={`/build/${encodeURIComponent(deployment.id)}`}
+            className="min-w-0 truncate text-sm font-medium text-foreground hover:text-primary"
+          >
             {deployment.projectName || t.deployments.card.unknownProject}
-          </p>
+          </Link>
           {deployment.version != null && (
             <span
               className="shrink-0 rounded-md bg-muted/60 px-1.5 py-0.5 font-mono text-xs font-medium text-muted-foreground"
@@ -311,6 +315,11 @@ export const DeploymentCard: React.FC<DeploymentCardProps> = ({
           onOpenChange={setIsMenuOpen}
         />
       </div>
+      <UiIcon
+        name="chevron-right"
+        aria-hidden
+        className="col-start-3 row-span-2 row-start-1 size-4 shrink-0 self-center text-muted-foreground/60 rtl:rotate-180"
+      />
 
       <CommitDetailsModal
         deployment={deployment}

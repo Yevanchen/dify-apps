@@ -24,6 +24,7 @@ import type {
   EnsureProjectInput,
   DeploymentPage,
   ProjectControlOperations,
+  ProjectUptimeSummary,
   RollbackCapacity,
   RouteProtectionInput,
   RouteProtectionStatus,
@@ -579,6 +580,7 @@ export const projectsApi = {
       historyDays: number;
       serverUnreachable: ServiceIncidentRow | null;
       watching: boolean;
+      uptime?: ProjectUptimeSummary;
     }>(endpoints.projects.incidents(id)),
 
   /**

@@ -351,18 +351,40 @@ it("prevents an older resource poll from undoing an explicit refresh (#396)", as
   expect(h.get).toHaveBeenCalledTimes(3);
 });
 
-it("preserves full hourly intervals across midnight and sorts them chronologically", () => {
-  const period = (from: string, to: string, requests: number) => ({
-    from, to, requests, uniqueVisitors: 0, bandwidthIn: 0, bandwidthOut: 0, avgResponseTimeMs: 0,
-  });
+it("keeps hourly latency aligned across midnight and uses the server's window P95", () => {
   const periods = [
-    period("2026-09-25T00:00:00Z", "2026-09-25T01:00:00Z", 7),
-    period("2026-09-24T23:00:00Z", "2026-09-25T00:00:00Z", 5),
+    { from: "2026-09-25T00:00:00Z", to: "2026-09-25T01:00:00Z", requests: 7, avgResponseTimeMs: 21, p95ResponseTimeMs: 58 },
+    { from: "2026-09-24T23:00:00Z", to: "2026-09-25T00:00:00Z", requests: 5, avgResponseTimeMs: 8, p95ResponseTimeMs: 14 },
   ];
-  const result = mapAnalyticsData(response(12).data.summary, periods, "");
-  expect(result?.trafficByHour).toEqual([periods[1], periods[0]].map(({ from, to, requests }) => ({ from, to, requests })));
+  const result = mapAnalyticsData(
+    { ...response(12).data.summary, p95ResponseTimeMs: 43.5 },
+    periods.map(period => ({ ...period, uniqueVisitors: 0, bandwidthIn: 0, bandwidthOut: 0 })),
+    "",
+  );
+  expect(result?.trafficByHour).toEqual([periods[1], periods[0]]);
+  expect(result?.performance.p95ResponseTimeMs).toBe(43.5);
   expect(result?.summary.timeRangeHours).toBe(2);
   expect(result?.summary.avgRequestsPerHour).toBe(6);
+});
+
+it("keeps idle hours and missing P95s empty without losing a measured zero", () => {
+  const period = { uniqueVisitors: null, bandwidthIn: 0, bandwidthOut: 0, avgResponseTimeMs: 0 };
+  const result = mapAnalyticsData(response(2).data.summary, [
+    { ...period, from: "2026-09-25T00:00Z", to: "2026-09-25T01:00Z", requests: 0 },
+    { ...period, from: "2026-09-25T01:00Z", to: "2026-09-25T02:00Z", requests: 1 },
+    { ...period, from: "2026-09-25T02:00Z", to: "2026-09-25T03:00Z", requests: 1, p95ResponseTimeMs: 0 },
+  ], "");
+  expect(result?.performance.p95ResponseTimeMs).toBeNull();
+  expect(result?.trafficByHour.map(p => [p.avgResponseTimeMs, p.p95ResponseTimeMs]))
+    .toEqual([[null, null], [0, null], [0, 0]]);
+});
+
+it("does not advertise a zero-millisecond average when every hour was idle", () => {
+  const result = mapAnalyticsData({ ...response(0).data.summary, avgResponseTimeMs: 0 }, [{
+    from: "2026-09-25T00:00Z", to: "2026-09-25T01:00Z", requests: 0,
+    uniqueVisitors: null, bandwidthIn: 0, bandwidthOut: 0, avgResponseTimeMs: 0,
+  }], "");
+  expect(result?.performance).toMatchObject({ avgResponseTimeMs: null, p95ResponseTimeMs: null });
 });
 
 it("refreshes a running route change across tabs, then reuses the completed project", async () => {

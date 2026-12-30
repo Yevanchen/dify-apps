@@ -1348,6 +1348,27 @@
     "checkFailed": "イメージの更新を確認できませんでした。",
     "pinned": "イメージはダイジェストで固定されています。更新するには設定した参照を編集してください。"
   },
+  "domainExposure": {
+    "title": "ドメインの公開状況と TLS 証明書の有効期限",
+    "hint": "本番環境の公開ドメインにリダイレクトは含みません。証明書が未設定、無効、期限切れ、または 30 日以内に期限切れとなる場合は確認が必要です。",
+    "total": "ドメイン総数",
+    "publicProduction": "本番環境で公開中",
+    "tlsAttention": "TLS 要確認",
+    "protected": "保護設定あり",
+    "all": "すべて",
+    "publicProd": "本番公開",
+    "tls": "TLS 証明書",
+    "forwardAuth": "ForwardAuth シングルサインオン",
+    "password": "パスワード",
+    "expiry": "有効期限 {date}",
+    "environment": {
+      "production": "本番",
+      "preview": "プレビュー",
+      "development": "開発"
+    },
+    "empty": "アクセスできるプロジェクトにドメインがありません。",
+    "noMatches": "条件に一致するドメインがありません。"
+  },
   "securityAdvisories": {
     "applyPatch": "セキュリティ修正を適用",
     "runtimePatchDescription": "{runtime} {current} → {target}。今後のデプロイ用にランタイムとビルドのイメージを保存します。",

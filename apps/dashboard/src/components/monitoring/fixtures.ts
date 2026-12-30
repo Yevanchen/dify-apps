@@ -274,6 +274,8 @@ export function mockAnalytics(): AnalyticsData {
     from: new Date(now - (24 - hour) * 3_600_000).toISOString(),
     to: new Date(now - (23 - hour) * 3_600_000).toISOString(),
     requests: Math.floor(totalRequests * weight / weightSum),
+    avgResponseTimeMs: 62 + weight / 65,
+    p95ResponseTimeMs: 110 + weight / 25,
   }));
   trafficByHour[23].requests += totalRequests - trafficByHour.reduce((sum, period) => sum + period.requests, 0);
   return {
@@ -292,6 +294,7 @@ export function mockAnalytics(): AnalyticsData {
     performance: {
       avgResponseTime: 0.0842,
       avgResponseTimeMs: 84.2,
+      p95ResponseTimeMs: 178.5,
       totalResponseTime: 84.2 * totalRequests,
       minResponseTime: "84ms",
       maxResponseTime: "84ms",

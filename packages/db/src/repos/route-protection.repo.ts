@@ -1,15 +1,57 @@
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import { generateId } from "@repo/core";
 import type { Database } from "../client";
 import type { ConfigurationEncryption } from "../configuration-secrets";
 import { project, routeProtection } from "../schema";
 import { withProjectConfigurationWrite } from "./project-work-admission";
 
+export type RouteProtectionSummary = {
+  projectId: string;
+  hostname: string;
+  enabled: boolean;
+  revision: string;
+  appliedRevision: string | null;
+  hasSecret: boolean;
+  mode: "forward_auth" | "page" | "basic" | null;
+};
+
 /** Decryption is an explicit private read; public status cannot contain key material. */
 export function createRouteProtectionRepo(db: Database, encryption: ConfigurationEncryption) {
   const owned = (projectId: string, hostname: string) =>
     and(eq(routeProtection.projectId, projectId), eq(routeProtection.hostname, hostname));
+  function readMode(secret: string | null): RouteProtectionSummary["mode"] {
+    if (secret === null) return null;
+    try {
+      const mode: unknown = JSON.parse(encryption.decrypt(secret))?.mode;
+      return mode === "forward_auth" || mode === "page" || mode === "basic" ? mode : null;
+    } catch {
+      // Parsing errors can contain credential fragments. Treat unreadable policies as pending.
+      return null;
+    }
+  }
   return {
+    async listByProjects(projectIds: string[]) {
+      const out = new Map<string, RouteProtectionSummary[]>();
+      if (!projectIds.length) return out;
+      const rows = await db.query.routeProtection.findMany({
+        where: inArray(routeProtection.projectId, projectIds),
+        columns: {
+          projectId: true,
+          hostname: true,
+          enabled: true,
+          revision: true,
+          appliedRevision: true,
+          secret: true,
+        },
+      });
+      for (const { secret, ...row } of rows) {
+        const summary = { ...row, hasSecret: secret !== null, mode: readMode(secret) };
+        const list = out.get(row.projectId);
+        if (list) list.push(summary);
+        else out.set(row.projectId, [summary]);
+      }
+      return out;
+    },
     async list(projectId: string) {
       return db
         .select({

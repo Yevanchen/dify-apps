@@ -13,7 +13,20 @@ export const SystemIssueSchema = Type.Object({
   infraFix: Type.Optional(Type.Object({ serverId: Type.String(), component: Type.Union([Type.Literal("edge"), Type.Literal("mail")]), action: Type.Union([Type.Literal("repair"), Type.Literal("update")]) })),
 });
 const currentScan = Type.Object({ completedAt: Type.String(), summary: Type.Record(Type.String(), Type.Number()) });
-export const WorkloadHealthSchema = Type.Object({ organizationId: Type.String(), projectId: Type.String(), projectName: Type.String(), projectSlug: Type.String(), serviceId: nullableString, serviceKey: Type.String(), serviceName: Type.String(), serverId: nullableString, serverName: Type.String(), containerId: Type.String(), state: Type.Union((["healthy", "down", "crash_loop", "unhealthy", "unknown"] as const).map(value => Type.Literal(value))), observedAt: Type.String() });
+export const WorkloadHealthSchema = Type.Object({
+  organizationId: Type.String(), projectId: Type.String(), projectName: Type.String(), projectSlug: Type.String(),
+  serviceId: nullableString, serviceKey: Type.String(), serviceName: Type.String(),
+  serverId: nullableString, serverName: Type.String(), containerId: Type.String(),
+  state: Type.Union((["healthy", "down", "crash_loop", "unhealthy", "unknown"] as const).map(value => Type.Literal(value))),
+  observedAt: Type.String(),
+  environmentType: Type.Optional(nullableString),
+  deploymentVersion: Type.Optional(Type.Union([Type.Integer(), Type.Null()])),
+  releaseVersion: Type.Optional(nullableString),
+  healthCheckPath: Type.Optional(nullableString),
+  replicaCount: Type.Optional(Type.Union([Type.Integer(), Type.Null()])),
+  avgResponseTimeMs: Type.Optional(Type.Union([Type.Number(), Type.Null()])),
+  p95ResponseTimeMs: Type.Optional(Type.Union([Type.Number(), Type.Null()])),
+});
 export const IssueCollectionSchemas = {
   list: { action: "read", scope: "list", input: Type.Object({ status: Type.Optional(Type.Union([Type.Literal("open"), Type.Literal("resolved")])) }), optionalInput: true, output: Type.Object({ issues: Type.Array(SystemIssueSchema), counts: IssueCountsSchema, canClearHistory: Type.Optional(Type.Boolean()), status: Type.Union([Type.Literal("open"), Type.Literal("resolved")]) }) },
   clearHistory: { action: "admin", scope: "all", output: Type.Object({ deleted: Type.Integer({ minimum: 0 }) }) },
