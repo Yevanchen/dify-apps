@@ -58,3 +58,17 @@ describe("ComposeUnsupportedNotice", () => {
     expect(html.match(/<ul/g)).toHaveLength(2);
   });
 });
+
+it("separates blocking host access from advisory options", () => {
+  const blocked = {
+    service: "api",
+    field: "privileged",
+    reason: "Remove privileged.",
+    blocking: true,
+  };
+  const html = render([user, blocked]);
+  expect(html).toContain('role="alert"');
+  expect(text(html)).toContain("Compose import blocked");
+  expect(text(html).indexOf(blocked.reason)).toBeLessThan(text(html).indexOf(user.reason));
+  expect(text(render([blocked]))).not.toContain("Some Compose options will not be applied");
+});

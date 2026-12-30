@@ -1,4 +1,22 @@
 {
+  "composeSecurity": {
+    "blocked": "Importação do Compose bloqueada",
+    "fix": "Remova as opções bloqueadas do arquivo Compose e tente novamente.",
+    "missing": "Variáveis do Compose não definidas",
+    "missingHint": "Defina estas variáveis em Ambiente antes da implantação. Os valores opcionais ficarão vazios.",
+    "required": "Obrigatória",
+    "emptyDefault": "Valor padrão vazio"
+  },
+  "dataStore": {
+    "badge": "Armazenamento de dados",
+    "noVolume": "O armazenamento de dados não tem um volume persistente. Os dados serão perdidos na próxima compilação."
+  },
+  "deleteGuard": {
+    "checking": "Verificando referências ao serviço",
+    "referenced": "Ainda há referências em {services}",
+    "failed": "Não foi possível verificar se outros serviços fazem referência a este serviço",
+    "anyway": "Excluir {name} mesmo assim"
+  },
   "hostingDomains": {
     "validationCname": "Adicione este CNAME no modo somente DNS para verificar {hostname} para HTTPS. Mantenha o registro para renovar o certificado.",
     "verification": {

@@ -5,6 +5,7 @@
  * Used by the prepare service to populate the services UI for compose projects.
  */
 
+import { posix } from "node:path";
 import { parse as parseYaml } from "yaml";
 import {
   commandToArgv,
@@ -12,6 +13,7 @@ import {
   composeDependencyNames,
   composeMountIssues,
   composeMountToSpec,
+  parseVolumeMount,
   composePortToSpec,
   parseComposeDurationNs,
   parseComposeNamespace,
@@ -75,6 +77,8 @@ export interface ComposeService {
    */
   environmentTemplates?: Record<string, string>;
   environmentMeta?: Record<string, ComposeEnvironmentMeta>;
+  /** Names only. Prepare forwards service rows even when it strips source expressions. */
+  unresolvedVars?: ComposeUnresolvedVariable[];
   volumes: string[];
   command?: string;
   /**
@@ -93,6 +97,13 @@ export interface ComposeService {
   domainType?: "free" | "custom";
 }
 
+interface ComposeUnresolvedVariable {
+  name: string;
+  service: string;
+  required: boolean;
+  hasDefault: boolean;
+}
+
 export interface ComposeParseResult {
   services: ComposeService[];
   volumes: string[];
@@ -103,6 +114,8 @@ export interface ComposeParseResult {
    * {@link parseComposeFile}.
    */
   missingRequired: ComposeMissingVariable[];
+  /** One row per service and missing input, including explicitly empty fallbacks. */
+  unresolvedVars: ComposeUnresolvedVariable[];
   /**
    * Compose keys this file declares that openship does not model. Reported, never
    * thrown (same reason as `missingRequired`): the caller decides, and a `blocking`
@@ -126,7 +139,7 @@ export interface ComposeUnsupportedField {
   /**
    * The caller must REFUSE the import instead of continuing.
    *
-   * Reserved for the cases where proceeding deploys something materially
+   * Reserved for unsafe host access or cases where proceeding deploys something materially
    * different from what the file describes, in a direction the author can't see:
    * a namespace escape (`network_mode: host`), a value we'd have to guess at, or
    * a mount whose kind would change (a tmpfs becoming a persistent disk-backed
@@ -195,7 +208,7 @@ export function parseComposeFile(
   const doc = parseYaml(content, { merge: true });
 
   if (!doc || typeof doc !== "object") {
-    return { services: [], volumes: [], networks: [], missingRequired: [], unsupported: [] };
+    return { services: [], volumes: [], networks: [], missingRequired: [], unresolvedVars: [], unsupported: [] };
   }
 
   // Keep the source-only value separate from the effective deployment value.
@@ -207,6 +220,9 @@ export function parseComposeFile(
   });
   const interpolationEnv = { ...sourceInterpolationEnv, ...(options.env ?? {}) };
   const missingRequired = createComposeInterpolationDiagnostics(interpolationEnv);
+  // A separate scope prevents additional diagnostic reads from changing the
+  // legacy required-variable list, its first message or its order.
+  const inspectionEnv = { ...interpolationEnv };
   const rawServices = doc.services ?? {};
   const services: ComposeService[] = [];
   const unsupported: ComposeUnsupportedField[] = [];
@@ -293,7 +309,9 @@ export function parseComposeFile(
             }),
           }
         : undefined;
-    collectUnsupported(name, svc, unsupported, interpolationEnv);
+    collectUnsupported(name, svc, unsupported, interpolationEnv, inspectionEnv);
+    collectUnsupportedMounts(name, svc.volumes, unsupported, inspectionEnv, doc.volumes);
+    const unresolvedVars = unresolvedServiceVars(name, svc, inspectionEnv);
 
     const exposePorts = parseExpose(svc.expose, interpolationEnv);
 
@@ -309,6 +327,7 @@ export function parseComposeFile(
         interpolateComposeString(name, interpolationEnv),
       ),
       environment: environmentValues,
+      ...(unresolvedVars.length > 0 && { unresolvedVars }),
       ...(Object.keys(environment.templates).length > 0 && {
         environmentTemplates: environment.templates,
       }),
@@ -333,12 +352,54 @@ export function parseComposeFile(
     services,
     volumes,
     networks,
+    unresolvedVars: services.flatMap(service => service.unresolvedVars ?? []),
     missingRequired: [...missingRequired].map(([variable, message]) => ({
       variable,
       ...(message && { message }),
     })),
     unsupported,
   };
+}
+
+/** Use Compose's resolver so escaped dollars, inactive nested branches and
+ * author-supplied error messages never become inputs. Only visit YAML values.
+ * An empty default suppresses Compose's usual "unset" diagnostic, so inspect
+ * that particular spelling as a plain reference in this pass only. */
+function unresolvedServiceVars(
+  service: string,
+  definition: Record<string, unknown>,
+  env: Record<string, string>,
+): ComposeUnresolvedVariable[] {
+  const variables = new Map<string, ComposeUnresolvedVariable>();
+  const visited = new Set<object>();
+  function inspect(value: unknown) {
+    if (value && typeof value === "object" && !visited.has(value)) {
+      visited.add(value);
+      for (const item of Object.values(value)) inspect(item);
+    }
+    if (typeof value !== "string" || !hasComposeInterpolation(value)) return;
+    const expression = value.replace(/\$\$|\$\{([A-Za-z_]\w*):?-\}/g, (match, name) =>
+      name ? "${" + name + "}" : match,
+    );
+    const result = resolveComposeInterpolation(value, env);
+    const unresolved =
+      expression === value
+        ? result.unresolvedVariables
+        : resolveComposeInterpolation(expression, env).unresolvedVariables;
+    const required = new Set(result.missingRequired.map((item) => item.variable));
+    const withoutDefault = new Set(result.unresolvedVariables);
+    for (const name of unresolved) {
+      const previous = variables.get(name);
+      variables.set(name, {
+        service,
+        name,
+        required: required.has(name) || previous?.required === true,
+        hasDefault: !withoutDefault.has(name) && previous?.hasDefault !== false,
+      });
+    }
+  }
+  inspect(definition);
+  return [...variables.values()];
 }
 
 /** Any entry the caller must refuse the import on. */
@@ -772,7 +833,13 @@ function parseNamespaceField(
   const parsed = parseComposeNamespace(interpolated, field);
   if (!parsed) return undefined;
   if (!parsed.ok) {
-    unsupported.push({ service: serviceName, field, reason: parsed.reason, blocking: true });
+    const host = typeof interpolated === "string" && interpolated.trim().toLowerCase() === "host";
+    const reason = host
+      ? field === "pid"
+        ? "pid: host is not supported. It exposes the server's processes to the container."
+        : "network_mode: host is not supported. It gives the container access to the server's private network services."
+      : `${field} is not supported with this setting. Use service:<name> for a service in this project.`;
+    unsupported.push({ service: serviceName, field, reason, blocking: true });
     return undefined;
   }
   return parsed.value;
@@ -782,15 +849,10 @@ function parseNamespaceField(
  * Compose keys openship does not model, so the wizard can say so instead of the
  * file quietly deploying as something else.
  *
- * Grouped by what the omission costs, because that is what decides `blocking`:
- * the privilege/namespace/runtime-shape keys leave a service running with less
- * than it asked for (a warning), while a mount whose KIND would change is a
- * different workload than the file describes (blocking, handled separately in
- * {@link collectUnsupportedMounts}).
+ * Host access is checked separately before these ordinary warnings.
  */
 const UNSUPPORTED_SERVICE_KEYS: Record<string, string> = {
   // ── Host privilege + namespaces ──
-  privileged: "privileged is not modeled — the container runs unprivileged.",
   cap_add: "cap_add is not modeled — no extra capabilities are granted.",
   cap_drop: "cap_drop is not modeled — the default capability set is kept.",
   devices: "devices is not modeled — no host devices are passed through.",
@@ -862,19 +924,63 @@ function isNvidiaRuntime(value: unknown, env: Record<string, string>): boolean {
   return interpolateComposeString(value, env).trim().toLowerCase() === "nvidia";
 }
 
+const DANGEROUS_CAPABILITIES = new Set([
+  "ALL",
+  "SYS_ADMIN",
+  "NET_ADMIN",
+  "SYS_PTRACE",
+  "DAC_OVERRIDE",
+  "SYS_MODULE",
+  "SYS_RAWIO",
+  "NET_RAW",
+]);
+
+function hostAccessIssue(key: string, value: unknown, env: Record<string, string>) {
+  const resolve = (item: unknown) =>
+    interpolateComposeString(String(item), env).trim().toUpperCase();
+  if (key === "privileged" && ["TRUE", "YES", "ON", "1"].includes(resolve(value))) {
+    return "privileged gives the container control of the server. Remove this setting before importing.";
+  }
+  if (
+    key === "cap_add" &&
+    (Array.isArray(value) ? value : [value]).some((item) =>
+      DANGEROUS_CAPABILITIES.has(resolve(item).replace(/^CAP_/, "")),
+    )
+  ) {
+    return "cap_add requests permissions that can expose the server or other containers. Remove these permissions before importing.";
+  }
+  if (key === "ipc" && resolve(value) === "HOST") {
+    return "ipc: host lets the container access shared memory on the server.";
+  }
+  if (key === "userns_mode" && resolve(value) === "HOST") {
+    return "userns_mode: host removes the separation between container and server users.";
+  }
+}
+
 function collectUnsupported(
   serviceName: string,
   svc: Record<string, unknown>,
   unsupported: ComposeUnsupportedField[],
   env: Record<string, string>,
+  inspectionEnv: Record<string, string>,
 ): void {
+  if (requestsSomething(svc.privileged)) {
+    const reason = hostAccessIssue("privileged", svc.privileged, inspectionEnv);
+    if (reason) unsupported.push({ service: serviceName, field: "privileged", reason, blocking: true });
+  }
   for (const [key, reason] of Object.entries(UNSUPPORTED_SERVICE_KEYS)) {
     if (!requestsSomething(svc[key])) continue;
     // `runtime: nvidia` is retained as HostConfig.Runtime. Any other runtime
     // (`runsc`, `kata`, ...) still falls back to the daemon default and is reported.
     if (key === "runtime" && isNvidiaRuntime(svc[key], env)) continue;
     // `gpus` is modeled (readComposeGpuConfig) and is not in this table; nothing to skip here.
-    unsupported.push({ service: serviceName, field: key, reason });
+    const issue = hostAccessIssue(key, svc[key], inspectionEnv);
+    unsupported.push({
+      service: serviceName,
+      field: key,
+      reason: issue ?? reason,
+      ...(issue && { blocking: true }),
+    });
   }
 
   // `deploy:` carries one key we DO honor (resources.limits, see
@@ -913,20 +1019,48 @@ function collectUnsupported(
         `one project network and still resolves the others by service name.`,
     });
   }
-
-  collectUnsupportedMounts(serviceName, svc.volumes, unsupported);
 }
 
-/** Long-form mount options {@link parseVolumes} can't fold into a bind spec. The
- *  rules live in @repo/core so the CLI's sync mapper enforces the identical set —
- *  a file the API refuses must not be accepted by `openship service sync`. */
+const RUNTIME_SOCKETS = [
+  "/var/run/docker.sock", "/run/docker.sock", "/var/run/containerd/containerd.sock",
+  "/run/containerd/containerd.sock", "/var/run/crio/crio.sock", "/run/crio/crio.sock",
+];
+const SYSTEM_PATHS = ["/etc", "/root", "/proc", "/sys", "/dev", "/var/lib/docker"];
+
+/** Inspect the host side only. A parent directory also grants access to its
+ * sockets, including on read-only mounts. Never put an expanded path in a diagnostic. */
+function hostMountIssue(source: string) {
+  if (!source.startsWith("/")) return;
+  const path = posix.resolve("/", source);
+  if (path === "/" || SYSTEM_PATHS.some(root => path === root || path.startsWith(root + "/") || root.startsWith(path + "/"))) {
+    return "A volumes entry exposes sensitive server files or devices. Use a named volume or a dedicated data directory.";
+  }
+  if (RUNTIME_SOCKETS.some(socket => path === socket || socket.startsWith(path + "/"))) {
+    return "A volumes entry exposes a container runtime socket. Even read-only access can give control of the server.";
+  }
+}
+
 function collectUnsupportedMounts(
   serviceName: string,
   vols: unknown,
   unsupported: ComposeUnsupportedField[],
+  env: Record<string, string>,
+  namedVolumes?: Record<string, { driver_opts?: Record<string, unknown> }>,
 ): void {
   if (!Array.isArray(vols)) return;
   for (const v of vols) {
+    const mount = v as Record<string, unknown> | null;
+    const source = typeof v === "string"
+      ? parseVolumeMount(interpolateComposeString(v, env)).source
+      : interpolateComposeString(String(mount?.source ?? mount?.name ?? ""), env);
+    // A named local volume can itself wrap a host bind. Check only definitions
+    // used by this service, and never report an interpolated driver option.
+    const options = namedVolumes?.[source]?.driver_opts;
+    const device = options && typeof options.device === "string" &&
+      interpolateComposeString(String(options.o ?? ""), env).split(",").some(flag => /^(r?bind)$/.test(flag.trim()))
+      ? interpolateComposeString(options.device, env) : source;
+    const reason = hostMountIssue(device.trim());
+    if (reason) unsupported.push({ service: serviceName, field: "volumes", reason, blocking: true });
     if (!v || typeof v !== "object") continue;
     for (const issue of composeMountIssues(v as Record<string, unknown>)) {
       unsupported.push({ service: serviceName, ...issue });

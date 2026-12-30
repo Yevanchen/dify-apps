@@ -1,5 +1,9 @@
 /** HTTP envelopes over the shared authorized service operations. */
 import { reportCaughtError as observeCaughtError } from "@repo/core/diagnostics";
+import { ENV_MASK, NotFoundError } from "@repo/core";
+import { repos } from "@repo/db";
+import { decrypt } from "@repo/platform/engine/lib/encryption";
+import { findServiceReferences } from "@repo/platform/engine/lib/service-references";
 import type { Context } from "hono";
 import type { OperationResult } from "@repo/platform";
 import { getPlatformKernel } from "@repo/platform/engine/lib/platform";
@@ -25,6 +29,33 @@ export async function getById(c: Context) {
     operations().get(operationContext(c), param(c, "id"), param(c, "serviceId")),
   );
   return c.json({ success: true, service: data });
+}
+
+export async function getReferences(c: Context) {
+  const projectId = param(c, "id");
+  const serviceId = param(c, "serviceId");
+  // The router authorizes this exact project. Resolve the target only from its
+  // active rows, before reading any saved overrides or decrypting any values.
+  const services = await repos.service.listByProject(projectId);
+  const target = services.find((service) => service.id === serviceId);
+  if (!target) throw new NotFoundError("Service");
+  const siblings = new Set(
+    services.filter((service) => service.id !== serviceId).map((service) => service.id),
+  );
+  const variables = (await repos.project.listEnvVars(projectId))
+    .filter(
+      (row) => row.phase !== "build" && (row.serviceId === null || siblings.has(row.serviceId)),
+    )
+    .map((row) => ({
+      serviceId: row.serviceId,
+      environment: row.environment,
+      key: row.key,
+      // External values are available only at deployment. Never fetch them on a read.
+      value: row.externalSecret ? ENV_MASK : decrypt(row.value),
+    }));
+  const references = findServiceReferences(target, services, variables);
+  c.header("Cache-Control", "no-store");
+  return c.json({ success: true, references });
 }
 
 export async function create(c: Context) {

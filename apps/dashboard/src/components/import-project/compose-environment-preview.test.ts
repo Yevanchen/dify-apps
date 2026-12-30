@@ -117,3 +117,58 @@ describe("Compose wizard effective environment", () => {
     });
   });
 });
+
+it("tracks saved templates and empty fallbacks until the missing key is supplied", () => {
+  const service = {
+    ...saved(),
+    image: "redis:7",
+    environment: { URL: "redis://${REDIS_HOST}:6379", REDIS_USER: "${USER:-}" },
+    advanced: { environmentTemplateKeys: ["URL", "REDIS_USER"] },
+  };
+  const pending = composeEnvironmentPreview(service, []);
+  expect(pending.dataStore).toMatchObject({ displayName: "Redis", missingVolume: true });
+  expect(pending.unresolvedVars).toEqual([
+    { service: "console", name: "REDIS_HOST", required: false, hasDefault: false },
+    { service: "console", name: "USER", required: false, hasDefault: true },
+  ]);
+  const supplied = composeEnvironmentPreview({ ...service, volumes: ["data:/data"] }, [
+    { key: "REDIS_HOST", value: "node", visible: true },
+    { key: "USER", value: "", visible: false, preserveValue: true },
+  ]);
+  expect(supplied.unresolvedVars).toEqual([]);
+  expect(supplied.dataStore?.missingVolume).toBe(false);
+});
+
+it("distinguishes missing inputs from conditional replacements and partially evaluated values", () => {
+  const preview = composeEnvironmentPreview(
+    {
+      ...saved(),
+      environment: { URL: "redis://${URL:?required}", OPTIONAL: "${DEBUG:+verbose}" },
+      advanced: { environmentTemplateKeys: ["URL", "OPTIONAL"] },
+    },
+    [],
+  );
+  expect(preview.unresolvedVars).toEqual([
+    { service: "console", name: "URL", required: true, hasDefault: false },
+  ]);
+});
+
+it("keeps a missing variable visible when the masked preview of its own template is nonempty", () => {
+  const unresolvedVars = [{ service: "console", name: "URL", required: true, hasDefault: false }];
+  const service = {
+    ...saved(),
+    environment: { URL: ENV_MASK },
+    environmentMeta: {
+      URL: {
+        source: "interpolated" as const,
+        required: true,
+        unresolvedVariables: ["URL"],
+        resolvedValue: ENV_MASK,
+      },
+    },
+    unresolvedVars,
+  };
+  expect(composeEnvironmentPreview(service, []).unresolvedVars).toEqual(unresolvedVars);
+  const edited = { ...service, environment: { URL: "https://configured.example" } };
+  expect(composeEnvironmentPreview(edited, []).unresolvedVars).toEqual([]);
+});

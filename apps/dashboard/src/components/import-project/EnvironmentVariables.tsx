@@ -106,10 +106,6 @@ const EnvironmentVariables: React.FC<EnvironmentVariablesPropsOptional> = ({
   const [isDownloading, setIsDownloading] = useState(false);
   const downloadInFlight = useRef(false);
   const [internalIsEditingMode, setInternalIsEditingMode] = useState(mode === "deploy");
-  // Body starts hidden when `collapsible` is set. Auto-expanded by the
-  // paste / upload handlers below so the user sees parsed rows land
-  // without an extra click.
-  const [expanded, setExpanded] = useState(false);
 
   // Use external state if provided, otherwise use internal state
   const isEditingMode =
@@ -130,8 +126,12 @@ const EnvironmentVariables: React.FC<EnvironmentVariablesPropsOptional> = ({
       : (newVars: EnvironmentVariableRow[]) => deployment?.updateConfig({ envVars: newVars });
 
   // Each tab edits a view of the same project draft. Untagged persisted rows are shared.
+  const missingRow = collapsible
+    ? allRows.find((row) => !row.preserveValue && isEnvironmentValueMissing(envMeta?.[row.key], row.value))
+    : undefined;
+  const missingPhase = showPhase && missingRow ? (missingRow.phase ?? "both") : undefined;
   const [selectedPhase, setActivePhase] = useState<EnvPhase>(() =>
-    ENV_PHASES.find(phase => allRows.some(row => (row.phase ?? "both") === phase)) ?? "both"
+    missingPhase ?? ENV_PHASES.find(phase => allRows.some(row => (row.phase ?? "both") === phase)) ?? "both"
   );
   const activePhase = showPhase ? selectedPhase : "both";
   const tabId = useId();
@@ -468,6 +468,14 @@ const EnvironmentVariables: React.FC<EnvironmentVariablesPropsOptional> = ({
     return conflict && scopeConflict(conflict.key);
   }, onTextDraftPendingChange);
   const editingText = isEditingMode && text.draft !== null;
+  const needsReview = collapsible && Boolean(
+    text.error || missingRow || currentEnvVars.some((row) => scopeConflict(row.key)),
+  );
+  const [expanded, setExpanded] = useState(needsReview);
+  useEffect(() => {
+    if (needsReview) setExpanded(true);
+    if (missingPhase && !editingText) setActivePhase(missingPhase);
+  }, [needsReview, missingPhase, editingText]);
   function toggleText() {
     if (editingText) text.finish();
     else {
@@ -826,6 +834,7 @@ const EnvironmentVariables: React.FC<EnvironmentVariablesPropsOptional> = ({
             {collapsible && (
               <button
                 type="button"
+                aria-expanded={expanded}
                 onClick={() => {
                   if (!editingText || text.finish()) setExpanded(v => !v);
                 }}

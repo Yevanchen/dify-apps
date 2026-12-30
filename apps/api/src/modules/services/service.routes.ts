@@ -82,6 +82,15 @@ r.get(
   { tag: "project:service:read", mcp: { description: "Get one service by id." } },
   ctrl.getById,
 );
+r.get(
+  "/:serviceId/references",
+  {
+    // This reads sibling configuration. A grant on the target alone is insufficient.
+    tag: "project:read",
+    mcpExcluded: "Dashboard delete confirmation. Reads saved service references without revealing values.",
+  },
+  ctrl.getReferences,
+);
 r.post(
   // #336: real env for named keys only. With `environment`, reads service-scoped
   // env_var rows; without it, reads compose-inline values for import/config forms.

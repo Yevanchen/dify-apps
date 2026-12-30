@@ -2,9 +2,25 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { InternalServiceNotice } from "./ComposeServices";
+import { DEFAULT_CONFIG, normalizeComposeService } from "@/context/deployment/types";
+import { baseDictionary } from "@/i18n";
+import ComposeServices, { InternalServiceNotice } from "./ComposeServices";
 
-vi.mock("@/context/DeploymentContext", () => ({ useDeployment: () => ({}) }));
+const config = {
+  ...DEFAULT_CONFIG,
+  projectType: "services",
+  serviceDeploymentMode: "services",
+  deployTarget: "server",
+  services: [
+    normalizeComposeService({ name: "web", image: "nginx" }),
+    normalizeComposeService({ name: "db", image: "postgres:16" }),
+    {
+      ...normalizeComposeService({ name: "worker", image: "worker" }),
+      unresolvedVars: [{ service: "worker", name: "COMMAND", required: false, hasDefault: false }],
+    },
+  ],
+};
+vi.mock("@/context/DeploymentContext", () => ({ useDeployment: () => ({ config }) }));
 vi.mock("@/context/PlatformContext", () => ({ usePlatform: () => ({ baseDomain: "opsh.test" }) }));
 vi.mock("@/hooks/use-service-env-reveal", () => ({ useServiceEnvReveal: () => ({}) }));
 
@@ -28,6 +44,19 @@ async function render(exposedPorts: string[]): Promise<string> {
   });
   return container.textContent ?? "";
 }
+
+it("opens configuration for missing storage and unset fields, leaving healthy rows folded", async () => {
+  await act(async () => root.render(<ComposeServices />));
+  const expanded = (name: string) =>
+    [...container.querySelectorAll(`[data-compose-service="${name}"] button[aria-expanded]`)]
+      .find((button) =>
+        button.textContent?.includes(baseDictionary.importProject.composeServices.config.title),
+      )
+      ?.getAttribute("aria-expanded");
+  expect(expanded("web")).toBe("false");
+  expect(expanded("db")).toBe("true");
+  expect(expanded("worker")).toBe("true");
+});
 
 describe("InternalServiceNotice", () => {
   it("names the container ports a service exposes and says how to publish one", async () => {

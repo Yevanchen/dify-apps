@@ -1,4 +1,22 @@
 {
+  "composeSecurity": {
+    "blocked": "Compose import blocked",
+    "fix": "Remove the blocked options from the Compose file and try again.",
+    "missing": "Unset Compose variables",
+    "missingHint": "Set these variables in Environment before deploying. Optional values will be empty.",
+    "required": "Required",
+    "emptyDefault": "Empty default"
+  },
+  "dataStore": {
+    "badge": "Data Store",
+    "noVolume": "Data store has no persistent volume — data will be lost on rebuild"
+  },
+  "deleteGuard": {
+    "checking": "Checking service references",
+    "referenced": "Still referenced by {services}",
+    "failed": "Couldn't check whether other services reference this service",
+    "anyway": "Delete {name} anyway"
+  },
   "hostingDomains": {
     "validationCname": "Add this DNS-only CNAME to verify {hostname} for HTTPS. Keep it for certificate renewal.",
     "verification": {

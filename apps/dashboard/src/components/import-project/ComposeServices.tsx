@@ -22,6 +22,7 @@ import { awsComposeDefaults, awsComposePlacementLocked, publicAwsServices } from
 import { cn } from "@/lib/utils";
 import { useI18n, interpolate } from "@/components/i18n-provider";
 import { useUpdateComposeService } from "@/context/deployment/use-update-compose-service";
+import { dataStorePreview, type ScannedService } from "./compose-environment-preview";
 
 const portDisplay = (port: string) => parseContainerPort(port) || port;
 
@@ -112,11 +113,6 @@ const sameStrings = (a: string[], b: string[]) =>
 
 const RESTART_OPTIONS = ["", "no", "always", "unless-stopped", "on-failure"] as const;
 
-// Stateful images whose data would be lost across a cloud rebuild without backups.
-const STATEFUL_IMAGE_RE =
-  /(^|\/)(postgres|postgresql|mysql|mariadb|mongo|mongodb|redis|valkey|clickhouse|cassandra|couchdb|influxdb|elasticsearch|rabbitmq)(:|$)/i;
-const isStatefulImage = (image?: string) => !!image && STATEFUL_IMAGE_RE.test(image);
-
 // ─── Per-service domain section (always visible when expandable) ─────────────
 
 /**
@@ -159,7 +155,7 @@ export const InternalServiceNotice: React.FC<{ exposedPorts: string[] }> = ({ ex
 // ─── Per-service configuration (ports / volumes / command / restart) ─────────
 
 const ServiceConfigSection: React.FC<{
-  service: ComposeServiceInfo;
+  service: ScannedService;
   onChange: (updates: Partial<ComposeServiceInfo>) => void;
 }> = ({ service, onChange }) => {
   const { config } = useDeployment();
@@ -167,7 +163,21 @@ const ServiceConfigSection: React.FC<{
   const cfg = t.importProject.composeServices.config;
   const cnt = t.importProject.counts;
   const isCloud = config.deployTarget === "cloud";
-  const [open, setOpen] = useState(false);
+  const store = dataStorePreview(service.image, service.volumes);
+  const needsReview = Boolean(
+    store?.missingVolume ||
+    (isCloud && service.volumes.length) ||
+    config.unsupportedCompose?.some(
+      (item) => item.service === service.name && "blocking" in item && item.blocking,
+    ) ||
+    service.unresolvedVars?.length ||
+    service.advanced?.commandTemplate?.unresolvedVariables?.length ||
+    service.ports.some((port) => !parseContainerPort(port)),
+  );
+  const [open, setOpen] = useState(needsReview);
+  useEffect(() => {
+    if (needsReview) setOpen(true);
+  }, [needsReview]);
 
   const [portRows, setPortRows] = useState<PortRow[]>(() => service.ports.map(parsePort));
   const [volumeRows, setVolumeRows] = useState<VolumeRow[]>(() => service.volumes.map(parseVolume));
@@ -205,7 +215,7 @@ const ServiceConfigSection: React.FC<{
   );
 
   const routedPort = service.exposedPort || serviceExposedPort(service) || "";
-  const statefulOnCloud = isCloud && (isStatefulImage(service.image) || service.volumes.length > 0);
+  const statefulOnCloud = isCloud && (store || service.volumes.length > 0);
   const portsStr = interpolate(service.ports.length === 1 ? cnt.portOne : cnt.portOther, {
     count: String(service.ports.length),
   });
