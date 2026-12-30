@@ -42,6 +42,7 @@ import { useI18n, interpolate } from "@/components/i18n-provider";
 import { UseInProjectModal } from "../UseInProjectModal";
 import { ServiceOverview } from "./ServiceOverview";
 import { ServiceTerminalPanel } from "./ServiceTerminalPanel";
+import { UnifiedFileManager } from "@/components/files/UnifiedFileManager";
 import { ServiceVolumesPanel } from "./ServiceVolumesPanel";
 import { ServiceDomainsPanel } from "./ServiceDomainsPanel";
 import { ServiceLocalhostAction } from "./ServiceLocalhostAction";
@@ -51,8 +52,8 @@ import { useRuntimeUpdate } from "@/hooks/useRuntimeUpdate";
 import { useRuntimeRedeployActions } from "@/components/project-settings/RuntimeRedeployMenu";
 import { RuntimeImageUpdateNotice } from "@/components/project-settings/RuntimeImageUpdateNotice";
 
-type ServiceTab = WorkloadTab;
-const SERVICE_TABS = WORKLOAD_TABS;
+type ServiceTab = WorkloadTab | "files";
+const SERVICE_TABS = WORKLOAD_TABS.flatMap<ServiceTab>(tab => tab === "volumes" ? [tab, "files"] : [tab]);
 /* ── Props ──────────────────────────────────────────────────────────── */
 
 interface ServiceDetailPanelProps {
@@ -152,6 +153,7 @@ export function ServiceDetailPanel({
   );
   const [environmentVisited, setEnvironmentVisited] = useState(initialTab === "env");
   const [envDirty, setEnvDirty] = useState(false);
+  const [filesDirty, setFilesDirty] = useState(false);
   useEffect(() => {
     setActiveTab(SERVICE_TABS.includes(initialTab as ServiceTab) &&
       (initialTab !== "backup" || supportsBackup) ? initialTab as ServiceTab : "overview");
@@ -178,7 +180,7 @@ export function ServiceDetailPanel({
     const target = switchableServices.find((s) => s.id === targetId);
     const projectRuntime = target?.applicationMode === "project" || targetId === "application";
     const targetTab =
-      (projectRuntime && (activeTab === "terminal" || activeTab === "backup")) ||
+      (projectRuntime && (activeTab === "terminal" || activeTab === "backup" || activeTab === "files")) ||
       (activeTab === "backup" && target && serviceKind(target) !== "compose")
         ? "overview"
         : activeTab;
@@ -607,17 +609,18 @@ export function ServiceDetailPanel({
           {container?.duplicates && container.duplicates.length > 0 && <p className="text-xs text-warning">{interpolate(t.projectDetail.services.detail.duplicateContainers, { names: container.duplicates.join(", ") })}</p>}
           <RuntimeImageUpdateNotice result={runtimeUpdate.checkResult} busy={serviceOperationBusy} onRefresh={runtimeUpdate.update} />
         </>}
-        tabs={WORKLOAD_TABS.map(key => ({
-          key, label: t.projectDetail.services.detail.tabs[key],
+        // The shared header forwards tab keys unchanged. Files belongs only to service panels.
+        tabs={SERVICE_TABS.map(key => ({
+          key: key as WorkloadTab, label: key === "files" ? t.projects.files.tab : t.projectDetail.services.detail.tabs[key],
           href: deepLink ? projectEnvironmentHref(projectId, "services", routeId, key) : undefined,
           ...(key === "volumes" && service.volumes?.length ? { count: service.volumes.length } : {}),
           ...(key === "domains" && configuredServiceEndpoints(service).length ? { count: configuredServiceEndpoints(service).length } : {}),
           ...(key === "backup" ? { hidden: !supportsBackup } : {}),
         }))}
-        value={activeTab} onChange={changeTab}
+        value={activeTab as WorkloadTab} onChange={changeTab}
       />
 
-      {status === "unknown" && activeTab !== "terminal" && (
+      {status === "unknown" && activeTab !== "terminal" && activeTab !== "files" && (
         <ConnectionNotice
           title={t.projectDetail.services.connection.statusTitle}
           message={t.projectDetail.services.connection.statusHint}
@@ -673,6 +676,12 @@ export function ServiceDetailPanel({
           backupBusy={backupLoading || backupRunning || !!backupError}
           backupFeedback={supportsBackup ? backupFeedback : undefined}
         />
+      )}
+
+      {(activeTab === "files" || filesDirty) && (
+        <div hidden={activeTab !== "files"}>
+          <UnifiedFileManager adapter="container" projectId={projectId} serviceId={service.id} onDirtyChange={setFilesDirty} />
+        </div>
       )}
 
       {/* ── Terminal ───────────────────────────────────────────── */}

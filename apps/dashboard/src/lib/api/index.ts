@@ -27,6 +27,7 @@ export { endpoints } from "./endpoints";
 
 /* --- Domain services ---------------------------------------------- */
 export { projectsApi } from "./projects";
+export { filesApi } from "./files";
 export type {
   RouteRuleRow,
   RouteRuleInput,
