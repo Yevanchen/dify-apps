@@ -10,7 +10,8 @@ import { isMonitoringConnectionIssue, issueUpdateInProgress, type SystemIssue } 
 import { projectsApi } from "@/lib/api/projects";
 import { servicesApi } from "@/lib/api/services";
 import { getActiveOrganizationId } from "@/lib/api/client";
-import { copyText } from "@/lib/clipboard";
+import { useCopyWithFallback } from "@/hooks/useCopyWithFallback";
+import { CopyRefusedModal } from "@/components/shared/CopyRefusedModal";
 import { buildDiagnosisMarkdown, incidentDiagnosis, type DiagnosisInput } from "@/lib/project-diagnosis";
 import { useToast } from "@/components/toast";
 import { issueFault } from "./issueFault";
@@ -46,6 +47,7 @@ export function CopyDiagnosisButton({ input, compact = false, lookupIncident, se
 }) {
   const { t } = useI18n();
   const { toast } = useToast();
+  const { copy: copyWithFallback, copyRefusedProps } = useCopyWithFallback();
   const [copying, setCopying] = useState(false);
   const c = t.issues.diagnosis;
   const { projectId, issue } = input;
@@ -74,8 +76,9 @@ export function CopyDiagnosisButton({ input, compact = false, lookupIncident, se
         issue: row && projectId ? incidentDiagnosis({ id: projectId, name: input.name }, row).issue : issue,
         env: input.env ?? [...(shared?.data ?? []), ...(service?.vars ?? [])],
       };
-      await copyText(buildDiagnosisMarkdown(diagnosis, t.issues));
-      toast("success", c.note, c.copied);
+      const markdown = buildDiagnosisMarkdown(diagnosis, t.issues);
+      const copied = await copyWithFallback(markdown);
+      if (copied) toast("success", c.note, c.copied);
     } catch (error) {
       observeCaughtError(error, "dashboard/components/issues/IssueRow");
       toast("error", c.failed);
@@ -84,17 +87,20 @@ export function CopyDiagnosisButton({ input, compact = false, lookupIncident, se
     }
   }
   return (
-    <button
-      type="button"
-      className={cn(ACTION_TONE.ghost, compact ? "size-7 justify-center p-0" : "h-8 px-2 text-xs")}
-      title={c.copy}
-      aria-label={c.copy}
-      disabled={copying}
-      onClick={() => void copy()}
-    >
-      <UiIcon name="copy" className="size-3.5" aria-hidden="true" />
-      {!compact && c.copy}
-    </button>
+    <>
+      <button
+        type="button"
+        className={cn(ACTION_TONE.ghost, compact ? "size-7 justify-center p-0" : "h-8 px-2 text-xs")}
+        title={c.copy}
+        aria-label={c.copy}
+        disabled={copying}
+        onClick={() => void copy()}
+      >
+        <UiIcon name="copy" className="size-3.5" aria-hidden="true" />
+        {!compact && c.copy}
+      </button>
+      <CopyRefusedModal {...copyRefusedProps} />
+    </>
   );
 }
 

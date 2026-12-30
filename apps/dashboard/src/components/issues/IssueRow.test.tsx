@@ -110,13 +110,17 @@ it("copies a scrubbed diagnosis and displays the review note only after success"
   expect(resolve).not.toHaveBeenCalled();
 });
 
-it("keeps the evidence copyable without env access and reports clipboard denial", async () => {
+it("keeps the evidence copyable without env access and opens CopyRefusedModal on clipboard denial", async () => {
   mocks.getEnv.mockRejectedValueOnce(new Error("forbidden"));
   mocks.copy.mockRejectedValueOnce(new Error("clipboard disabled"));
   await render(crash);
   await act(async () => copyButton().click());
   expect(mocks.copy).toHaveBeenCalledWith(expect.stringContaining(crash.target.name));
-  expect(mocks.toast).toHaveBeenCalledExactlyOnceWith("error", copy.failed);
+  const dialog = document.querySelector('[role="dialog"]');
+  expect(dialog).not.toBeNull();
+  const textarea = dialog?.querySelector("textarea");
+  expect(textarea?.value).toContain(crash.target.name);
+  expect(mocks.toast).not.toHaveBeenCalled();
   expect(copyButton().disabled).toBe(false);
 });
 
