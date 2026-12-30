@@ -28,6 +28,17 @@ function button(text: string) {
   return node!;
 }
 const click = (text: string) => act(async () => button(text).click());
+const saveScope = () => act(async () => {
+  const done = [...document.querySelectorAll<HTMLButtonElement>("[data-modal-layer] button")]
+    .find(item => item.textContent === copy.scopePicker.saveLabel);
+  done!.click();
+});
+const summary = () => host.querySelector('fieldset > [role="status"]')?.textContent;
+const setExpiry = (days: number) => act(async () => {
+  const select = host.querySelector("select")!;
+  select.value = String(days);
+  select.dispatchEvent(new Event("change", { bubbles: true }));
+});
 const select = (index: number) => act(async () => {
   const projects = host.querySelectorAll<HTMLButtonElement>('[role="checkbox"]');
   expect(projects).toHaveLength(2);
@@ -66,6 +77,61 @@ afterEach(async () => {
   setActiveOrganizationId(null);
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+it("summarizes the access and expiry that will be submitted, including an empty scope", async () => {
+  const [readOnly, limit] = host.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
+  expect(summary()).toBe("Inherits your role · Unrestricted resources · Never expires");
+  await act(async () => readOnly.click());
+  await setExpiry(90);
+  expect(summary()).toBe("Read-only · Unrestricted resources · 90 days");
+  await act(async () => limit.click());
+  expect(summary()).toBe(`Read-only · ${copy.noResourcesSelected} · 90 days`);
+  await click(copy.createToken);
+  expect(create).not.toHaveBeenCalled();
+  await act(async () => limit.click());
+  await click(copy.createToken);
+  expect(create).toHaveBeenCalledWith("tokens", {
+    name: "release", readOnly: true, fullAccess: true, expiresInDays: 90,
+  });
+});
+
+it("updates the summary on preset changes and drops saved selections when scoping is off", async () => {
+  await click(copy.presets.preview.label);
+  await setExpiry(30);
+  expect(summary()).toBe(`Preview · ${copy.noResourcesSelected} · 30 days`);
+  await select(0);
+  expect(summary()).toBe("Preview · 1 project · 30 days");
+  await click(copy.presets.promote.label);
+  await select(1);
+  expect(summary()).toBe("Promote · 2 projects · 30 days");
+  await click(copy.presets.read.label);
+  expect(summary()).toBe("Read-only · 2 projects · 30 days");
+  await click(baseDictionary.settings.appearance.customize);
+  await saveScope();
+  const [readOnly, limit] = host.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
+  await act(async () => readOnly.click());
+  expect(summary()).toBe("Custom · 2 projects · 30 days");
+  await act(async () => limit.click());
+  expect(summary()).toBe("Inherits your role · Unrestricted resources · 30 days");
+  await click(copy.createToken);
+  expect(create).toHaveBeenCalledWith("tokens", {
+    name: "release", readOnly: false, fullAccess: true, expiresInDays: 30,
+  });
+});
+
+it("does not count the project creation capability as one existing project", async () => {
+  const limit = host.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')[1];
+  await act(async () => limit.click());
+  await click(copy.chooseResources);
+  const createProjects = baseDictionary.misc.mcpAuthorize.createProjectsTitle;
+  await act(async () => document.querySelector<HTMLButtonElement>(`[role="switch"][aria-label="${createProjects}"]`)!.click());
+  await saveScope();
+  expect(summary()).toBe(`Custom · ${createProjects} · Never expires`);
+  await click(copy.createToken);
+  expect(create.mock.calls[0][1].grants).toEqual([
+    { resourceType: "project", resourceId: "*", permissions: ["create"] },
+  ]);
 });
 
 it.each([
@@ -232,9 +298,9 @@ it("orders unrevoked tokens by expiry, marks the 14-day window and revokes the s
     expiresAt: offset === null ? null : new Date(now + offset).toISOString(), revokedAt: null,
   });
   vi.mocked(api.get).mockResolvedValueOnce({ data: [
-    token("permanent", null),
-    token("later", 30 * day),
-    token("boundary", 14 * day),
+    { ...token("permanent", null), readOnly: true },
+    { ...token("later", 30 * day), scoped: true },
+    { ...token("boundary", 14 * day), scoped: true, readOnly: true },
     token("today", 1),
     token("past", -day),
     token("just outside", 14 * day + 1),
@@ -248,8 +314,14 @@ it("orders unrevoked tokens by expiry, marks the 14-day window and revokes the s
   expect(rows.map(row => row.querySelector("p")?.textContent)).toEqual([
     "past", "exactly now", "today", "boundary", "just outside", "later", "permanent",
   ]);
-  expect(rows.map(row => row.querySelector("span")?.textContent)).toEqual([
+  const badges = rows.map(row => [...row.querySelector("p")!.parentElement!.children].slice(1));
+  expect(badges.flat().every(badge => badge.classList.contains("text-xs"))).toBe(true);
+  expect(badges.map(group => group.at(-1)?.textContent)).toEqual([
     "Expired", "Expired", "Expires in 1d", "Expires in 14d", "Expires in 15d", "Expires in 30d", "Never expires",
+  ]);
+  expect(badges.map(group => group.slice(0, -1).map(badge => badge.textContent))).toEqual([
+    ["Unrestricted"], ["Unrestricted"], ["Unrestricted"], ["Scoped", "Read-only"],
+    ["Unrestricted"], ["Scoped"], ["Unrestricted", "Read-only"],
   ]);
   expect(rows.filter(row => row.querySelector(".bg-warning"))).toEqual([rows[2], rows[3]]);
   expect(rows[6].textContent).not.toContain("expires —");

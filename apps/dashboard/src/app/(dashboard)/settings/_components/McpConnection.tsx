@@ -17,6 +17,9 @@ import { getMcpEndpointUrl } from "@/lib/api/urls";
 import { tokensApi, getApiErrorMessage, type McpClient, type McpClientDetail } from "@/lib/api";
 import { useToast } from "@/context/ToastContext";
 import { useI18n, interpolate } from "@/components/i18n-provider";
+import { Button } from "@/components/ui/button";
+import { SkeletonList } from "@/components/ui/Skeleton";
+import type { Dictionary } from "@/i18n";
 
 function useCopy() {
   const [copied, setCopied] = useState(false);
@@ -40,6 +43,7 @@ function CopyRow({ value }: { value: string }) {
     <div className="flex items-center gap-2">
       <code
         dir="ltr"
+        translate="no"
         className="min-w-0 flex-1 rounded-lg bg-muted p-2 font-mono text-xs text-foreground @sm:px-3"
       >
         {value || "…"}
@@ -65,6 +69,7 @@ function CopyBlock({ value }: { value: string }) {
     <div className="flex flex-col gap-2 rounded-lg bg-muted p-3 @xl:flex-row @xl:items-start @xl:p-2">
       <pre
         dir="ltr"
+        translate="no"
         className="min-w-0 font-mono text-xs leading-relaxed whitespace-pre-wrap text-foreground @xl:flex-1 @xl:p-1"
       >
         {value}
@@ -80,8 +85,8 @@ function CopyBlock({ value }: { value: string }) {
   );
 }
 
-/** Per-client "add MCP" recipe. Either a copyable command/config, or numbered
- *  steps (for clients configured through their own UI). `deeplink` adds a
+/** Per-client "add MCP" recipe. Steps can stand alone for UI-configured clients
+ *  or describe the lines in a copyable command block. `deeplink` adds a
  *  one-click install button where the client supports it. */
 type ClientSetup = {
   label: string;
@@ -96,7 +101,7 @@ interface McpClientDef {
   id: string;
   name: string;
   Icon: IconName;
-  setup: (endpoint: string) => ClientSetup;
+  setup: (endpoint: string, copy: Dictionary["settings"]["mcp"]) => ClientSetup;
 }
 
 /** base64 of a small JSON config, for clients that take an install deeplink. */
@@ -112,8 +117,7 @@ function encodeConfig(obj: unknown): string {
 const MCP_SERVER_NAME = "dify-apps";
 const EXAMPLE_ENDPOINT = "https://<your-dify-apps>/api/mcp";
 
-/** How each MCP client adds a remote HTTP server. Auth is OAuth for all of
- *  them — the client opens the browser to authorize on first connect. */
+/** Each client starts browser authorization differently. */
 const MCP_CLIENTS: McpClientDef[] = [
   {
     id: "claude-code",
@@ -131,17 +135,11 @@ const MCP_CLIENTS: McpClientDef[] = [
     id: "codex",
     name: "Codex",
     Icon: "codex",
-    setup: (e) => ({
-      label: "Run in your terminal",
-      // Two steps, one block: `mcp add` registers the server, `mcp login` runs
-      // the OAuth handshake. Unlike the other CLIs here, Codex does NOT open the
-      // browser on first tool call — without the login step the server is
-      // registered but every call is unauthorized.
+    setup: (e, { codex }) => ({
+      label: codex.runBoth,
+      steps: [codex.registerServer, codex.signIn],
       code: `codex mcp add ${MCP_SERVER_NAME} --url ${e}\ncodex mcp login ${MCP_SERVER_NAME}`,
-      note:
-        "Local Codex surfaces (CLI, desktop app, IDE extension) share one MCP config, so this " +
-        "registers Dify Apps for all of them — restart any that were already running. Hosted " +
-        "Codex tasks are separate: they only reach this endpoint if that environment can.",
+      note: codex.note,
     }),
   },
   {
@@ -225,7 +223,7 @@ function McpClientSetup({ endpoint }: { endpoint: string }) {
   const { t } = useI18n();
   const [activeId, setActiveId] = useState(MCP_CLIENTS[0].id);
   const active = MCP_CLIENTS.find((c) => c.id === activeId) ?? MCP_CLIENTS[0];
-  const setup = active.setup(endpoint || EXAMPLE_ENDPOINT);
+  const setup = active.setup(endpoint || EXAMPLE_ENDPOINT, t.settings.mcp);
 
   return (
     <div className="space-y-3">
@@ -257,15 +255,23 @@ function McpClientSetup({ endpoint }: { endpoint: string }) {
       {/* Selected client's recipe */}
       <div>
         <p className="mb-1.5 text-xs font-medium text-foreground">{setup.label}</p>
-        {setup.steps ? (
+        {setup.steps && setup.code ? (
+          <ol className="mb-2 flex flex-col gap-x-2 gap-y-1 text-xs text-muted-foreground @sm:flex-row @sm:flex-wrap">
+            {setup.steps.map((step, index) => (
+              <li key={step} className="inline-flex items-center gap-2">
+                {index > 0 && <UiIcon aria-hidden name="arrow-right" className="hidden size-3 shrink-0 rtl:rotate-180 @sm:block" />}
+                {index + 1}. {step}
+              </li>
+            ))}
+          </ol>
+        ) : setup.steps ? (
           <ol className="list-decimal space-y-1 rounded-lg border border-border/50 bg-muted/20 py-3 ps-8 pe-4 text-xs text-muted-foreground">
             {setup.steps.map((s, i) => (
               <li key={i}>{s}</li>
             ))}
           </ol>
-        ) : setup.code ? (
-          <CopyBlock value={setup.code} />
         ) : null}
+        {setup.code && <CopyBlock key={active.id} value={setup.code} />}
 
         {setup.deeplink && (
           <a
@@ -307,7 +313,9 @@ export function McpConnection() {
   // and the how-to collapses behind "Connect another client". Fetch lives here
   // (not in a child) so the list + guide render in one coherent pass — no
   // expanded-then-collapse flash for users who do have connections.
-  const [clients, setClients] = useState<McpClient[] | null>(null);
+  const [clients, setClients] = useState<McpClient[]>([]);
+  const [listStatus, setListStatus] = useState<"loading" | "ready" | "failed">("loading");
+  const [reload, setReload] = useState(0);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [disconnecting, setDisconnecting] = useState<string | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
@@ -315,16 +323,30 @@ export function McpConnection() {
   const [loadingScope, setLoadingScope] = useState<string | null>(null);
   const [editing, setEditing] = useState<McpClientDetail | null>(null);
 
+  const refreshClients = () => {
+    setListStatus("loading");
+    setReload(value => value + 1);
+  };
+
   useEffect(() => {
     let cancelled = false;
     tokensApi
       .listMcpClients()
-      .then((res) => !cancelled && setClients(res.data ?? []))
-      .catch((diagnosticFailure) => { observeCaughtError(diagnosticFailure, "dashboard/app/(dashboard)/settings/_components/McpConnection"); return !cancelled && setClients([]); });
+      .then((res) => {
+        if (cancelled) return;
+        if (!Array.isArray(res?.data)) throw new Error("Invalid MCP clients response");
+        setClients(res.data);
+        setListStatus("ready");
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        observeCaughtError(error, "dashboard/app/(dashboard)/settings/_components/McpConnection");
+        setListStatus("failed");
+      });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [reload]);
 
   /**
    * FETCH BEFORE OPEN. The editor is only mounted once the current scope is in hand,
@@ -345,23 +367,11 @@ export function McpConnection() {
     }
   };
 
-  /** Refetch the row so its grantCount pill can't drift from what was just saved. */
-  const afterSave = async () => {
-    setEditing(null);
-    try {
-      const res = await tokensApi.listMcpClients();
-      setClients(res.data ?? []);
-    } catch (diagnosticFailure) {
-      observeCaughtError(diagnosticFailure, "dashboard/app/(dashboard)/settings/_components/McpConnection");
-      /* the save succeeded; a stale count is cosmetic and self-heals on reload */
-    }
-  };
-
   const disconnect = async (clientId: string) => {
     setDisconnecting(clientId);
     try {
       await tokensApi.disconnectMcpClient(clientId);
-      setClients((prev) => (prev ?? []).filter((c) => c.clientId !== clientId));
+      setClients((prev) => prev.filter((c) => c.clientId !== clientId));
       showToast(t.settings.mcp.toast.disconnected, "success");
     } catch (err) {
       showToast(getApiErrorMessage(err, t.settings.mcp.toast.disconnectFailed), "error", t.settings.common.toast.disconnect);
@@ -370,8 +380,6 @@ export function McpConnection() {
       setConfirmId(null);
     }
   };
-
-  const hasClients = (clients?.length ?? 0) > 0;
 
   const configSnippet = [
     "{",
@@ -393,17 +401,27 @@ export function McpConnection() {
       iconColor="text-success"
     >
       <div className="space-y-4 wrap-anywhere">
-        {clients === null ? (
-          <div className="flex items-center gap-2 rounded-xl border border-border/50 px-4 py-3 text-xs text-muted-foreground">
-            <UiIcon name="spinner" className="size-3.5 animate-spin" /> {t.settings.mcp.loading}
+        {listStatus === "failed" && !editing && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger-border bg-danger-bg px-4 py-3">
+            <p role="alert" className="text-sm text-danger">{t.settings.mcp.loadClientsFailed}</p>
+            <Button type="button" size="sm" variant="secondary" className="transition-colors" onClick={refreshClients}>
+              {t.onboarding.loading.retry}
+            </Button>
           </div>
-        ) : editing ? (
+        )}
+        {listStatus === "loading" && !clients.length && (
+          <SkeletonList label={t.settings.mcp.loading} count={2} />
+        )}
+        {editing ? (
           <McpAccessEditor
             detail={editing}
             onClose={() => setEditing(null)}
-            onSaved={() => void afterSave()}
+            onSaved={() => {
+              setEditing(null);
+              refreshClients();
+            }}
           />
-        ) : hasClients ? (
+        ) : clients.length ? (
           <>
             <ClientsList
               clients={clients}
@@ -438,7 +456,7 @@ export function McpConnection() {
               )}
             </div>
           </>
-        ) : (
+        ) : listStatus === "ready" && (
           <>
             {/* Nothing connected yet — lead with the how-to + explainer banner. */}
             <div className="flex gap-2.5 rounded-xl border border-success-border bg-success-bg p-3">
