@@ -1,0 +1,8 @@
+{
+  "copyRefused": {
+    "title": "Seu navegador não permitiu a cópia",
+    "instructions": "Pressione Ctrl+C ou ⌘C para copiar o texto selecionado. Em uma tela sensível ao toque, toque e segure o texto e escolha “Copiar”.",
+    "text": "Texto para copiar",
+    "close": "Fechar"
+  }
+}

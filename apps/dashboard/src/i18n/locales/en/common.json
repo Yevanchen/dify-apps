@@ -1,0 +1,8 @@
+{
+  "copyRefused": {
+    "title": "Your browser didn't allow copying",
+    "instructions": "Press Ctrl+C or ⌘C to copy the selected text. On a touch screen, press and hold the text and choose Copy.",
+    "text": "Text to copy",
+    "close": "Close"
+  }
+}

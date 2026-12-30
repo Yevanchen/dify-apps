@@ -389,6 +389,23 @@
     "explainer4": "restringe un token exactamente a lo que elijas — incluso por debajo de tu propio rol. Ideal para un token MCP acotado.",
     "copyNow": "Copia tu nuevo token ahora",
     "onlyTime": "Esta es la única vez que se muestra. Guárdalo en un lugar seguro.",
+    "formatSwitcher": {
+      "label": "Formato del token",
+      "raw": "Solo el token",
+      "mcp": "JSON de MCP",
+      "curl": "Cabecera de cURL"
+    },
+    "copyGuard": {
+      "warning": "Todavía no has copiado este token. Si cierras esta sección, no podrás volver a verlo.",
+      "copy": "Copiar token",
+      "dismiss": "Cerrar sin copiar"
+    },
+    "expiryStatus": {
+      "expired": "Caducado",
+      "expiresIn": "Caduca en {days} d",
+      "never": "No caduca",
+      "lastUsedOnly": " · usado por última vez {lastUsed}"
+    },
     "namePlaceholder": "Nombre del token (p. ej. cliente MCP)",
     "readOnly": "Solo lectura",
     "limitToResources": "Limitar a recursos específicos",

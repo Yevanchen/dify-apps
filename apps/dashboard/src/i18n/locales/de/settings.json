@@ -389,6 +389,23 @@
     "explainer4": "begrenzt ein Token auf genau das, was du auswählst — sogar unterhalb deiner eigenen Rolle. Ideal für ein eng gefasstes MCP-Token.",
     "copyNow": "Kopiere jetzt dein neues Token",
     "onlyTime": "Dies ist das einzige Mal, dass es angezeigt wird. Bewahre es an einem sicheren Ort auf.",
+    "formatSwitcher": {
+      "label": "Tokenformat",
+      "raw": "Nur Token",
+      "mcp": "MCP-JSON",
+      "curl": "cURL-Header"
+    },
+    "copyGuard": {
+      "warning": "Du hast dieses Token noch nicht kopiert. Nach dem Schließen kannst du es nicht mehr anzeigen.",
+      "copy": "Token kopieren",
+      "dismiss": "Ohne Kopieren schließen"
+    },
+    "expiryStatus": {
+      "expired": "Abgelaufen",
+      "expiresIn": "Läuft in {days} T. ab",
+      "never": "Läuft nie ab",
+      "lastUsedOnly": " · zuletzt verwendet {lastUsed}"
+    },
     "namePlaceholder": "Token-Name (z. B. MCP-Client)",
     "readOnly": "Schreibgeschützt",
     "limitToResources": "Auf bestimmte Ressourcen beschränken",

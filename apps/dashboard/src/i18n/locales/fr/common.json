@@ -1,0 +1,8 @@
+{
+  "copyRefused": {
+    "title": "Votre navigateur a bloqué la copie",
+    "instructions": "Appuyez sur Ctrl+C ou ⌘C pour copier le texte sélectionné. Sur un écran tactile, appuyez longuement sur le texte et choisissez « Copier ».",
+    "text": "Texte à copier",
+    "close": "Fermer"
+  }
+}

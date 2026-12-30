@@ -389,6 +389,23 @@
     "explainer4": "restreint un jeton exactement à ce que vous choisissez — même en deçà de votre propre rôle. Idéal pour un jeton MCP restreint.",
     "copyNow": "Copiez votre nouveau jeton maintenant",
     "onlyTime": "C'est la seule fois où il est affiché. Conservez-le en lieu sûr.",
+    "formatSwitcher": {
+      "label": "Format du jeton",
+      "raw": "Jeton brut",
+      "mcp": "JSON pour MCP",
+      "curl": "En-tête cURL"
+    },
+    "copyGuard": {
+      "warning": "Vous n’avez pas encore copié ce jeton. Après la fermeture, vous ne pourrez plus le consulter.",
+      "copy": "Copier le jeton",
+      "dismiss": "Fermer sans copier"
+    },
+    "expiryStatus": {
+      "expired": "Expiré",
+      "expiresIn": "Expire dans {days} j",
+      "never": "N’expire jamais",
+      "lastUsedOnly": " · dernière utilisation {lastUsed}"
+    },
     "namePlaceholder": "Nom du jeton (ex. client MCP)",
     "readOnly": "Lecture seule",
     "limitToResources": "Limiter à des ressources spécifiques",
