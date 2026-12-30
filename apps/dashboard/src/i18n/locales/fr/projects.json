@@ -4,7 +4,10 @@
     "countOne": "{count} application",
     "countOther": "{count} applications",
     "noTargetProjects": "Aucune application déployée sur cette cible.",
-    "noTargetDesc": "Choisissez une autre cible ou déployez une application ici."
+    "noTargetDesc": "Choisissez une autre cible ou déployez une application ici.",
+    "noMatchingProjects": "Aucune application ne correspond à ces filtres.",
+    "noMatchingDesc": "Essayez de réinitialiser ou de modifier les filtres sélectionnés.",
+    "clearFilters": "Effacer les filtres"
   },
   "status": {
     "live": "En ligne",
@@ -27,11 +30,24 @@
     "button": "Connecter un serveur"
   },
   "filters": {
-    "title": "Filtrer par cible",
-    "subtitle": "Où les projets sont déployés",
+    "title": "Statut et filtres",
+    "subtitle": "Filtrer les applications par statut, environnement ou cible",
     "allProjects": "Toutes les applications",
     "cloud": "Cloud géré",
-    "local": "Local"
+    "local": "Local",
+    "statusSection": "Statut",
+    "environmentSection": "Environnement",
+    "targetSection": "Cible de déploiement",
+    "allEnvironments": "Tous",
+    "reset": "Réinitialiser",
+    "statusBuckets": {
+      "live": "En ligne",
+      "attention": "Action requise",
+      "in_progress": "En cours",
+      "failed": "En échec",
+      "inactive": "En pause / annulées",
+      "draft": "Brouillon / liées"
+    }
   },
   "card": {
     "more": "Plus",

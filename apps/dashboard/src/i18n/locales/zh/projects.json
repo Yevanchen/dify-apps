@@ -4,7 +4,10 @@
     "countOne": "{count} 个应用",
     "countOther": "{count} 个应用",
     "noTargetProjects": "此目标上还没有应用。",
-    "noTargetDesc": "请切换目标或在这里部署应用。"
+    "noTargetDesc": "请切换目标或在这里部署应用。",
+    "noMatchingProjects": "没有符合当前筛选条件的应用。",
+    "noMatchingDesc": "可以调整筛选条件或一键清除筛选。",
+    "clearFilters": "清除筛选"
   },
   "status": {
     "live": "运行中",
@@ -27,11 +30,24 @@
     "button": "连接服务器"
   },
   "filters": {
-    "title": "按目标筛选",
-    "subtitle": "项目部署的位置",
+    "title": "状态筛选",
+    "subtitle": "按状态、环境或部署目标筛选",
     "allProjects": "全部应用",
     "cloud": "托管云",
-    "local": "本地"
+    "local": "本地",
+    "statusSection": "应用状态",
+    "environmentSection": "运行环境",
+    "targetSection": "部署目标",
+    "allEnvironments": "全部",
+    "reset": "重置",
+    "statusBuckets": {
+      "live": "运行中",
+      "attention": "需处理",
+      "in_progress": "进行中",
+      "failed": "失败",
+      "inactive": "已暂停 / 取消",
+      "draft": "草稿 / 关联"
+    }
   },
   "card": {
     "more": "更多",

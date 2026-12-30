@@ -65,12 +65,14 @@ export async function getProjectHome(ctx: ExecutionContext) {
   // reconnect" client-side from `deployTarget === 'cloud'` +
   // CloudContext.connected — no duplicate server-side flag.
   const projectIds = result.rows.map((p) => p.id);
+  type ActorMap = Awaited<ReturnType<typeof repos.auditEvent.findLatestActorsByResources>>;
   const [
     enrichedProjectsResolved,
     latestByProject,
     primariesByProject,
     servicesByProject,
     deployStats,
+    actorsByProject,
   ] = await Promise.all([
     projectService.enrichProjectsBatch(result.rows),
     repos.deployment.findLatestByProjects(projectIds),
@@ -79,7 +81,27 @@ export async function getProjectHome(ctx: ExecutionContext) {
     // Real Activity-card counts (was hardcoded 0). Scoped to the visible
     // project ids, so scoped tokens only see their own deployments.
     repos.deployment.statsByProjects(projectIds),
+    repos.auditEvent
+      .findLatestActorsByResources(organizationId, "project", projectIds)
+      .catch((diagnosticFailure) => {
+        observeCaughtError(diagnosticFailure, "platform/engine/modules/projects/project-home.operations");
+        return new Map() as ActorMap;
+      }),
   ]);
+
+  const missingDeploymentIds = result.rows
+    .filter((p) => !actorsByProject.has(p.id))
+    .map((p) => latestByProject.get(p.id)?.id)
+    .filter((id): id is string => Boolean(id));
+  const deployActorsByDeployment: ActorMap =
+    missingDeploymentIds.length > 0
+      ? await repos.auditEvent
+          .findLatestActorsByResources(organizationId, "deployment", missingDeploymentIds)
+          .catch((diagnosticFailure) => {
+            observeCaughtError(diagnosticFailure, "platform/engine/modules/projects/project-home.operations");
+            return new Map() as ActorMap;
+          })
+      : new Map();
 
   const projects = enrichedProjectsResolved.map((enriched, idx) => {
     const original = result.rows[idx];
@@ -90,6 +112,10 @@ export async function getProjectHome(ctx: ExecutionContext) {
 
     return {
       ...presentProject(enriched),
+      owner:
+        actorsByProject.get(original.id) ??
+        (latest ? deployActorsByDeployment.get(latest.id) : undefined) ??
+        null,
       latestDeploymentId: latest?.id ?? null,
       latestDeploymentStatus: latest?.status ?? null,
       latestDeploymentBlocked: projectService.deploymentIsBlocked(latest),

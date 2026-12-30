@@ -217,3 +217,52 @@ describe("ProjectGridCard — management shortcuts", () => {
     expect(text(html)).not.toContain("Live");
   });
 });
+
+describe("Project cards — owner avatar & environment badge", () => {
+  it("renders avatar image when owner has an image in both views", () => {
+    const row = project({
+      activeDeploymentId: "d1",
+      owner: { id: "u1", name: "Alice Chen", image: "https://example.test/alice.png" },
+    });
+    for (const html of [render(row), renderGrid(row)]) {
+      expect(html).toContain('src="https://example.test/alice.png"');
+      expect(text(html)).toContain("Alice Chen");
+    }
+  });
+
+  it("renders initial fallback when owner has no image in both views", () => {
+    const row = project({
+      activeDeploymentId: "d1",
+      owner: { id: "u2", name: "Bob Li", image: null },
+    });
+    for (const html of [render(row), renderGrid(row)]) {
+      expect(html).not.toContain('src="https://example.test/');
+      expect(text(html)).toContain("B");
+      expect(text(html)).toContain("Bob Li");
+    }
+  });
+
+  it("omits avatar cleanly when owner is null or absent", () => {
+    const row = project({ activeDeploymentId: "d1", owner: null });
+    for (const html of [render(row), renderGrid(row)]) {
+      expect(html).not.toContain('referrerPolicy="no-referrer"');
+      expect(html).not.toContain("rounded-full bg-foreground/[0.08]");
+    }
+  });
+
+  it("shows preview/development chips only for non-production environments", () => {
+    const preview = project({ activeDeploymentId: "d1", environmentType: "preview" });
+    const dev = project({ activeDeploymentId: "d1", environmentType: "development" });
+    const prod = project({ activeDeploymentId: "d1", environmentType: "production" });
+    for (const html of [render(preview), renderGrid(preview)]) {
+      expect(text(html)).toContain("Preview");
+    }
+    for (const html of [render(dev), renderGrid(dev)]) {
+      expect(text(html)).toContain("Development");
+    }
+    for (const html of [render(prod), renderGrid(prod)]) {
+      expect(text(html)).not.toContain("Preview");
+      expect(text(html)).not.toContain("Development");
+    }
+  });
+});

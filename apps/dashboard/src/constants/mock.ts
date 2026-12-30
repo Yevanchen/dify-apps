@@ -11,6 +11,14 @@ export interface Project {
   id: string;
   name: string;
   slug: string;
+  environmentName?: string | null;
+  environmentSlug?: string | null;
+  environmentType?: string | null;
+  owner?: {
+    id: string;
+    name: string;
+    image?: string | null;
+  } | null;
 
   /* ── Source ──────────────────────────────────────────────── */
   localPath?: string | null;

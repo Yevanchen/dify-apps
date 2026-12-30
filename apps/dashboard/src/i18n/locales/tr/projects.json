@@ -4,7 +4,10 @@
     "countOne": "{count} uygulama",
     "countOther": "{count} uygulama",
     "noTargetProjects": "Bu hedefe henüz uygulama dağıtılmadı.",
-    "noTargetDesc": "Başka bir hedef seçin veya buraya bir uygulama dağıtın."
+    "noTargetDesc": "Başka bir hedef seçin veya buraya bir uygulama dağıtın.",
+    "noMatchingProjects": "Bu filtrelerle eşleşen uygulama yok.",
+    "noMatchingDesc": "Seçili filtreleri temizlemeyi veya değiştirmeyi deneyin.",
+    "clearFilters": "Filtreleri temizle"
   },
   "status": {
     "live": "Yayında",
@@ -27,11 +30,24 @@
     "button": "Bir sunucu bağla"
   },
   "filters": {
-    "title": "Hedefe göre filtrele",
-    "subtitle": "Projelerin dağıtıldığı yer",
+    "title": "Durum ve filtreler",
+    "subtitle": "Uygulamaları duruma, ortama veya hedefe göre filtrele",
     "allProjects": "Tüm uygulamalar",
     "cloud": "Yönetilen bulut",
-    "local": "Yerel"
+    "local": "Yerel",
+    "statusSection": "Durum",
+    "environmentSection": "Ortam",
+    "targetSection": "Dağıtım hedefi",
+    "allEnvironments": "Tümü",
+    "reset": "Sıfırla",
+    "statusBuckets": {
+      "live": "Çalışıyor",
+      "attention": "İşlem gerekiyor",
+      "in_progress": "Devam ediyor",
+      "failed": "Başarısız",
+      "inactive": "Duraklatıldı / iptal",
+      "draft": "Taslak / bağlı"
+    }
   },
   "card": {
     "more": "Diğer",

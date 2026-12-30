@@ -15,6 +15,12 @@ import { user } from "../schema/auth";
 export type AuditEvent = typeof auditEvent.$inferSelect;
 export type NewAuditEvent = typeof auditEvent.$inferInsert;
 
+export interface ResourceActor {
+  id: string;
+  name: string;
+  image: string | null;
+}
+
 /**
  * Opaque cursor for keyset pagination. base64url-encoded JSON of
  * `{ts, id}` from the boundary row — using id as the secondary sort
@@ -281,6 +287,50 @@ export function createAuditEventRepo(db: Database, settings?: AuditRecordingSwit
         .where(and(...buildFilters(organizationId, { from: opts?.from, to: opts?.to })))
         .limit(Math.min(opts?.limit ?? 200, 500));
       return rows.map((r) => r.actorUserId).filter((id): id is string => Boolean(id));
+    },
+
+    /**
+     * Latest human actor per resource id (system/webhook rows with null actorUserId
+     * and deleted users are excluded by the inner join). Used by project-home cards
+     * so owner avatars resolve in one batched query.
+     */
+    async findLatestActorsByResources(
+      organizationId: string,
+      resourceType: string,
+      resourceIds: string[],
+    ): Promise<Map<string, ResourceActor>> {
+      if (resourceIds.length === 0) return new Map();
+      const rows = await db
+        .selectDistinctOn([auditEvent.resourceId], {
+          resourceId: auditEvent.resourceId,
+          userId: user.id,
+          name: user.name,
+          email: user.email,
+          image: user.image,
+        })
+        .from(auditEvent)
+        .innerJoin(user, eq(auditEvent.actorUserId, user.id))
+        .where(
+          and(
+            eq(auditEvent.organizationId, organizationId),
+            eq(auditEvent.resourceType, resourceType),
+            inArray(auditEvent.resourceId, resourceIds),
+          ),
+        )
+        .orderBy(auditEvent.resourceId, desc(auditEvent.createdAt), desc(auditEvent.id));
+
+      const out = new Map<string, ResourceActor>();
+      for (const row of rows) {
+        if (!row.resourceId) continue;
+        const displayName = row.name?.trim() || row.email?.trim() || "";
+        if (!displayName) continue;
+        out.set(row.resourceId, {
+          id: row.userId,
+          name: displayName,
+          image: row.image ?? null,
+        });
+      }
+      return out;
     },
 
     /**

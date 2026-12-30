@@ -17,6 +17,69 @@ export type ProjectStatus =
   | "linked"
   | "draft";
 
+export type ProjectStatusBucket =
+  | "live"
+  | "attention"
+  | "in_progress"
+  | "failed"
+  | "inactive"
+  | "draft";
+
+export const PROJECT_STATUS_BUCKETS: readonly ProjectStatusBucket[] = [
+  "live",
+  "attention",
+  "in_progress",
+  "failed",
+  "inactive",
+  "draft",
+];
+
+export type ProjectEnvironmentKind = "production" | "preview" | "development";
+
+export const PROJECT_ENVIRONMENT_KINDS: readonly ProjectEnvironmentKind[] = [
+  "production",
+  "preview",
+  "development",
+];
+
+export function projectEnvironmentType(project: {
+  environmentType?: string | null;
+}): ProjectEnvironmentKind {
+  if (project.environmentType === "preview") return "preview";
+  if (project.environmentType === "development") return "development";
+  return "production";
+}
+
+/**
+ * Exhaustive collapse of all 14 project statuses into the 6 filter buckets
+ * shown on the Apps collection sidebar.
+ */
+export function projectStatusBucket(project: ProjectStatusSource): ProjectStatusBucket {
+  const status = getProjectStatus(project);
+  switch (status) {
+    case "live":
+      return "live";
+    case "attention":
+      return "attention";
+    case "queued":
+    case "building":
+    case "deploying":
+    case "reconciling":
+    case "migrating":
+    case "deleting":
+      return "in_progress";
+    case "deploy_failed":
+    case "failed":
+      return "failed";
+    case "paused":
+    case "cancelled":
+      return "inactive";
+    case "draft":
+    case "linked":
+      return "draft";
+  }
+}
+
 /**
  * The live migration run for this project, as the project payload carries it (API
  * `readActiveMigration` — an explicit, non-secret allowlist).

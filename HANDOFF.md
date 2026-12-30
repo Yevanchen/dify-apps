@@ -65,6 +65,22 @@
   - `packages/sdk`（`native-runtime.test.ts`）：**1/1** 文件，**14/14** 用例通过
   - `apps/api`（`updates` / `analytics` / `monitoring` 定向）：**28/28** 文件，**388/388** 用例通过（修复 `security-notice.integration.test.ts:194` 后复跑通过）
 
+### 2026-12-30 增量 · 应用列表负责人头像与 6 桶状态/环境筛选
+
+基于 `672e285b0` 落地统一 Apps 列表两项增强（严格保留原生 9 页签项目详情页不动，D6 不变）：
+
+- **后端负责人头像解析（零表结构迁移）**：`packages/db/src/repos/audit-event.repo.ts` 新增 `findLatestActorsByResources`（`DISTINCT ON` + `innerJoin(user)`，排除系统/已删用户），`packages/contracts/src/projects.ts` 新增 `ProjectActorSchema` 与 `ProjectSchema.owner`，`packages/platform/src/engine/modules/projects/project-home.operations.ts` 在 `GET /api/projects/home` 批量读取最新 `project` 人工操作人（缺失时回退最新 `deployment` 人工操作人，无记录返回 `null`）。
+- **前端头像、环境标签与组合筛选**：`ProjectGridCard.tsx` 与 `ProjectCard.tsx` 复用 `UserAvatar` 展示负责人头像/姓名（无记录不伪造）及非生产 `preview` / `development` 标签；`project-status.ts` 将全部 14 种 `ProjectStatus` 穷举映射为 6 个筛选桶（`live`、`attention`、`in_progress`、`failed`、`inactive`、`draft`）；`ProjectFilters.tsx` 与 `DashboardHomeClient.tsx` 支持状态 / 环境 / 部署目标三维度分面计数筛选、重置/清空与按负责人姓名搜索（替代 D8 中仅按目标筛选的部分）；10 语言 `locales/*/projects.json` 完整对齐。
+- **验证结果**：
+  - `bun run lint`：**24/24** 包通过
+  - `bun run errors:check`：**5,140** 错误边界，**0** 未登记
+  - `node apps/dashboard/scripts/check-i18n.mjs`：`missing: 0, extra: 0, untranslated: 383`（与基线一致）
+  - `packages/db`（`audit-event.repo.test.ts`）：**1/1** 文件，**3/3** 用例通过
+  - `packages/contracts`：**6/6** 文件，**62/62** 用例通过
+  - `apps/api`（`project-home.integration.test.ts`）：**1/1** 文件，**3/3** 用例通过
+  - `apps/dashboard`：**465/465** 文件，**5,706/5,706** 用例通过
+  - `git diff --check` 通过，新增硬编码颜色 **0** 命中
+
 ---
 
 ## 1. 架构与依赖选型

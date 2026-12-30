@@ -4,7 +4,10 @@
     "countOne": "{count} App",
     "countOther": "{count} Apps",
     "noTargetProjects": "Auf diesem Ziel sind noch keine Apps bereitgestellt.",
-    "noTargetDesc": "Wähle ein anderes Ziel oder stelle hier eine App bereit."
+    "noTargetDesc": "Wähle ein anderes Ziel oder stelle hier eine App bereit.",
+    "noMatchingProjects": "Keine Apps entsprechen diesen Filtern.",
+    "noMatchingDesc": "Setze die ausgewählten Filter zurück oder ändere sie.",
+    "clearFilters": "Filter zurücksetzen"
   },
   "status": {
     "live": "Live",
@@ -27,11 +30,24 @@
     "button": "Server verbinden"
   },
   "filters": {
-    "title": "Nach Ziel filtern",
-    "subtitle": "Wo Projekte bereitgestellt werden",
+    "title": "Anwendungsstatus & Filter",
+    "subtitle": "Apps nach Zustand, Umgebung oder Ziel filtern",
     "allProjects": "Alle Apps",
     "cloud": "Verwaltete Cloud",
-    "local": "Lokal"
+    "local": "Lokal",
+    "statusSection": "Anwendungsstatus",
+    "environmentSection": "Umgebung",
+    "targetSection": "Bereitstellungsziel",
+    "allEnvironments": "Alle",
+    "reset": "Zurücksetzen",
+    "statusBuckets": {
+      "live": "Aktiv",
+      "attention": "Handlung nötig",
+      "in_progress": "In Bearbeitung",
+      "failed": "Fehlgeschlagen",
+      "inactive": "Pausiert / abgebrochen",
+      "draft": "Entwurf / verknüpft"
+    }
   },
   "card": {
     "more": "Mehr",

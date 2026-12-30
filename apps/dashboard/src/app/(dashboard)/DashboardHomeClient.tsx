@@ -1,13 +1,18 @@
 "use client";
 
 import { reportCaughtError as observeCaughtError } from "@repo/core/diagnostics";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { Icon } from "@repo/ui/icons";
 import ProjectCard from "./projects/components/ProjectCard";
 import ProjectGridCard from "./projects/components/ProjectGridCard";
 import { ViewToggle, type ProjectView } from "./projects/components/ViewToggle";
-import { ProjectFilters, buildProjectFilterOptions, projectFilterKey, projectMatchesFilter, type ProjectFilter } from "./projects/components/ProjectFilters";
+import {
+  DEFAULT_PROJECT_COLLECTION_FILTERS,
+  ProjectFilters,
+  projectMatchesCollectionFilters,
+  type ProjectCollectionFilters,
+} from "./projects/components/ProjectFilters";
 import { CliMcpQuickConnect, OnboardingEmptyState } from "@/components/overview/ControlPlaneCards";
 import UpdatesBlock from "@/components/overview/UpdatesBlock";
 import { useAttentionFeed } from "@/hooks/useAttentionFeed";
@@ -27,7 +32,9 @@ export default function DashboardHomeClient({ initialData }: { initialData?: unk
   const countCopy = t.projects.list;
   const searchLabel = copy.searchPlaceholder;
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<ProjectFilter>({ kind: "all" });
+  const [filtersState, setFiltersState] = useState<ProjectCollectionFilters>(
+    DEFAULT_PROJECT_COLLECTION_FILTERS,
+  );
   const [view, setView] = useState<ProjectView>("grid");
   const [updatesBehind, setUpdatesBehind] = useState<Set<string>>(new Set());
   const viewKey = "openship-projects-view";
@@ -62,16 +69,12 @@ export default function DashboardHomeClient({ initialData }: { initialData?: unk
     return () => { cancelled = true; };
   }, []);
 
-  const filters = useMemo(
-    () => buildProjectFilterOptions(projects, t),
-    [projects, t],
-  );
-  const showFilters = filters.length > 1;
-  const activeFilter = filters.find(option => option.key === projectFilterKey(filter))?.filter ?? filters[0]!.filter;
   const query = search.trim().toLowerCase();
   const filtered = projects.filter(project =>
-    projectMatchesFilter(project, activeFilter) &&
-    [project.name, project.slug, project.framework].some(value => value?.toLowerCase().includes(query)),
+    projectMatchesCollectionFilters(project, filtersState) &&
+    [project.name, project.slug, project.framework, project.gitRepo, project.owner?.name].some(
+      value => value?.toLowerCase().includes(query),
+    ),
   );
 
   return (
@@ -127,8 +130,15 @@ export default function DashboardHomeClient({ initialData }: { initialData?: unk
                   <p className="max-w-sm text-sm text-muted-foreground">{interpolate(copy.noResultsFound, { query: search })}</p>
                 ) : (
                   <>
-                    <h2 className="mb-2 text-xl font-medium text-foreground">{t.projects.list.noTargetProjects}</h2>
-                    <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">{t.projects.list.noTargetDesc}</p>
+                    <h2 className="mb-2 text-xl font-medium text-foreground">{t.projects.list.noMatchingProjects}</h2>
+                    <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">{t.projects.list.noMatchingDesc}</p>
+                    <Button
+                      variant="secondary"
+                      className="mt-4"
+                      onClick={() => setFiltersState(DEFAULT_PROJECT_COLLECTION_FILTERS)}
+                    >
+                      {t.projects.list.clearFilters}
+                    </Button>
                   </>
                 )}
               </div>
@@ -136,8 +146,8 @@ export default function DashboardHomeClient({ initialData }: { initialData?: unk
           </div>
 
           <aside className="min-w-0 space-y-4 @min-[60rem]/project-collection:col-start-2 @min-[60rem]/project-collection:row-span-2 @min-[60rem]/project-collection:row-start-1 @min-[60rem]/project-collection:self-start">
-            {loading ? <ProjectSidebarSkeleton /> : showFilters && (
-              <ProjectFilters options={filters} active={activeFilter} onChange={setFilter} />
+            {loading ? <ProjectSidebarSkeleton /> : projects.length > 0 && (
+              <ProjectFilters projects={projects} active={filtersState} onChange={setFiltersState} />
             )}
             <CliMcpQuickConnect />
             <UpdatesBlock feed={attention} />

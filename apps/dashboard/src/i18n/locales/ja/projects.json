@@ -4,7 +4,10 @@
     "countOne": "アプリ {count} 件",
     "countOther": "アプリ {count} 件",
     "noTargetProjects": "このデプロイ先にはまだアプリがありません。",
-    "noTargetDesc": "別のデプロイ先を選ぶか、ここにアプリをデプロイしてください。"
+    "noTargetDesc": "別のデプロイ先を選ぶか、ここにアプリをデプロイしてください。",
+    "noMatchingProjects": "これらの条件に一致するアプリはありません。",
+    "noMatchingDesc": "選択した絞り込み条件を変更するかクリアしてください。",
+    "clearFilters": "絞り込みをクリア"
   },
   "status": {
     "live": "稼働中",
@@ -27,11 +30,24 @@
     "button": "サーバーを接続"
   },
   "filters": {
-    "title": "ターゲットで絞り込む",
-    "subtitle": "プロジェクトのデプロイ先",
+    "title": "ステータスと絞り込み",
+    "subtitle": "状態・環境・デプロイ先でアプリを絞り込む",
     "allProjects": "すべてのアプリ",
     "cloud": "マネージドクラウド",
-    "local": "ローカル"
+    "local": "ローカル",
+    "statusSection": "アプリの状態",
+    "environmentSection": "環境",
+    "targetSection": "デプロイ先",
+    "allEnvironments": "すべて",
+    "reset": "リセット",
+    "statusBuckets": {
+      "live": "稼働中",
+      "attention": "対応が必要",
+      "in_progress": "処理中",
+      "failed": "失敗",
+      "inactive": "一時停止 / キャンセル",
+      "draft": "下書き / リンク済み"
+    }
   },
   "card": {
     "more": "その他",

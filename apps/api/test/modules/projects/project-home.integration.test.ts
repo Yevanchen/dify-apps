@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { db, repos, schema, seedOwner, type SeededOwner } from "../jobs/_harness";
-import { seedProject } from "../../helpers/seed";
+import { seedDeployment, seedProject } from "../../helpers/seed";
 import { handleApiError } from "../../../src/middleware/error-handler";
 import { projectRoutes } from "../../../src/modules/projects/project.routes";
 
@@ -14,6 +14,83 @@ async function addMembership(actor: SeededOwner, orgId: string, role: "member" |
 }
 
 describe("project home through the authenticated project routes", () => {
+  it("resolves owner from latest human project audit event, falls back to deployment actor, or returns null", async () => {
+    const team = await seedOwner();
+    const withProjectActor = await seedProject(team.orgId, { name: "Project Actor" });
+    const withDeployFallback = await seedProject(team.orgId, { name: "Deploy Actor" });
+    const withoutActor = await seedProject(team.orgId, { name: "No Actor" });
+    const deploy = await seedDeployment(withDeployFallback);
+
+    const aliceId = `u_alice_${team.orgId}`;
+    const bobId = `u_bob_${team.orgId}`;
+    await db.insert(schema.user).values([
+      {
+        id: aliceId,
+        name: "Alice Owner",
+        email: `${aliceId}@example.test`,
+        emailVerified: true,
+        image: "https://example.test/alice.png",
+      },
+      {
+        id: bobId,
+        name: "Bob Deployer",
+        email: `${bobId}@example.test`,
+        emailVerified: true,
+        image: null,
+      },
+    ]);
+
+    const now = Date.now();
+    await db.insert(schema.auditEvent).values([
+      {
+        id: `aud_p_alice_${team.orgId}`,
+        organizationId: team.orgId,
+        actorUserId: aliceId,
+        eventType: "project.create",
+        resourceType: "project",
+        resourceId: withProjectActor.id,
+        createdAt: new Date(now - 10_000),
+      },
+      {
+        id: `aud_p_sys_${team.orgId}`,
+        organizationId: team.orgId,
+        actorUserId: null,
+        eventType: "project.updated",
+        resourceType: "project",
+        resourceId: withProjectActor.id,
+        createdAt: new Date(now - 1_000),
+      },
+      {
+        id: `aud_d_bob_${team.orgId}`,
+        organizationId: team.orgId,
+        actorUserId: bobId,
+        eventType: "deployment.created",
+        resourceType: "deployment",
+        resourceId: deploy.id,
+        createdAt: new Date(now - 5_000),
+      },
+    ]);
+
+    const response = await app.request("/api/projects/home", {
+      headers: { ...team.auth, "X-Organization-Id": team.orgId },
+    });
+    expect(response.status).toBe(200);
+    const overview = await response.json();
+    const byId = new Map(
+      overview.projects.map((p: { id: string; owner?: unknown }) => [p.id, p.owner]),
+    );
+    expect(byId.get(withProjectActor.id)).toEqual({
+      id: aliceId,
+      name: "Alice Owner",
+      image: "https://example.test/alice.png",
+    });
+    expect(byId.get(withDeployFallback.id)).toEqual({
+      id: bobId,
+      name: "Bob Deployer",
+      image: null,
+    });
+    expect(byId.get(withoutActor.id)).toBeNull();
+  });
   it("shows only individually granted projects and counts in the selected organization", async () => {
     const actor = await seedOwner({ bound: false });
     const team = await seedOwner();

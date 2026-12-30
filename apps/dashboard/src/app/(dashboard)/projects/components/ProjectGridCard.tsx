@@ -7,7 +7,13 @@ import { useRouter } from "next/navigation";
 import DropdownMenu from "@/components/ui/DropdownMenu";
 import type { Project } from "@/constants/mock";
 import { ProjectIcon } from "@/components/shared/ProjectIcon";
-import { getProjectStatus, projectCardHref, projectDisplayDomain } from "@/utils/project-status";
+import { UserAvatar } from "@/components/ui/UserAvatar";
+import {
+  getProjectStatus,
+  projectCardHref,
+  projectDisplayDomain,
+  projectEnvironmentType,
+} from "@/utils/project-status";
 import { ProjectStatusBadge } from "@/components/shared/ProjectStatusBadge";
 import { ServiceStatusIndicator } from "@/components/services/ServiceStatusBadge";
 import { useI18n, interpolate } from "@/components/i18n-provider";
@@ -35,6 +41,7 @@ export default function ProjectGridCard({ project, updateAvailable }: {
   const hosting = getHostingLabel(project, t);
   const clickTarget = projectCardHref(project);
   const status = getProjectStatus(project);
+  const envType = projectEnvironmentType(project);
   const setup = status === "draft" ? draftLinks(project) : null;
   const base = `/projects/${encodeURIComponent(project.id)}`;
   const updatedAt = project.updatedAt || project.createdAt;
@@ -86,9 +93,23 @@ export default function ProjectGridCard({ project, updateAvailable }: {
           <ProjectIcon project={project} appTemplateId={project.appTemplateId} />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-base font-medium leading-snug text-foreground" title={project.name}>
-            {project.name}
-          </p>
+          <div className="flex min-w-0 items-center gap-1.5">
+            <p className="truncate text-base font-medium leading-snug text-foreground" title={project.name}>
+              {project.name}
+            </p>
+            {envType !== "production" && (
+              <span
+                className={
+                  "shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-medium " +
+                  (envType === "preview"
+                    ? "bg-info-bg text-info"
+                    : "bg-muted text-muted-foreground")
+                }
+              >
+                {t.projectSettings.domainExposure.environment[envType]}
+              </span>
+            )}
+          </div>
           {domain ? (
             <p className="truncate text-sm text-muted-foreground" title={domain}>{domain}</p>
           ) : branch ? (
@@ -156,9 +177,18 @@ export default function ProjectGridCard({ project, updateAvailable }: {
             <span className="truncate">{hosting.label}</span>
           </div>
         )}
-        <div className="ms-auto flex min-h-5 shrink-0 items-center gap-3">
-          {updateAvailable && <span className="text-warning">{card.updateAvailable}</span>}
-          <time dateTime={updatedAt}>{timeAgo(updatedAt, t)}</time>
+        <div className="ms-auto flex min-h-5 min-w-0 items-center gap-2.5">
+          {updateAvailable && <span className="shrink-0 text-warning">{card.updateAvailable}</span>}
+          {project.owner && (
+            <span
+              className="inline-flex min-w-0 max-w-28 items-center gap-1.5 text-muted-foreground"
+              title={project.owner.name}
+            >
+              <UserAvatar image={project.owner.image} name={project.owner.name} className="size-5 text-[10px]" />
+              <span className="truncate">{project.owner.name}</span>
+            </span>
+          )}
+          <time className="shrink-0" dateTime={updatedAt}>{timeAgo(updatedAt, t)}</time>
         </div>
       </div>
     </div>

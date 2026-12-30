@@ -6,8 +6,14 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { type Project } from "@/constants/mock";
 import { ProjectIcon } from "@/components/shared/ProjectIcon";
+import { UserAvatar } from "@/components/ui/UserAvatar";
 import { getFrameworkConfig } from "@/components/import-project/Frameworks";
-import { getProjectStatus, projectCardHref, projectDisplayDomain } from "@/utils/project-status";
+import {
+  getProjectStatus,
+  projectCardHref,
+  projectDisplayDomain,
+  projectEnvironmentType,
+} from "@/utils/project-status";
 import { ProjectStatusBadge } from "@/components/shared/ProjectStatusBadge";
 import { useI18n, interpolate } from "@/components/i18n-provider";
 import { useModal } from "@/context/ModalContext";
@@ -34,6 +40,7 @@ const ProjectCard: React.FC<Props> = ({ project, updateAvailable, onChanged }) =
   const { showToast } = useToast();
   const [menuOpen, setMenuOpen] = useState(false);
   const status = getProjectStatus(project);
+  const envType = projectEnvironmentType(project);
   const fw = getFrameworkConfig(project.framework);
 
   const isLocal = !!project.localPath;
@@ -92,6 +99,18 @@ const ProjectCard: React.FC<Props> = ({ project, updateAvailable, onChanged }) =
         <div className="col-span-2 min-w-0 text-start @xl/project-row:w-44 @xl/project-row:flex-none @3xl/project-row:w-56">
           <div className="flex min-w-0 items-center gap-1.5">
             <p className="min-w-0 truncate text-sm font-medium text-foreground" title={project.name}>{project.name}</p>
+            {envType !== "production" && (
+              <span
+                className={
+                  "shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-medium " +
+                  (envType === "preview"
+                    ? "bg-info-bg text-info"
+                    : "bg-muted text-muted-foreground")
+                }
+              >
+                {t.projectSettings.domainExposure.environment[envType]}
+              </span>
+            )}
             {project.activeVersion != null && (
               <span
                 className="shrink-0 rounded-md bg-muted/60 px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted-foreground"
@@ -163,6 +182,16 @@ const ProjectCard: React.FC<Props> = ({ project, updateAvailable, onChanged }) =
 
         {/* Right side */}
         <div className="flex min-w-0 max-w-full items-center gap-3 whitespace-nowrap @xl/project-row:shrink-0">
+          {project.owner && (
+            <span
+              className="inline-flex min-w-0 max-w-32 items-center gap-1.5 text-xs text-muted-foreground"
+              title={project.owner.name}
+            >
+              <UserAvatar image={project.owner.image} name={project.owner.name} className="size-5 text-[10px]" />
+              <span className="hidden truncate @2xl/project-row:inline">{project.owner.name}</span>
+            </span>
+          )}
+
           {/* Time */}
           <span className="hidden text-xs text-muted-foreground @4xl/project-row:block">
             {timeAgo(project.updatedAt || project.createdAt, t)}

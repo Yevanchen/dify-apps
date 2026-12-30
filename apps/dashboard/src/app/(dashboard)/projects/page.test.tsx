@@ -110,3 +110,134 @@ it("shows one onboarding state instead of a second catalog when empty", async ()
   expect(container.textContent).toContain(baseDictionary.dashboard.controlPlane.emptyTitle);
   expect(container.querySelector('input[type="search"], a[href="/apps/new"]')).toBeNull();
 });
+
+it("filters by all 6 status buckets, composes environment and target filters, resets, and searches by owner", async () => {
+  const createdAt = "2026-09-01T00:00:00Z";
+  h.home.mockResolvedValue({
+    success: true,
+    projects: [
+      {
+        id: "live-prod",
+        name: "Live Prod",
+        slug: "live-prod",
+        framework: "nextjs",
+        environmentType: "production",
+        deployTarget: "aws",
+        activeDeploymentId: "d1",
+        owner: { id: "u1", name: "Alice Zhou", image: null },
+        createdAt,
+      },
+      {
+        id: "attn-prev",
+        name: "Attn Preview",
+        slug: "attn-prev",
+        framework: "docker",
+        environmentType: "preview",
+        deployTarget: "cloudflare",
+        activeDeploymentId: "d2",
+        runtimeUnhealthy: true,
+        owner: { id: "u2", name: "Bob Chen", image: null },
+        createdAt,
+      },
+      {
+        id: "prog-prev",
+        name: "Building Preview",
+        slug: "prog-prev",
+        framework: "docker",
+        environmentType: "preview",
+        deployTarget: "aws",
+        latestDeploymentStatus: "building",
+        createdAt,
+      },
+      {
+        id: "fail-dev",
+        name: "Failed Dev",
+        slug: "fail-dev",
+        framework: "docker",
+        environmentType: "development",
+        deployTarget: "cloudflare",
+        latestDeploymentId: "d3",
+        latestDeploymentStatus: "failed",
+        createdAt,
+      },
+      {
+        id: "paused-prod",
+        name: "Paused Prod",
+        slug: "paused-prod",
+        framework: "docker",
+        environmentType: "production",
+        deployTarget: "aws",
+        activeDeploymentId: "d4",
+        enabled: false,
+        createdAt,
+      },
+      {
+        id: "draft-dev",
+        name: "Draft Dev",
+        slug: "draft-dev",
+        framework: "docker",
+        environmentType: "development",
+        deployTarget: "aws",
+        createdAt,
+      },
+    ],
+  });
+
+  const visibleProjectIds = () =>
+    [...container.querySelectorAll("a")]
+      .map(el => el.getAttribute("href"))
+      .filter((value): value is string => /^\/projects\/[^/]+$/.test(value ?? ""))
+      .map(href => href.slice("/projects/".length));
+
+  const clickAsideButton = async (label: string) => {
+    const button = [...container.querySelectorAll("aside button")].find(el =>
+      el.textContent?.includes(label),
+    ) as HTMLButtonElement | undefined;
+    expect(button, `expected sidebar button containing "${label}"`).toBeTruthy();
+    await act(async () => button!.click());
+  };
+
+  await act(async () => root.render(<I18nProvider><ModalProvider><AppsPage /></ModalProvider></I18nProvider>));
+
+  const buckets = baseDictionary.projects.filters.statusBuckets;
+  for (const [label, expectedId] of [
+    [buckets.live, "live-prod"],
+    [buckets.attention, "attn-prev"],
+    [buckets.in_progress, "prog-prev"],
+    [buckets.failed, "fail-dev"],
+    [buckets.inactive, "paused-prod"],
+    [buckets.draft, "draft-dev"],
+  ] as const) {
+    await clickAsideButton(label);
+    expect(visibleProjectIds()).toEqual([expectedId]);
+  }
+
+  // Reset via header Reset button
+  await clickAsideButton(baseDictionary.projects.filters.reset);
+  expect(visibleProjectIds()).toHaveLength(6);
+
+  // Compose Environment = Preview + Target = AWS -> only prog-prev
+  await clickAsideButton(baseDictionary.projectSettings.domainExposure.environment.preview);
+  expect(visibleProjectIds()).toEqual(["attn-prev", "prog-prev"]);
+  await clickAsideButton(baseDictionary.projects.hosting.aws);
+  expect(visibleProjectIds()).toEqual(["prog-prev"]);
+
+  // Add incompatible Status = Live -> empty state with Clear filters button
+  await clickAsideButton(buckets.live);
+  expect(visibleProjectIds()).toEqual([]);
+  expect(container.textContent).toContain(baseDictionary.projects.list.noMatchingProjects);
+  const clearBtn = [...container.querySelectorAll("button")].find(el =>
+    el.textContent?.includes(baseDictionary.projects.list.clearFilters),
+  ) as HTMLButtonElement | undefined;
+  expect(clearBtn).toBeTruthy();
+  await act(async () => clearBtn!.click());
+  expect(visibleProjectIds()).toHaveLength(6);
+
+  // Search by owner name
+  const search = container.querySelector<HTMLInputElement>('input[type=search]')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search, "alice zhou");
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect(visibleProjectIds()).toEqual(["live-prod"]);
+});

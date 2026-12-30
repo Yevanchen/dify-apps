@@ -8,9 +8,14 @@ import {
   migrationNeedsOperator,
   projectActionHref,
   projectDisplayDomain,
+  projectEnvironmentType,
+  projectStatusBucket,
   projectStatusHint,
   projectStatusHref,
   projectStatusLabel,
+  type ProjectStatus,
+  type ProjectStatusBucket,
+  type ProjectStatusSource,
 } from "./project-status";
 import { baseDictionary as en } from "@/i18n";
 import {
@@ -486,3 +491,56 @@ it.each(["Cache cleanup interrupted", ""])(
     expect(projectStatusHint(project, en)).toContain(en.projects.delete.retryCleanup);
   },
 );
+
+describe("projectStatusBucket & projectEnvironmentType", () => {
+  const cases: Array<[ProjectStatus, ProjectStatusSource, ProjectStatusBucket]> = [
+    ["live", { activeDeploymentId: "d1" }, "live"],
+    ["attention", { activeDeploymentId: "d1", runtimeUnhealthy: true }, "attention"],
+    ["queued", { latestDeploymentStatus: "queued" }, "in_progress"],
+    ["building", { latestDeploymentStatus: "building" }, "in_progress"],
+    ["deploying", { latestDeploymentStatus: "deploying" }, "in_progress"],
+    ["reconciling", { latestDeploymentStatus: "reconciling" }, "in_progress"],
+    [
+      "migrating",
+      { activeDeploymentId: "d1", activeMigration: { id: "m1", status: "moving_data", mode: "project_move" } },
+      "in_progress",
+    ],
+    ["deleting", { deletionInProgress: true }, "in_progress"],
+    [
+      "deploy_failed",
+      { activeDeploymentId: "d1", latestDeploymentId: "d2", latestDeploymentStatus: "failed" },
+      "failed",
+    ],
+    ["failed", { latestDeploymentId: "d1", latestDeploymentStatus: "failed" }, "failed"],
+    ["paused", { activeDeploymentId: "d1", enabled: false }, "inactive"],
+    ["cancelled", { latestDeploymentStatus: "cancelled" }, "inactive"],
+    ["draft", {}, "draft"],
+    [
+      "linked",
+      {
+        providerImport: {
+          kind: "vercel",
+          externalId: "prj_1",
+          credentialId: "cred_1",
+          domains: [],
+          serviceCount: 1,
+        } as unknown as ProjectStatusSource["providerImport"],
+      },
+      "draft",
+    ],
+  ];
+
+  it.each(cases)("maps %s to bucket %s", (expectedStatus, source, expectedBucket) => {
+    expect(getProjectStatus(source)).toBe(expectedStatus);
+    expect(projectStatusBucket(source)).toBe(expectedBucket);
+  });
+
+  it("normalizes environmentType values to production, preview, or development", () => {
+    expect(projectEnvironmentType({ environmentType: "preview" })).toBe("preview");
+    expect(projectEnvironmentType({ environmentType: "development" })).toBe("development");
+    expect(projectEnvironmentType({ environmentType: "production" })).toBe("production");
+    expect(projectEnvironmentType({ environmentType: null })).toBe("production");
+    expect(projectEnvironmentType({ environmentType: undefined })).toBe("production");
+    expect(projectEnvironmentType({ environmentType: "staging" })).toBe("production");
+  });
+});

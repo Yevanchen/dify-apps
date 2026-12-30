@@ -4,7 +4,10 @@
     "countOne": "{count} تطبيق",
     "countOther": "{count} تطبيقات",
     "noTargetProjects": "لا توجد تطبيقات منشورة على هذا الهدف بعد.",
-    "noTargetDesc": "اختر هدفًا آخر أو انشر تطبيقًا هنا."
+    "noTargetDesc": "اختر هدفًا آخر أو انشر تطبيقًا هنا.",
+    "noMatchingProjects": "لا توجد تطبيقات تطابق عوامل التصفية هذه.",
+    "noMatchingDesc": "جرّب مسح عوامل التصفية المحددة أو تغييرها.",
+    "clearFilters": "مسح التصفية"
   },
   "status": {
     "live": "مباشر",
@@ -27,11 +30,24 @@
     "button": "اتصل بخادم"
   },
   "filters": {
-    "title": "التصفية حسب الهدف",
-    "subtitle": "اختر وجهة النشر",
+    "title": "الحالة والتصفية",
+    "subtitle": "صفِّ التطبيقات حسب الحالة أو البيئة أو الهدف",
     "allProjects": "كل التطبيقات",
     "cloud": "سحابة مُدارة",
-    "local": "محلي"
+    "local": "محلي",
+    "statusSection": "حالة التطبيق",
+    "environmentSection": "البيئة",
+    "targetSection": "وجهة النشر",
+    "allEnvironments": "الكل",
+    "reset": "إعادة تعيين",
+    "statusBuckets": {
+      "live": "قيد التشغيل",
+      "attention": "يتطلب إجراء",
+      "in_progress": "قيد التنفيذ",
+      "failed": "فشل",
+      "inactive": "متوقف مؤقتًا / ملغى",
+      "draft": "مسودة / مرتبط"
+    }
   },
   "card": {
     "more": "المزيد",

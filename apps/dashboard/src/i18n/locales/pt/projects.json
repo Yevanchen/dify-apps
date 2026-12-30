@@ -4,7 +4,10 @@
     "countOne": "{count} aplicativo",
     "countOther": "{count} aplicativos",
     "noTargetProjects": "Ainda não há apps implantados neste destino.",
-    "noTargetDesc": "Escolha outro destino ou implante um app aqui."
+    "noTargetDesc": "Escolha outro destino ou implante um app aqui.",
+    "noMatchingProjects": "Nenhum app corresponde a estes filtros.",
+    "noMatchingDesc": "Tente limpar ou alterar os filtros selecionados.",
+    "clearFilters": "Limpar filtros"
   },
   "status": {
     "live": "Ativo",
@@ -27,11 +30,24 @@
     "button": "Ligar um servidor"
   },
   "filters": {
-    "title": "Filtrar por destino",
-    "subtitle": "Onde os projetos estão implementados",
+    "title": "Estado e filtros",
+    "subtitle": "Filtre apps por estado, ambiente ou destino",
     "allProjects": "Todos os apps",
     "cloud": "Nuvem gerenciada",
-    "local": "Local"
+    "local": "Local",
+    "statusSection": "Estado",
+    "environmentSection": "Ambiente",
+    "targetSection": "Destino de implantação",
+    "allEnvironments": "Todos",
+    "reset": "Limpar",
+    "statusBuckets": {
+      "live": "Ativos",
+      "attention": "Ação necessária",
+      "in_progress": "Em andamento",
+      "failed": "Com falha",
+      "inactive": "Pausados / cancelados",
+      "draft": "Rascunho / vinculados"
+    }
   },
   "card": {
     "more": "Mais",

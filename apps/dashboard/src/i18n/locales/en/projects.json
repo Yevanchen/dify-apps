@@ -4,7 +4,10 @@
     "countOne": "{count} app",
     "countOther": "{count} apps",
     "noTargetProjects": "No apps deployed to this target yet.",
-    "noTargetDesc": "Choose another target or deploy an app here."
+    "noTargetDesc": "Choose another target or deploy an app here.",
+    "noMatchingProjects": "No apps match these filters.",
+    "noMatchingDesc": "Try clearing or changing your selected filters.",
+    "clearFilters": "Clear filters"
   },
   "status": {
     "live": "Live",
@@ -27,11 +30,24 @@
     "button": "Connect a server"
   },
   "filters": {
-    "title": "Filter by target",
-    "subtitle": "Choose a deployment destination",
+    "title": "Status & filters",
+    "subtitle": "Filter apps by status, environment, or target",
     "allProjects": "All apps",
     "cloud": "Managed cloud",
-    "local": "Local"
+    "local": "Local",
+    "statusSection": "Status",
+    "environmentSection": "Environment",
+    "targetSection": "Deploy target",
+    "allEnvironments": "All",
+    "reset": "Reset",
+    "statusBuckets": {
+      "live": "Live",
+      "attention": "Action required",
+      "in_progress": "In progress",
+      "failed": "Failed",
+      "inactive": "Paused / cancelled",
+      "draft": "Draft / linked"
+    }
   },
   "card": {
     "more": "More",

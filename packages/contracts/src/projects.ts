@@ -8,6 +8,12 @@ import type { ProjectLogStreams } from "./project-logs";
 import type { ProjectRoutingStreams } from "./project-routing";
 
 const nullableString = () => Type.Union([Type.String(), Type.Null()]);
+export const ProjectActorSchema = Type.Object({
+  id: Type.String({ minLength: 1 }),
+  name: Type.String({ minLength: 1 }),
+  image: nullableString(),
+});
+export type ProjectActor = Static<typeof ProjectActorSchema>;
 /** Public project fields. Provider-specific diagnostics may accompany these fields. */
 export const ProjectSchema = Type.Object({
   id: Type.String({ minLength: 1 }),
@@ -76,6 +82,7 @@ export const ProjectSchema = Type.Object({
   autoDeployCancelBuilds: Type.Optional(Type.Boolean()),
   githubChecks: EnsureProjectBody.properties.githubChecks,
   port: Type.Optional(Type.Union([Type.Number(), Type.Null()])),
+  owner: Type.Optional(Type.Union([ProjectActorSchema, Type.Null()])),
 }, { additionalProperties: true });
 
 export type Project = Static<typeof ProjectSchema>;
