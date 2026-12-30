@@ -98,54 +98,56 @@ export default function DashboardHomeClient({ initialData }: { initialData?: unk
           <OnboardingEmptyState />
         </section>
       ) : (
-        <div className="grid grid-cols-1 gap-x-6 gap-y-4 @min-[60rem]/project-collection:grid-cols-[minmax(0,1fr)_340px]">
-          <div className="flex min-w-0 items-center gap-3 @min-[60rem]/project-collection:col-start-1 @min-[60rem]/project-collection:row-start-1">
-            <div className="relative min-w-0 flex-1">
-              <Icon name="search" className="pointer-events-none absolute start-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input variant="filled" type="search" placeholder={searchLabel} aria-label={searchLabel} value={search} onChange={event => setSearch(event.target.value)} className="h-10 bg-muted/60 ps-10 pe-4" />
-            </div>
-            <ViewToggle value={view} onChange={changeView} />
-          </div>
-
-          <div className="min-w-0 @min-[60rem]/project-collection:col-start-1 @min-[60rem]/project-collection:row-start-2">
-            {loading ? (
-              <ProjectsSkeleton view={view} />
-            ) : filtered.length > 0 ? (
-              view === "grid" ? (
-                <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] gap-3">
-                  {filtered.map(project => <ProjectGridCard key={project.id} project={project} updateAvailable={updatesBehind.has(project.id)} />)}
-                </div>
-              ) : (
-                <div className="divide-y divide-border/50 rounded-2xl bg-card">
-                  {filtered.map(project => <ProjectCard key={project.id} project={project} updateAvailable={updatesBehind.has(project.id)} onChanged={() => removeProject(project.id)} />)}
-                </div>
-              )
-            ) : (
-              <div className="flex min-h-80 flex-col items-center justify-center px-6 py-12 text-center">
-                <FeatureIllustration
-                  name="app-catalog"
-                  className="illustration-color mx-auto mb-6 h-auto w-20"
-                />
-                {query ? (
-                  <p className="max-w-sm text-sm text-muted-foreground">{interpolate(copy.noResultsFound, { query: search })}</p>
-                ) : (
-                  <>
-                    <h2 className="mb-2 text-xl font-medium text-foreground">{t.projects.list.noMatchingProjects}</h2>
-                    <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">{t.projects.list.noMatchingDesc}</p>
-                    <Button
-                      variant="secondary"
-                      className="mt-4"
-                      onClick={() => setFiltersState(DEFAULT_PROJECT_COLLECTION_FILTERS)}
-                    >
-                      {t.projects.list.clearFilters}
-                    </Button>
-                  </>
-                )}
+        <div className="grid grid-cols-1 items-start gap-6 @min-[60rem]/project-collection:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="min-w-0 space-y-4">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="relative min-w-0 flex-1">
+                <Icon name="search" className="pointer-events-none absolute start-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input variant="filled" type="search" placeholder={searchLabel} aria-label={searchLabel} value={search} onChange={event => setSearch(event.target.value)} className="h-10 bg-muted/60 ps-10 pe-4" />
               </div>
-            )}
+              <ViewToggle value={view} onChange={changeView} />
+            </div>
+
+            <div className="min-w-0">
+              {loading ? (
+                <ProjectsSkeleton view={view} />
+              ) : filtered.length > 0 ? (
+                view === "grid" ? (
+                  <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] gap-3">
+                    {filtered.map(project => <ProjectGridCard key={project.id} project={project} updateAvailable={updatesBehind.has(project.id)} />)}
+                  </div>
+                ) : (
+                  <div className="divide-y divide-border/50 rounded-2xl bg-card">
+                    {filtered.map(project => <ProjectCard key={project.id} project={project} updateAvailable={updatesBehind.has(project.id)} onChanged={() => removeProject(project.id)} />)}
+                  </div>
+                )
+              ) : (
+                <div className="flex min-h-80 flex-col items-center justify-center px-6 py-12 text-center">
+                  <FeatureIllustration
+                    name="app-catalog"
+                    className="illustration-color mx-auto mb-6 h-auto w-20"
+                  />
+                  {query ? (
+                    <p className="max-w-sm text-sm text-muted-foreground">{interpolate(copy.noResultsFound, { query: search })}</p>
+                  ) : (
+                    <>
+                      <h2 className="mb-2 text-xl font-medium text-foreground">{t.projects.list.noMatchingProjects}</h2>
+                      <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">{t.projects.list.noMatchingDesc}</p>
+                      <Button
+                        variant="secondary"
+                        className="mt-4"
+                        onClick={() => setFiltersState(DEFAULT_PROJECT_COLLECTION_FILTERS)}
+                      >
+                        {t.projects.list.clearFilters}
+                      </Button>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
 
-          <aside className="min-w-0 space-y-4 @min-[60rem]/project-collection:col-start-2 @min-[60rem]/project-collection:row-span-2 @min-[60rem]/project-collection:row-start-1 @min-[60rem]/project-collection:self-start">
+          <aside className="min-w-0 space-y-4">
             {loading ? <ProjectSidebarSkeleton /> : projects.length > 0 && (
               <ProjectFilters projects={projects} active={filtersState} onChange={setFiltersState} />
             )}

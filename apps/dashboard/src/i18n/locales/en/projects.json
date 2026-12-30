@@ -30,12 +30,12 @@
     "button": "Connect a server"
   },
   "filters": {
-    "title": "Status & filters",
-    "subtitle": "Filter apps by status, environment, or target",
+    "title": "Filters",
+    "subtitle": "Filter by environment, runtime status, or target",
     "allProjects": "All apps",
     "cloud": "Managed cloud",
     "local": "Local",
-    "statusSection": "Status",
+    "statusSection": "Runtime status",
     "environmentSection": "Environment",
     "targetSection": "Deploy target",
     "allEnvironments": "All",
@@ -45,8 +45,8 @@
       "attention": "Action required",
       "in_progress": "In progress",
       "failed": "Failed",
-      "inactive": "Paused / cancelled",
-      "draft": "Draft / linked"
+      "inactive": "Paused",
+      "draft": "Not deployed"
     }
   },
   "card": {

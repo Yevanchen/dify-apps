@@ -30,12 +30,12 @@
     "button": "Ligar um servidor"
   },
   "filters": {
-    "title": "Estado e filtros",
-    "subtitle": "Filtre apps por estado, ambiente ou destino",
+    "title": "Filtros",
+    "subtitle": "Filtre por ambiente, estado de execução ou destino",
     "allProjects": "Todos os apps",
     "cloud": "Nuvem gerenciada",
     "local": "Local",
-    "statusSection": "Estado",
+    "statusSection": "Estado de execução",
     "environmentSection": "Ambiente",
     "targetSection": "Destino de implantação",
     "allEnvironments": "Todos",
@@ -45,8 +45,8 @@
       "attention": "Ação necessária",
       "in_progress": "Em andamento",
       "failed": "Com falha",
-      "inactive": "Pausados / cancelados",
-      "draft": "Rascunho / vinculados"
+      "inactive": "Pausado",
+      "draft": "Não implantado"
     }
   },
   "card": {

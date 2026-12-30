@@ -97,18 +97,18 @@ export default function ProjectGridCard({ project, updateAvailable }: {
             <p className="truncate text-base font-medium leading-snug text-foreground" title={project.name}>
               {project.name}
             </p>
-            {envType !== "production" && (
-              <span
-                className={
-                  "shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-medium " +
-                  (envType === "preview"
-                    ? "bg-info-bg text-info"
+            <span
+              className={
+                "shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-medium " +
+                (envType === "preview"
+                  ? "bg-info-bg text-info"
+                  : envType === "development"
+                    ? "bg-warning-bg text-warning"
                     : "bg-muted text-muted-foreground")
-                }
-              >
-                {t.projectSettings.domainExposure.environment[envType]}
-              </span>
-            )}
+              }
+            >
+              {t.projectSettings.domainExposure.environment[envType]}
+            </span>
           </div>
           {domain ? (
             <p className="truncate text-sm text-muted-foreground" title={domain}>{domain}</p>

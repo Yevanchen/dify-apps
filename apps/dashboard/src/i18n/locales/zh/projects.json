@@ -30,12 +30,12 @@
     "button": "连接服务器"
   },
   "filters": {
-    "title": "状态筛选",
-    "subtitle": "按状态、环境或部署目标筛选",
+    "title": "筛选",
+    "subtitle": "按环境、运行状态或部署目标筛选",
     "allProjects": "全部应用",
     "cloud": "托管云",
     "local": "本地",
-    "statusSection": "应用状态",
+    "statusSection": "运行状态",
     "environmentSection": "运行环境",
     "targetSection": "部署目标",
     "allEnvironments": "全部",
@@ -45,8 +45,8 @@
       "attention": "需处理",
       "in_progress": "进行中",
       "failed": "失败",
-      "inactive": "已暂停 / 取消",
-      "draft": "草稿 / 关联"
+      "inactive": "已停用",
+      "draft": "未部署"
     }
   },
   "card": {

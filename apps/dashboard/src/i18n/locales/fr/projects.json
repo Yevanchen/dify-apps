@@ -30,12 +30,12 @@
     "button": "Connecter un serveur"
   },
   "filters": {
-    "title": "Statut et filtres",
-    "subtitle": "Filtrer les applications par statut, environnement ou cible",
+    "title": "Filtres",
+    "subtitle": "Filtrer par environnement, état d’exécution ou cible",
     "allProjects": "Toutes les applications",
     "cloud": "Cloud géré",
     "local": "Local",
-    "statusSection": "Statut",
+    "statusSection": "État d’exécution",
     "environmentSection": "Environnement",
     "targetSection": "Cible de déploiement",
     "allEnvironments": "Tous",
@@ -45,8 +45,8 @@
       "attention": "Action requise",
       "in_progress": "En cours",
       "failed": "En échec",
-      "inactive": "En pause / annulées",
-      "draft": "Brouillon / liées"
+      "inactive": "En pause",
+      "draft": "Non déployé"
     }
   },
   "card": {

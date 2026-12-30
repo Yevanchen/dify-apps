@@ -250,7 +250,7 @@ describe("Project cards — owner avatar & environment badge", () => {
     }
   });
 
-  it("shows preview/development chips only for non-production environments", () => {
+  it("shows environment chips for production, preview, and development in both views", () => {
     const preview = project({ activeDeploymentId: "d1", environmentType: "preview" });
     const dev = project({ activeDeploymentId: "d1", environmentType: "development" });
     const prod = project({ activeDeploymentId: "d1", environmentType: "production" });
@@ -261,8 +261,7 @@ describe("Project cards — owner avatar & environment badge", () => {
       expect(text(html)).toContain("Development");
     }
     for (const html of [render(prod), renderGrid(prod)]) {
-      expect(text(html)).not.toContain("Preview");
-      expect(text(html)).not.toContain("Development");
+      expect(text(html)).toContain("Production");
     }
   });
 });

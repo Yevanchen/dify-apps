@@ -153,36 +153,25 @@ export function buildProjectTargetFilterOptions(
   );
 }
 
-/** Build status bucket options visible for `allProjects` with faceted counts from `scopedProjects`. */
+/** Build all 6 runtime status bucket options with faceted counts from `scopedProjects`. */
 export function buildProjectStatusOptions(
-  allProjects: Project[],
+  _allProjects: Project[],
   scopedProjects: Project[],
-  activeStatus: ProjectStatusFilter,
+  _activeStatus: ProjectStatusFilter,
   t: Dictionary,
 ): ProjectStatusOption[] {
-  const allCounts = new Map<ProjectStatusBucket, number>();
   const scopedCounts = new Map<ProjectStatusBucket, number>();
-  for (const project of allProjects) {
-    const bucket = projectStatusBucket(project);
-    allCounts.set(bucket, (allCounts.get(bucket) ?? 0) + 1);
-  }
   for (const project of scopedProjects) {
     const bucket = projectStatusBucket(project);
     scopedCounts.set(bucket, (scopedCounts.get(bucket) ?? 0) + 1);
   }
-  const buckets = PROJECT_STATUS_BUCKETS.filter(
-    bucket =>
-      (allCounts.get(bucket) ?? 0) > 0 ||
-      (scopedCounts.get(bucket) ?? 0) > 0 ||
-      bucket === activeStatus,
-  );
   return [
     {
       value: "all",
       label: t.projects.filters.allProjects,
       count: scopedProjects.length,
     },
-    ...buckets.map(bucket => ({
+    ...PROJECT_STATUS_BUCKETS.map(bucket => ({
       value: bucket,
       label: t.projects.filters.statusBuckets[bucket],
       count: scopedCounts.get(bucket) ?? 0,
@@ -190,36 +179,25 @@ export function buildProjectStatusOptions(
   ];
 }
 
-/** Build environment options present in `allProjects` with faceted counts from `scopedProjects`. */
+/** Build all 3 environment options with faceted counts from `scopedProjects`. */
 export function buildProjectEnvironmentOptions(
-  allProjects: Project[],
+  _allProjects: Project[],
   scopedProjects: Project[],
-  activeEnvironment: ProjectEnvironmentFilter,
+  _activeEnvironment: ProjectEnvironmentFilter,
   t: Dictionary,
 ): ProjectEnvironmentOption[] {
-  const allCounts = new Map<ProjectEnvironmentKind, number>();
   const scopedCounts = new Map<ProjectEnvironmentKind, number>();
-  for (const project of allProjects) {
-    const env = projectEnvironmentType(project);
-    allCounts.set(env, (allCounts.get(env) ?? 0) + 1);
-  }
   for (const project of scopedProjects) {
     const env = projectEnvironmentType(project);
     scopedCounts.set(env, (scopedCounts.get(env) ?? 0) + 1);
   }
-  const kinds = PROJECT_ENVIRONMENT_KINDS.filter(
-    kind =>
-      (allCounts.get(kind) ?? 0) > 0 ||
-      (scopedCounts.get(kind) ?? 0) > 0 ||
-      kind === activeEnvironment,
-  );
   return [
     {
       value: "all",
       label: t.projects.filters.allEnvironments,
       count: scopedProjects.length,
     },
-    ...kinds.map(kind => ({
+    ...PROJECT_ENVIRONMENT_KINDS.map(kind => ({
       value: kind,
       label: t.projectSettings.domainExposure.environment[kind],
       count: scopedCounts.get(kind) ?? 0,
@@ -263,7 +241,6 @@ export function ProjectFilters({ projects, active, onChange }: ProjectFiltersPro
   );
   const targetOptions = buildProjectTargetFilterOptions(projects, targetScoped, t);
 
-  const showEnvironments = environmentOptions.length > 2 || active.environment !== "all";
   const showTargets = targetOptions.length > 1 || active.target.kind !== "all";
   const isDirty = hasActiveCollectionFilters(active);
 
@@ -287,12 +264,45 @@ export function ProjectFilters({ projects, active, onChange }: ProjectFiltersPro
 
       <div className="p-2 space-y-3">
         <div>
-          <p className="px-3 pt-1 pb-1.5 text-[11px] font-medium text-muted-foreground">
+          <p className="px-3 pt-1 pb-2 text-[11px] font-medium text-muted-foreground">
+            {copy.environmentSection}
+          </p>
+          <div className="flex flex-wrap gap-1.5 px-2 pb-1">
+            {environmentOptions.map((opt) => {
+              const isActive = opt.value === active.environment;
+              const isEmpty = opt.count === 0 && !isActive && opt.value !== "all";
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => onChange({ ...active, environment: opt.value })}
+                  aria-pressed={isActive}
+                  className={
+                    "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs transition-colors " +
+                    (isActive
+                      ? "bg-primary/10 text-foreground font-medium"
+                      : "bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground") +
+                    (isEmpty ? " opacity-55 hover:opacity-100" : "")
+                  }
+                >
+                  <span>{opt.label}</span>
+                  <span className={"tabular-nums " + (isActive ? "text-foreground" : "text-muted-foreground/70")}>
+                    {opt.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="border-t border-border/50 pt-3">
+          <p className="px-3 pb-1.5 text-[11px] font-medium text-muted-foreground">
             {copy.statusSection}
           </p>
           <div className="space-y-0.5">
             {statusOptions.map((opt) => {
               const isActive = opt.value === active.status;
+              const isEmpty = opt.count === 0 && !isActive && opt.value !== "all";
               return (
                 <button
                   key={opt.value}
@@ -303,7 +313,8 @@ export function ProjectFilters({ projects, active, onChange }: ProjectFiltersPro
                     "w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-colors " +
                     (isActive
                       ? "bg-primary/10 text-foreground font-medium"
-                      : "text-muted-foreground hover:bg-muted/60 hover:text-foreground")
+                      : "text-muted-foreground hover:bg-muted/60 hover:text-foreground") +
+                    (isEmpty ? " opacity-55 hover:opacity-100" : "")
                   }
                 >
                   <span className="flex size-4 shrink-0 items-center justify-center" aria-hidden="true">
@@ -322,38 +333,6 @@ export function ProjectFilters({ projects, active, onChange }: ProjectFiltersPro
             })}
           </div>
         </div>
-
-        {showEnvironments && (
-          <div className="border-t border-border/50 pt-3">
-            <p className="px-3 pb-2 text-[11px] font-medium text-muted-foreground">
-              {copy.environmentSection}
-            </p>
-            <div className="flex flex-wrap gap-1.5 px-2 pb-1">
-              {environmentOptions.map((opt) => {
-                const isActive = opt.value === active.environment;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    onClick={() => onChange({ ...active, environment: opt.value })}
-                    aria-pressed={isActive}
-                    className={
-                      "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs transition-colors " +
-                      (isActive
-                        ? "bg-primary/10 text-foreground font-medium"
-                        : "bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground")
-                    }
-                  >
-                    <span>{opt.label}</span>
-                    <span className={"tabular-nums " + (isActive ? "text-foreground" : "text-muted-foreground/70")}>
-                      {opt.count}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
 
         {showTargets && (
           <div className="border-t border-border/50 pt-3">

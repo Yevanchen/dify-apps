@@ -30,12 +30,12 @@
     "button": "Bir sunucu bağla"
   },
   "filters": {
-    "title": "Durum ve filtreler",
-    "subtitle": "Uygulamaları duruma, ortama veya hedefe göre filtrele",
+    "title": "Filtreler",
+    "subtitle": "Ortama, çalışma durumuna veya hedefe göre filtrele",
     "allProjects": "Tüm uygulamalar",
     "cloud": "Yönetilen bulut",
     "local": "Yerel",
-    "statusSection": "Durum",
+    "statusSection": "Çalışma durumu",
     "environmentSection": "Ortam",
     "targetSection": "Dağıtım hedefi",
     "allEnvironments": "Tümü",
@@ -45,8 +45,8 @@
       "attention": "İşlem gerekiyor",
       "in_progress": "Devam ediyor",
       "failed": "Başarısız",
-      "inactive": "Duraklatıldı / iptal",
-      "draft": "Taslak / bağlı"
+      "inactive": "Duraklatıldı",
+      "draft": "Dağıtılmadı"
     }
   },
   "card": {

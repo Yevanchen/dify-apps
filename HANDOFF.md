@@ -80,6 +80,7 @@
   - `apps/api`（`project-home.integration.test.ts`）：**1/1** 文件，**3/3** 用例通过
   - `apps/dashboard`：**465/465** 文件，**5,706/5,706** 用例通过
   - `git diff --check` 通过，新增硬编码颜色 **0** 命中
+- **布局与双维度标签补修**：修复 `DashboardHomeClient.tsx` `row-span-2` 导致搜索栏下方被 `<aside>` 撑高的留白（改为 `items-start` 双列，左侧包裹搜索栏+列表）；`ProjectGridCard.tsx` / `ProjectCard.tsx` 对全部卡片常驻展示环境标签（`生产` / `预览` / `开发`）与运行状态胶囊；`ProjectFilters.tsx` 常驻先展示**环境**（3 项）再展示**运行状态**（6 桶，`inactive` 改为 `已停用`、`draft` 改为 `未部署`，10 语言对齐，0 项淡化可点）。
 
 ---
 

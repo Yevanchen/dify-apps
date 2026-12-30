@@ -99,18 +99,18 @@ const ProjectCard: React.FC<Props> = ({ project, updateAvailable, onChanged }) =
         <div className="col-span-2 min-w-0 text-start @xl/project-row:w-44 @xl/project-row:flex-none @3xl/project-row:w-56">
           <div className="flex min-w-0 items-center gap-1.5">
             <p className="min-w-0 truncate text-sm font-medium text-foreground" title={project.name}>{project.name}</p>
-            {envType !== "production" && (
-              <span
-                className={
-                  "shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-medium " +
-                  (envType === "preview"
-                    ? "bg-info-bg text-info"
+            <span
+              className={
+                "shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-medium " +
+                (envType === "preview"
+                  ? "bg-info-bg text-info"
+                  : envType === "development"
+                    ? "bg-warning-bg text-warning"
                     : "bg-muted text-muted-foreground")
-                }
-              >
-                {t.projectSettings.domainExposure.environment[envType]}
-              </span>
-            )}
+              }
+            >
+              {t.projectSettings.domainExposure.environment[envType]}
+            </span>
             {project.activeVersion != null && (
               <span
                 className="shrink-0 rounded-md bg-muted/60 px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted-foreground"

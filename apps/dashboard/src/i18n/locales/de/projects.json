@@ -30,12 +30,12 @@
     "button": "Server verbinden"
   },
   "filters": {
-    "title": "Anwendungsstatus & Filter",
-    "subtitle": "Apps nach Zustand, Umgebung oder Ziel filtern",
+    "title": "Filterauswahl",
+    "subtitle": "Nach Umgebung, Laufzeitstatus oder Ziel filtern",
     "allProjects": "Alle Apps",
     "cloud": "Verwaltete Cloud",
     "local": "Lokal",
-    "statusSection": "Anwendungsstatus",
+    "statusSection": "Laufzeitstatus",
     "environmentSection": "Umgebung",
     "targetSection": "Bereitstellungsziel",
     "allEnvironments": "Alle",
@@ -45,8 +45,8 @@
       "attention": "Handlung nötig",
       "in_progress": "In Bearbeitung",
       "failed": "Fehlgeschlagen",
-      "inactive": "Pausiert / abgebrochen",
-      "draft": "Entwurf / verknüpft"
+      "inactive": "Pausiert",
+      "draft": "Nicht bereitgestellt"
     }
   },
   "card": {

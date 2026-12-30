@@ -241,3 +241,36 @@ it("filters by all 6 status buckets, composes environment and target filters, re
   });
   expect(visibleProjectIds()).toEqual(["live-prod"]);
 });
+
+it("keeps top-aligned two-column layout and always renders all environments and 6 runtime statuses", async () => {
+  const createdAt = "2026-09-01T00:00:00Z";
+  h.home.mockResolvedValue({
+    success: true,
+    projects: [
+      {
+        id: "only-prod",
+        name: "Only Prod",
+        slug: "only-prod",
+        framework: "docker",
+        environmentType: "production",
+        deployTarget: "local",
+        activeDeploymentId: "d1",
+        createdAt,
+      },
+    ],
+  });
+
+  await act(async () => root.render(<I18nProvider><ModalProvider><AppsPage /></ModalProvider></I18nProvider>));
+
+  const aside = container.querySelector("aside")!;
+  expect(aside.className).not.toContain("row-span-2");
+  expect(aside.parentElement?.className).toContain("items-start");
+
+  const asideText = aside.textContent ?? "";
+  for (const envLabel of Object.values(baseDictionary.projectSettings.domainExposure.environment)) {
+    expect(asideText).toContain(envLabel);
+  }
+  for (const bucketLabel of Object.values(baseDictionary.projects.filters.statusBuckets)) {
+    expect(asideText).toContain(bucketLabel);
+  }
+});
