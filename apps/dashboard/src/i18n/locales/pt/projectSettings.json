@@ -527,7 +527,8 @@
     "overview": {
       "description": "Agende backups e restaure os dados do seu projeto.",
       "lastBackup": "Último backup concluído",
-      "noRecentBackup": "Nenhum backup recente",
+      "lastBackupLoaded": "Último backup concluído no histórico carregado",
+      "noRecentBackup": "Nenhum encontrado",
       "scheduledPolicies": "Políticas agendadas",
       "projectScope": "Projeto inteiro",
       "serviceBackup": "Backup do serviço",
@@ -1379,6 +1380,7 @@
     "forwardAuth": "Login único com ForwardAuth",
     "password": "Senha",
     "expiry": "Vencimento em {date}",
+    "expiringSoon": "Expira em breve",
     "environment": {
       "production": "Produção",
       "preview": "Prévia",

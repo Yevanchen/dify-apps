@@ -330,11 +330,12 @@ export function BackupSettings(): React.JSX.Element {
     (id) => !dismissedRunIds.has(id) || !runsById.has(id) || isBackupRunning(runsById.get(id)!),
   );
   const liveRunIds = trackedRunIds.filter((id) => !dismissedRunIds.has(id));
-  const scopeName = (serviceId: string | null) =>
-    scopes.find((scope) => scope.serviceId === serviceId)?.serviceName ?? b.overview.serviceBackup;
   const sameHost = (destination: BackupDestinationSummary) => isSameHostDestination(destination, current?.server);
   const runName = (run: BackupRun) =>
-    run.sourceKind === "project" ? projectData.name : scopeName(run.serviceId);
+    run.sourceKind === "project"
+      ? projectData.name
+      : servicesData.services.find((service) => service.id === run.serviceId)?.name
+        ?? run.serviceId ?? b.overview.serviceBackup;
 
   return (
     <div className="space-y-5">
@@ -374,7 +375,7 @@ export function BackupSettings(): React.JSX.Element {
             <Summary
               className="col-span-2 border-b sm:col-span-1 sm:border-b-0"
               icon="clock"
-              label={b.overview.lastBackup}
+              label={current.hasMore ? b.overview.lastBackupLoaded : b.overview.lastBackup}
               value={
                 lastSuccess
                   ? formatDate(lastSuccess.finishedAt ?? lastSuccess.startedAt, locale)

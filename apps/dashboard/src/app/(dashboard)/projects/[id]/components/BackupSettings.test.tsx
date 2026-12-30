@@ -170,6 +170,20 @@ it("shows recent backups beside destinations before policies and loads bounded p
   expect(host.textContent).not.toContain(b.recent.loadOlder);
 });
 
+it("scopes the latest successful backup to loaded runs until the last history page", async () => {
+  for (const run of saved.slice(0, 10)) run.status = "failed";
+  await render();
+  const summary = host.querySelector("dl")!;
+  expect(summary.querySelector("dt")?.textContent).toBe("Latest successful backup in loaded history");
+  expect(summary.querySelector("dd")?.textContent).toBe(b.overview.noRecentBackup);
+  await click(b.recent.loadOlder);
+  expect(summary.querySelector("dt")?.textContent).toBe(b.overview.lastBackupLoaded);
+  const date = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" });
+  expect(summary.querySelector("dd")?.textContent).toBe(date.format(Date.parse(saved[10].finishedAt!)));
+  await click(b.recent.loadOlder);
+  expect(summary.querySelector("dt")?.textContent).toBe(b.overview.lastBackup);
+});
+
 it("keeps the visible history on a page failure and retries the same cursor without duplicate requests", async () => {
   await render();
   const page = deferred<{ data: BackupRun[] }>();
@@ -294,6 +308,13 @@ it("warns only on the matching destination and passes that warning into review",
   await click(b.recent.restore);
   expect(host.textContent!.split(warning)).toHaveLength(3);
   expect(host.querySelector<HTMLInputElement>('input[value="copy"]')?.checked).toBe(true);
+});
+
+it("identifies an unlisted source service by its saved ID when opening restore", async () => {
+  saved = [{ ...row(1), serviceId: "archived-db" }];
+  await render();
+  await click(b.recent.restore);
+  expect(host.textContent).toContain("Service: archived-db");
 });
 
 it("shows a previous cutover outside the wizard and switches back from its persisted preview", async () => {

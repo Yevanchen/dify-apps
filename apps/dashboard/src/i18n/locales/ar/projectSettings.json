@@ -527,7 +527,8 @@
     "overview": {
       "description": "جدوِل النسخ الاحتياطية واستعد بيانات مشروعك.",
       "lastBackup": "آخر نسخة احتياطية ناجحة",
-      "noRecentBackup": "لا توجد نسخة حديثة",
+      "lastBackupLoaded": "آخر نسخة احتياطية ناجحة في السجل المحمّل",
+      "noRecentBackup": "لم يُعثر على أي نسخة",
       "scheduledPolicies": "السياسات المجدولة",
       "projectScope": "المشروع بالكامل",
       "serviceBackup": "نسخة احتياطية للخدمة",
@@ -1379,6 +1380,7 @@
     "forwardAuth": "الدخول الموحّد عبر ForwardAuth",
     "password": "كلمة مرور",
     "expiry": "تاريخ الانتهاء {date}",
+    "expiringSoon": "تنتهي الصلاحية قريبًا",
     "environment": {
       "production": "الإنتاج",
       "preview": "المعاينة",

@@ -1,7 +1,6 @@
 "use client";
 
 import { supportsRestoreCopy, type RestoreCopyPreview } from "@repo/contracts";
-import { normalizeServiceLabel } from "@repo/core";
 import { Button } from "@/components/ui/button";
 import { formatBytes } from "@/lib/formatBytes";
 import { Icon as UiIcon } from "@repo/ui/icons";
@@ -191,6 +190,7 @@ export function RestoreWizard({
         {step === "prepared" && (
           <ConfirmStep
             restore={restore}
+            backupStartedAt={sourceRun.startedAt}
             serviceName={confirmationName}
             mismatch={targetMode === "copy" && restore?.mode !== "copy"}
             typed={typed}
@@ -257,6 +257,17 @@ function StepIndicator({ step }: { step: WizardStep }): React.JSX.Element {
   );
 }
 
+function BackupTime({ startedAt }: { startedAt: string }) {
+  const { locale } = useI18n();
+  const time = Date.parse(startedAt);
+  if (!Number.isFinite(time)) return <>—</>;
+  return (
+    <time dateTime={startedAt}>
+      {new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "medium" }).format(time)}
+    </time>
+  );
+}
+
 function ReviewStep({
   sourceRun,
   serviceName,
@@ -286,11 +297,10 @@ function ReviewStep({
   const m = t.misc.restoreWizard;
   const copy = targetMode === "copy";
   const name = serviceName || m.serviceRestore;
-  const suggested = normalizeServiceLabel(name).slice(0, 45).replace(/-+$/, "") + "-restored-…";
   const steps = copy
     ? [
         interpolate(m.keepRunning, { name }),
-        interpolate(m.restoreInto, { copy: suggested }),
+        m.restoreInto,
         m.verifyCopy,
         m.switchWhenReady,
       ]
@@ -305,7 +315,7 @@ function ReviewStep({
       <div className="rounded-xl bg-muted/40 p-4 text-sm">
         <p className="text-foreground/80">
           {m.reviewPre}
-          <strong>{new Date(sourceRun.startedAt).toLocaleString()}</strong>
+          <strong><BackupTime startedAt={sourceRun.startedAt} /></strong>
           {m.reviewPost}
         </p>
         <p className="mt-2 text-xs text-muted-foreground">
@@ -439,6 +449,7 @@ function PreparingStep({
 
 function ConfirmStep({
   restore,
+  backupStartedAt,
   serviceName,
   mismatch,
   typed,
@@ -448,6 +459,7 @@ function ConfirmStep({
   busy,
 }: {
   restore: BackupRestore | null;
+  backupStartedAt: string;
   serviceName: string;
   mismatch: boolean;
   typed: string;
@@ -456,9 +468,10 @@ function ConfirmStep({
   onApply: () => void;
   busy: boolean;
 }): React.JSX.Element {
-  const { t } = useI18n();
+  const { t, dir } = useI18n();
   const m = t.misc.restoreWizard;
   const copy = restore?.mode === "copy";
+  const copyName = copy && restore.meta?.copyName;
   const ok = !mismatch && serviceName.length > 0 && typed === serviceName;
   if (mismatch)
     return (
@@ -476,11 +489,19 @@ function ConfirmStep({
       <div className="rounded-xl border border-success-border bg-success-bg p-4">
         <div className="flex items-start gap-2">
           <UiIcon name="check-circle" className="mt-0.5 size-4 text-success shrink-0" />
-          <div className="text-sm text-foreground/80">
+          <div className="min-w-0 text-sm text-foreground/80">
             <p className="font-medium">{m.verified}</p>
+            <p id="restore-summary" className="mt-1 break-words text-foreground">
+              <BackupTime startedAt={backupStartedAt} /> · <bdi>{serviceName || "—"}</bdi>{" "}
+              {dir === "rtl" ? "←" : "→"}{" "}
+              <strong className="font-medium">
+                {copy ? m.newCopy : m.inPlaceTarget}
+                {copyName && <> (<bdi>{copyName}</bdi>)</>}
+              </strong>
+            </p>
             <p className="mt-1 text-xs text-muted-foreground">
               {copy
-                ? interpolate(m.restoreInto, { copy: restore.meta?.copyName ?? m.copyTarget })
+                ? m.restoreInto
                 : interpolate(m.preparedInfo, {
                     size: restore?.bytesRestored ? formatBytes(restore.bytesRestored) : "—",
                   })}
@@ -497,7 +518,7 @@ function ConfirmStep({
         <div className="rounded-xl border border-danger-border bg-danger-bg p-4">
           <div className="flex items-start gap-2">
             <UiIcon name="warning" className="mt-0.5 size-4 text-danger shrink-0" />
-            <p className="text-sm text-foreground/80">
+            <label className="text-sm text-foreground/80" htmlFor="confirm-restore-service">
               {m.confirmPre}
               <strong>{m.confirmStrong}</strong>
               {m.confirmMid}
@@ -505,13 +526,14 @@ function ConfirmStep({
                 {serviceName}
               </code>
               {m.confirmPost}
-            </p>
+            </label>
           </div>
         </div>
       )}
 
       <input
         id="confirm-restore-service"
+        aria-describedby="restore-summary"
         value={typed}
         onChange={(e) => setTyped(e.target.value)}
         placeholder={serviceName}

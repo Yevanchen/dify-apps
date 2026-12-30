@@ -527,7 +527,8 @@
     "overview": {
       "description": "Plane Backups und stelle deine Projektdaten wieder her.",
       "lastBackup": "Letztes erfolgreiches Backup",
-      "noRecentBackup": "Kein aktuelles Backup",
+      "lastBackupLoaded": "Letztes erfolgreiches Backup im geladenen Verlauf",
+      "noRecentBackup": "Keines gefunden",
       "scheduledPolicies": "Geplante Richtlinien",
       "projectScope": "Gesamtes Projekt",
       "serviceBackup": "Service-Backup",
@@ -1379,6 +1380,7 @@
     "forwardAuth": "SSO über ForwardAuth",
     "password": "Passwort",
     "expiry": "Ablaufdatum {date}",
+    "expiringSoon": "Läuft bald ab",
     "environment": {
       "production": "Produktion",
       "preview": "Vorschau",

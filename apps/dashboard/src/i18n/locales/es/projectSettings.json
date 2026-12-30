@@ -527,7 +527,8 @@
     "overview": {
       "description": "Programa copias de seguridad y restaura los datos de tu proyecto.",
       "lastBackup": "Última copia completada",
-      "noRecentBackup": "Sin copias recientes",
+      "lastBackupLoaded": "Última copia completada en el historial cargado",
+      "noRecentBackup": "No se encontró ninguna",
       "scheduledPolicies": "Políticas programadas",
       "projectScope": "Todo el proyecto",
       "serviceBackup": "Copia del servicio",
@@ -1379,6 +1380,7 @@
     "forwardAuth": "Inicio de sesión único con ForwardAuth",
     "password": "Contraseña",
     "expiry": "Vencimiento {date}",
+    "expiringSoon": "Vence pronto",
     "environment": {
       "production": "Producción",
       "preview": "Vista previa",

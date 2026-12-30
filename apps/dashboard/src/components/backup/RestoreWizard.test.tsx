@@ -67,6 +67,14 @@ function button(text: string) {
 }
 const click = (text: string) => act(async () => button(text).click());
 const closeButton = () => host.querySelector<HTMLButtonElement>(`button[aria-label="${m.close}"]`)!;
+function expectSummary(target: string, name = "Database") {
+  const input = host.querySelector("#confirm-restore-service")!;
+  const summary = document.getElementById(input.getAttribute("aria-describedby")!)!;
+  const date = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "medium" });
+  expect(summary.querySelector("time")?.dateTime).toBe(source.startedAt);
+  expect(summary.textContent).toBe(`${date.format(Date.parse(source.startedAt))} · ${name} → ${target}`);
+}
+
 async function status(status: BackupRestore["status"], extra: Partial<BackupRestore> = {}) {
   stream.restore = {
     id: "restore-one",
@@ -119,6 +127,7 @@ describe("restore workflow", () => {
     await click(m.continuePrepare);
     stream.restore = { id: "restore-one", status: "prepared" } as BackupRestore;
     await render(appRun, null);
+    expectSummary(m.inPlaceTarget, "project-app");
     expect(button(m.applyRestore).disabled).toBe(true);
     await typeName("project-app");
     await click(m.applyRestore);
@@ -152,7 +161,8 @@ describe("restore workflow", () => {
     await click(m.continuePrepare);
     expect(api.protect).toHaveBeenCalledWith(source.id, { protected: true });
     expect(api.apply).not.toHaveBeenCalled();
-    await status("prepared");
+    await status("prepared", { mode: "in_place", startedAt: "2026-10-01T09:00:00Z" });
+    expectSummary("Overwrite in place");
     expect(button(m.applyRestore).disabled).toBe(true);
     await typeName("database");
     expect(button(m.applyRestore).disabled).toBe(true);
@@ -235,10 +245,11 @@ describe("restore to a separate service", () => {
     expect(host.querySelectorAll("ol.list-decimal li")).toHaveLength(4);
     expect(host.textContent).toContain(baseDictionary.misc.backups.sameHostWarning);
     expect(host.textContent).not.toContain(m.overwriteWarning);
+    expect(host.textContent).not.toContain("-restored-");
     await click(m.continuePrepare);
     expect(api.prepare).toHaveBeenCalledWith(run.id, { targetMode: "copy" });
     await status("prepared", { mode: "copy", meta: { copyName: preview.copyName } });
-    expect(host.textContent).toContain(preview.copyName);
+    expectSummary(`New copy (${preview.copyName})`);
     expect(button(m.applyCopy).disabled).toBe(true);
     await typeName("Database");
     await click(m.applyCopy);
@@ -253,6 +264,16 @@ describe("restore to a separate service", () => {
     await click(m.switchBack);
     expect(api.back).toHaveBeenCalledWith(preview.restoreId, "v2");
     expect(button(m.cutover).disabled).toBe(false);
+  });
+
+  it("shows only the copy mode when the server has not supplied a name", async () => {
+    await render(run);
+    await click(m.continuePrepare);
+    await status("prepared", { mode: "copy", meta: { copyServiceId: "internal-id" } });
+    expectSummary(m.newCopy);
+    expect(host.textContent).not.toContain("internal-id");
+    expect(host.textContent).not.toContain("-restored-");
+    expect(button(m.applyCopy).disabled).toBe(true);
   });
 
   it("requires explicit overwrite with a destructive review", async () => {

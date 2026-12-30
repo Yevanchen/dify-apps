@@ -527,7 +527,8 @@
     "overview": {
       "description": "Planifiez les sauvegardes et restaurez les données de votre projet.",
       "lastBackup": "Dernière sauvegarde réussie",
-      "noRecentBackup": "Aucune sauvegarde récente",
+      "lastBackupLoaded": "Dernière sauvegarde réussie dans l’historique chargé",
+      "noRecentBackup": "Aucune trouvée",
       "scheduledPolicies": "Politiques planifiées",
       "projectScope": "Projet entier",
       "serviceBackup": "Sauvegarde du service",
@@ -1379,6 +1380,7 @@
     "forwardAuth": "SSO via ForwardAuth",
     "password": "Mot de passe",
     "expiry": "Expiration le {date}",
+    "expiringSoon": "Expire bientôt",
     "environment": {
       "production": "En production",
       "preview": "Aperçu",

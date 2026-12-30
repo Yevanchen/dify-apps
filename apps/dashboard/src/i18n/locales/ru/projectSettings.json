@@ -577,7 +577,8 @@
     "overview": {
       "description": "Настройте расписание резервного копирования и восстанавливайте данные проекта.",
       "lastBackup": "Последняя успешная копия",
-      "noRecentBackup": "Нет недавних копий",
+      "lastBackupLoaded": "Последняя успешная копия в загруженной истории",
+      "noRecentBackup": "Не найдено",
       "scheduledPolicies": "Запланированные политики",
       "projectScope": "Весь проект",
       "serviceBackup": "Копия сервиса",
@@ -1379,6 +1380,7 @@
     "forwardAuth": "Единый вход через ForwardAuth",
     "password": "Пароль",
     "expiry": "Срок действия до {date}",
+    "expiringSoon": "Скоро истекает",
     "environment": {
       "production": "Рабочая среда",
       "preview": "Предпросмотр",

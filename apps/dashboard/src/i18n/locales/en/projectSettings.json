@@ -577,7 +577,8 @@
     "overview": {
       "description": "Schedule backups and restore your project data.",
       "lastBackup": "Latest successful backup",
-      "noRecentBackup": "No recent backup",
+      "lastBackupLoaded": "Latest successful backup in loaded history",
+      "noRecentBackup": "None found",
       "scheduledPolicies": "Scheduled policies",
       "projectScope": "Entire project",
       "serviceBackup": "Service backup",
@@ -1379,6 +1380,7 @@
     "forwardAuth": "ForwardAuth SSO",
     "password": "Password",
     "expiry": "Expiry {date}",
+    "expiringSoon": "Expiring soon",
     "environment": {
       "production": "Production",
       "preview": "Preview",

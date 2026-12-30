@@ -27,7 +27,7 @@ import type { MonitoringHealthSnapshot } from "@/lib/api/issues";
 import { AutomaticMonitoringCard } from "./AutomaticMonitoringCard";
 
 type HealthCopy = Dictionary["issues"]["monitoring"]["health"];
-type HealthFilter = "all" | "problems";
+type HealthFilter = "all" | "problems" | WorkloadHealthRow["state"];
 type HealthView = "tree" | "flat";
 
 const tone = {
@@ -189,6 +189,7 @@ export function MonitoringHealth() {
     const q = query.trim().toLowerCase();
     return rows.filter((row) => {
       if (filter === "problems" && row.state === "healthy") return false;
+      if (filter !== "all" && filter !== "problems" && row.state !== filter) return false;
       return !q || `${row.projectName} ${row.serviceName} ${row.serverName}`.toLowerCase().includes(q);
     });
   }, [rows, filter, query]);
@@ -396,7 +397,23 @@ export function MonitoringHealth() {
           </div>
 
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-            {statusSlices(metrics.counts, copy).map((slice) => <button key={slice.key} type="button" onClick={() => setFilter(slice.key === "healthy" ? "all" : "problems")} className="rounded-xl border border-border/50 bg-card px-4 py-3 text-start transition-colors hover:bg-muted/30"><div className="mb-2 size-2 rounded-full" style={{ backgroundColor: slice.color }} /><p className="text-2xl font-semibold tabular-nums text-foreground">{slice.value}</p><p className="text-xs text-muted-foreground">{slice.label}</p></button>)}
+            {statusSlices(metrics.counts, copy).map((slice) => (
+              <button
+                key={slice.key}
+                type="button"
+                aria-pressed={filter === slice.key}
+                onClick={() => setFilter(filter === slice.key ? "all" : slice.key)}
+                className={`min-w-0 rounded-xl border px-4 py-3 text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                  filter === slice.key
+                    ? "border-info-solid bg-info-bg hover:border-info"
+                    : "border-border/50 bg-card hover:bg-muted/30"
+                }`}
+              >
+                <span className="mb-2 block size-2 rounded-full" style={{ backgroundColor: slice.color }} />
+                <span className="block text-2xl font-semibold tabular-nums text-foreground">{slice.value}</span>
+                <span className="block break-words text-xs text-muted-foreground">{slice.label}</span>
+              </button>
+            ))}
           </div>
         </>
       )}
@@ -474,7 +491,8 @@ export function MonitoringHealth() {
   );
 }
 
-const chip = "max-w-full truncate rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground";
+const chipBase = "max-w-full rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground";
+const chip = `${chipBase} truncate`;
 
 function ProjectChips({ row }: { row: WorkloadHealthRow }) {
   const { t } = useI18n();
@@ -483,7 +501,8 @@ function ProjectChips({ row }: { row: WorkloadHealthRow }) {
   const environment = row.environmentType;
   const version = [row.deploymentVersion != null && `v${row.deploymentVersion}`, row.releaseVersion]
     .filter(Boolean).join(" · ");
-  const latency = row.p95ResponseTimeMs ?? row.avgResponseTimeMs;
+  const hasP95 = Number.isFinite(row.p95ResponseTimeMs);
+  const latency = hasP95 ? row.p95ResponseTimeMs : row.avgResponseTimeMs;
   return (
     <>
       {environment && (
@@ -492,9 +511,10 @@ function ProjectChips({ row }: { row: WorkloadHealthRow }) {
         </span>
       )}
       {version && <span className={chip} dir="ltr" title={version}>{version}</span>}
-      <span className={`${chip} tabular-nums`} title={copy.latencyHint}>
+      <span className={`${chipBase} tabular-nums`} title={copy.latencyHint}>
+        {copy.latencyWindow} ·{" "}
         {latency != null && Number.isFinite(latency)
-          ? interpolate(row.p95ResponseTimeMs != null ? copy.latencyP95 : copy.latencyAvg, { ms: latency })
+          ? interpolate(hasP95 ? copy.latencyP95 : copy.latencyAvg, { ms: latency })
           : "—"}
       </span>
     </>
