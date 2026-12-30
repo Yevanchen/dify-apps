@@ -527,7 +527,8 @@
     "overview": {
       "description": "バックアップをスケジュールし、プロジェクトのデータを復元します。",
       "lastBackup": "最後に成功したバックアップ",
-      "noRecentBackup": "最近のバックアップなし",
+      "lastBackupLoaded": "読み込み済みの履歴で最後に成功したバックアップ",
+      "noRecentBackup": "該当なし",
       "scheduledPolicies": "スケジュール済みポリシー",
       "projectScope": "プロジェクト全体",
       "serviceBackup": "サービスのバックアップ",
@@ -1379,6 +1380,7 @@
     "forwardAuth": "ForwardAuth シングルサインオン",
     "password": "パスワード",
     "expiry": "有効期限 {date}",
+    "expiringSoon": "まもなく期限切れ",
     "environment": {
       "production": "本番",
       "preview": "プレビュー",

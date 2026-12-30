@@ -330,13 +330,64 @@ describe("workload health views", () => {
     ];
   });
 
-  it("marks missing latency in both views without hiding an observed zero", async () => {
+  it("filters every status independently and clears the active card back to all services", async () => {
+    snapshot.data.push({
+      ...snapshot.data[0], serviceId: "api", serviceKey: "api", serviceName: "API",
+      containerId: "c5", state: "crash_loop",
+    });
     await render();
-    expect(group("Reports").textContent).toContain("—");
-    expect(group("Reports").textContent).not.toContain("0ms");
-    expect(group("Search").textContent).toContain("Avg 0ms");
+    const statuses = [
+      ["Healthy", "Web"], ["Unhealthy", "Jobs"], ["Crash loop", "API"],
+      ["Down", "Index"], ["Unknown", "Charts"],
+    ];
+    for (const [label, name] of statuses) {
+      await click(`1${label}`);
+      expect(button(`1${label}`)?.getAttribute("aria-pressed")).toBe("true");
+      expect(button(`1${label}`)?.classList.contains("border-info-solid")).toBe(true);
+      expect(button("All services")?.getAttribute("aria-pressed")).toBe("false");
+      expect(button("Needs attention")?.getAttribute("aria-pressed")).toBe("false");
+      expect(container.querySelectorAll('a[href$="/health"]')).toHaveLength(1);
+      expect(service(name)).toBeTruthy();
+    }
+    expect(group("West").textContent).not.toContain("problem");
+    expect(button("1Down")?.getAttribute("aria-pressed")).toBe("false");
+    await click("1Unknown");
+    expect(button("1Unknown")?.getAttribute("aria-pressed")).toBe("false");
+    expect(button("All services")?.getAttribute("aria-pressed")).toBe("true");
+    expect(container.querySelectorAll('a[href$="/health"]')).toHaveLength(5);
+  });
+
+  it("combines status cards with search and preserves the query when changing views or clearing", async () => {
+    await render();
+    const search = container.querySelector<HTMLInputElement>('input[type="search"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search, "store");
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await click("1Down");
+    expect(container.textContent).toContain("No services match this filter.");
+    await click("1Healthy");
+    expect(group("Store")).toBeTruthy();
+    expect(service("Jobs")).toBeUndefined();
     await click("Flat");
-    expect(service("Charts")?.textContent).toContain("—");
+    expect(service("Web")).toBeTruthy();
+    expect(service("Jobs")).toBeUndefined();
+    await click("1Healthy");
+    expect(service("Jobs")).toBeTruthy();
+    expect(service("Index")).toBeUndefined();
+    expect(search.value).toBe("store");
+  });
+
+  it("labels the latency window and estimate in both views, distinguishing zero from missing data", async () => {
+    await render();
+    expect(group("Store").textContent).toContain("Last 24h · Est. P95 120ms");
+    expect(group("Search").textContent).toContain("Last 24h · Avg 0ms");
+    expect(group("Reports").textContent).toContain("Last 24h · —");
+    expect(group("Reports").textContent).not.toContain("0ms");
+    await click("Flat");
+    expect(service("Web")?.textContent).toContain("Last 24h · Est. P95 120ms");
+    expect(service("Index")?.textContent).toContain("Last 24h · Avg 0ms");
+    expect(service("Charts")?.textContent).toContain("Last 24h · —");
     expect(service("Charts")?.textContent).not.toContain("0ms");
   });
 

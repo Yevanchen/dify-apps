@@ -157,9 +157,16 @@ export function DomainExposurePanel({ exposure }: { exposure: SecurityExposureOv
                   >
                     {external && !expired ? ssl.external : `${copy.tls} · ${tlsStatus}`}
                     {item.sslExpiresAt && Number.isFinite(expires) && (
-                      <time dateTime={item.sslExpiresAt} className="block">
-                        {interpolate(copy.expiry, { date: date.format(expires) })}
-                      </time>
+                      <span className="flex flex-wrap items-center gap-1.5 sm:justify-end">
+                        <time dateTime={item.sslExpiresAt}>
+                          {interpolate(copy.expiry, { date: date.format(expires) })}
+                        </time>
+                        {expiringSoon && !expired && item.sslStatus !== "expired" && (
+                          <span className="rounded-full bg-warning-bg px-2 py-0.5 font-medium text-warning">
+                            {copy.expiringSoon}
+                          </span>
+                        )}
+                      </span>
                     )}
                   </span>
                 </span>

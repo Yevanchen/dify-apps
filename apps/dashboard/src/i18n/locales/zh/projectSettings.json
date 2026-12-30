@@ -527,7 +527,8 @@
     "overview": {
       "description": "安排备份并恢复项目数据。",
       "lastBackup": "最近成功的备份",
-      "noRecentBackup": "暂无近期备份",
+      "lastBackupLoaded": "已加载记录中最近成功的备份",
+      "noRecentBackup": "未找到成功记录",
       "scheduledPolicies": "定时策略",
       "projectScope": "整个项目",
       "serviceBackup": "服务备份",
@@ -1379,6 +1380,7 @@
     "forwardAuth": "ForwardAuth 单点登录",
     "password": "密码保护",
     "expiry": "到期日 {date}",
+    "expiringSoon": "即将到期",
     "environment": {
       "production": "生产",
       "preview": "预览",

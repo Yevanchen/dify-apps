@@ -577,7 +577,8 @@
     "overview": {
       "description": "Yedeklemeleri zamanlayın ve proje verilerinizi geri yükleyin.",
       "lastBackup": "Son başarılı yedek",
-      "noRecentBackup": "Yakın zamanda yedek yok",
+      "lastBackupLoaded": "Yüklenen geçmişteki son başarılı yedek",
+      "noRecentBackup": "Bulunamadı",
       "scheduledPolicies": "Zamanlanmış politikalar",
       "projectScope": "Tüm proje",
       "serviceBackup": "Servis yedeği",
@@ -1379,6 +1380,7 @@
     "forwardAuth": "ForwardAuth ile tek oturum açma",
     "password": "Parola",
     "expiry": "Son geçerlilik tarihi {date}",
+    "expiringSoon": "Süresi yakında dolacak",
     "environment": {
       "production": "Üretim",
       "preview": "Önizleme",
