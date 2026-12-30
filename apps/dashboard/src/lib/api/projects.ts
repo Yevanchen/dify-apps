@@ -24,6 +24,7 @@ import type {
   EnsureProjectInput,
   DeploymentPage,
   ProjectControlOperations,
+  ProjectRuntimeInsights,
   ProjectUptimeSummary,
   RollbackCapacity,
   RouteProtectionInput,
@@ -758,10 +759,13 @@ export const projectsApi = {
   getDeployments: (id: string | number, params?: DeploymentHistoryQuery, signal?: AbortSignal) =>
     api.get<DeploymentPage>(endpoints.projects.deployments(id), { params: { ...params }, signal }),
 
-  getConfigDiff: (id: string, from: string, to: string) =>
+  getRuntimeInsights: (id: string) =>
+    api.get<{ data: ProjectRuntimeInsights }>(`projects/${encodeURIComponent(id)}/runtime-insights`),
+
+  getConfigDiff: (id: string, from: string | undefined, to: string) =>
     api.get<{ data: ReleaseConfigDiff }>(endpoints.projects.configDiff(id), { params: { from, to } }),
 
-  promote: (id: string, body: { deploymentId?: string; targetProjectId?: string }) =>
+  promote: (id: string, body: { deploymentId: string; targetProjectId?: string }) =>
     api.post<{ data: {
       deployment_id: string;
       project_id: string;

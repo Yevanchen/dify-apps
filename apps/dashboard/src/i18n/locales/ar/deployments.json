@@ -1,4 +1,40 @@
 {
+  "agentReceipt": {
+    "title": "التغييرات الأخيرة",
+    "via": "عبر {source}",
+    "viewDiff": "عرض الفروقات",
+    "auditLog": "سجل التدقيق",
+    "project": "تم تحديث المشروع",
+    "service": "تم تغيير الخدمة",
+    "environment": "تم تغيير متغير بيئة",
+    "deployment": "تم تحديث النشر",
+    "promote": "تمت ترقية المعاينة",
+    "rollback": "تم طلب التراجع",
+    "unavailable": "تعذّر تحميل التغييرات الأخيرة."
+  },
+  "configDiffSummary": {
+    "lines": "+{added} / -{removed} أسطر",
+    "changedKeys": "المفاتيح المتغيرة: {keys}",
+    "redacted": "محجوب",
+    "compareRunning": "مقارنة بالإصدار الجاري"
+  },
+  "pendingRestart": {
+    "badge": "تلزم إعادة التشغيل · تغييرات البيئة المعلّقة: {count}",
+    "one": "تلزم إعادة التشغيل · تغيير واحد معلّق في البيئة"
+  },
+  "changeCorrelation": {
+    "title": "تغييرات سبقت الأخطاء مباشرة",
+    "before": "{change} قبل بدء الأخطاء بـ {minutes} د",
+    "compare": "مقارنة التغييرات"
+  },
+  "trustStrip": {
+    "deploy": "نشر",
+    "review": "مراجعة الفروقات",
+    "rollback": "تراجع"
+  },
+  "promoteGuard": {
+    "requiresCommit": "تتطلب الترقية وجود التزام Git"
+  },
   "time": {
     "secondsAgo": "منذ {n} ث",
     "minutesAgo": "منذ {n} د",

@@ -1,6 +1,9 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { reportCaughtError } from "@repo/core/diagnostics";
+import type { ProjectRuntimeInsights } from "@repo/contracts";
+import { projectsApi } from "@/lib/api";
 import { Icon } from "@repo/ui/icons";
 import { Button } from "@/components/ui/button";
 import { CustomSelect } from "@/components/ui/CustomSelect";
@@ -11,6 +14,7 @@ import { ProjectEnvironmentPanel } from "@/components/project-settings/ProjectEn
 import { useProjectSettings } from "@/context/ProjectSettingsContext";
 import { useServiceEnvironmentApply } from "@/hooks/useServiceEnvironmentApply";
 import { ServiceEnvironmentPanel } from "./services/ServiceEnvironmentPanel";
+import { PendingRestartBadge } from "./Deployments";
 import { hasTaskEnvironment } from "@/context/deployment/aws/compose";
 
 type Props = { projectId: string; isOpen: boolean; onClose: () => void };
@@ -54,6 +58,24 @@ function EnvironmentDialog({ projectId, onClose }: Omit<Props, "isOpen">) {
   );
   const applying = runtime.applyingServiceId !== null;
   const locked = applying || busy;
+  const [insights, setInsights] = useState<ProjectRuntimeInsights | null>(null);
+  useEffect(() => {
+    if (locked || !projectData.activeDeploymentId) return;
+    let current = true;
+    // Read on opening the editor and after Save/Apply settles. A failed
+    // advisory read must not prevent saving or undo the user's draft.
+    async function load() {
+      try {
+        const { data } = await projectsApi.getRuntimeInsights(projectId);
+        if (current) setInsights(data);
+      } catch (error) {
+        if (current) setInsights(null);
+        reportCaughtError(error, "dashboard/projects/environment-insights");
+      }
+    }
+    void load();
+    return () => { current = false; };
+  }, [locked, projectId, projectData.activeDeploymentId]);
   const options = [
     { value: "", label: "Shared variables", icon: <Icon name="layers" className="size-4" /> },
     ...rows.map((row) => {
@@ -88,6 +110,11 @@ function EnvironmentDialog({ projectId, onClose }: Omit<Props, "isOpen">) {
       }
       headerExtra={
         <>
+          {/* The shared panel already owns Apply & restart, including the
+              dirty-draft, deployment review and rebuild-only guards. */}
+          {!scope && insights?.environment === "production" && insights.pendingRestart && (
+            <div className="mt-3"><PendingRestartBadge count={insights.pendingCount} /></div>
+          )}
           {rows.length > 0 && (
             <div className="mt-4">
               <CustomSelect
@@ -140,6 +167,7 @@ function EnvironmentDialog({ projectId, onClose }: Omit<Props, "isOpen">) {
           key={selected.id + ":" + revision}
           projectId={projectId}
           service={selected}
+          pendingCount={insights?.services.find(row => row.serviceId === selected.id)?.pendingCount}
           embedded
           managed={managed}
           applying={applying}

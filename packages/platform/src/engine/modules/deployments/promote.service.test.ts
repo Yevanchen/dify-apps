@@ -50,6 +50,17 @@ it("queues the ready preview's revision with production settings and records its
   }));
 });
 
+it("honors the selected preview even if a newer ready preview has been rolled back", async () => {
+  h.latest.mockResolvedValue({ ...source, id: "rolled-back", commitSha: "b".repeat(40) });
+  const result = await promoteDeployment(ctx, preview.id, { deploymentId: source.id });
+  expect(h.deployment).toHaveBeenCalledWith(source.id);
+  expect(h.latest).not.toHaveBeenCalled();
+  expect(h.trigger).toHaveBeenCalledWith(ctx, expect.objectContaining({
+    commitSha: source.commitSha, promotedFromDeploymentId: source.id,
+  }));
+  expect(result.sourceDeploymentId).toBe(source.id);
+});
+
 it("accepts an explicit PR preview on a sibling after checking read access", async () => {
   h.deployment.mockResolvedValue({ ...source, environment: "production" });
   await promoteDeployment(ctx, production.id, { deploymentId: source.id, targetProjectId: production.id });
@@ -88,6 +99,7 @@ it.each([
   ["foreign", { ...source, organizationId: "other" }, 404],
   ["building", { ...source, status: "building" }, 409],
   ["unpinned", { ...source, commitSha: null }, 409],
+  ["whitespace-only commit", { ...source, commitSha: "   " }, 409],
   ["production", { ...source, projectId: "prod", environment: "production" }, 409],
 ] as const)("rejects a %s deployment before dispatch", async (_, row, statusCode) => {
   h.deployment.mockResolvedValue(row);

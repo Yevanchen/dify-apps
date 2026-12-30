@@ -7,10 +7,10 @@ import React, { useState, useRef, useEffect } from "react";
 import { gitProviderDefinition, gitRepositoryLink } from "@repo/core";
 
 import { deployApi, getApiErrorMessage, type RestorePlanUI } from "@/lib/api";
-import { useI18n, interpolate } from "@/components/i18n-provider";
-import { RollbackConfirmDialog } from "./RollbackConfirmDialog";
+import { useI18n } from "@/components/i18n-provider";
+import { CompareRunningLink, RollbackConfirmDialog } from "./RollbackConfirmDialog";
 import type { Deployment as DeploymentRow } from "../types";
-import { canConfirmRestore, canRequestRestorePlan, restoreModeCopy } from "./restore-ui";
+import { canConfirmRestore, canRequestRestorePlan } from "./restore-ui";
 import { deploymentUrl } from "../utils";
 
 /** Picked from the shared row type rather than re-declared with `status: string`:
@@ -24,6 +24,8 @@ type Deployment = Pick<
 
 interface DeploymentMenuProps {
   deployment: Deployment;
+  projectId?: string;
+  activeDeploymentId?: string | null;
   triggerClassName?: string;
   onStatusChange?: () => void;
   /** Lets the row lift its stacking context while the menu is open — the
@@ -33,6 +35,8 @@ interface DeploymentMenuProps {
 
 export const DeploymentMenu: React.FC<DeploymentMenuProps> = ({
   deployment,
+  projectId,
+  activeDeploymentId,
   triggerClassName,
   onStatusChange,
   onOpenChange,
@@ -117,20 +121,6 @@ export const DeploymentMenu: React.FC<DeploymentMenuProps> = ({
       setRollbackBusy(false);
     }
   };
-
-  const mode = restoreModeCopy(confirmPlan?.plan ?? null);
-  const modeLine =
-    mode === "rebuild"
-      ? t.deployments.menu.rollbackModeRebuild
-      : mode === "reacquire-image"
-        ? t.deployments.menu.rollbackModeReacquireImage
-        : mode === "mixed"
-          ? interpolate(t.deployments.menu.rollbackModeMixed, {
-              count: String(confirmPlan?.plan?.rebuildServices.length ?? 0),
-            })
-          : mode === "instant"
-            ? t.deployments.menu.rollbackModeInstant
-            : "";
 
   const handleTogglePin = async (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -248,6 +238,9 @@ export const DeploymentMenu: React.FC<DeploymentMenuProps> = ({
           {!isInFlight && deployment.status !== "building" && (
             <>
               <div className="h-px bg-border/50 my-2" />
+              <CompareRunningLink projectId={projectId} targetDeploymentId={deployment.id}
+                activeDeploymentId={activeDeploymentId} onClick={() => setIsOpen(false)}
+                className="flex w-full items-center gap-3 px-4 py-2.5 text-start text-sm text-foreground/70 transition-colors hover:bg-muted" />
               <button
                 onClick={handleRollback}
                 disabled={!canRollback}
@@ -304,9 +297,11 @@ export const DeploymentMenu: React.FC<DeploymentMenuProps> = ({
       )}
 
       <RollbackConfirmDialog
+        projectId={projectId}
+        targetDeploymentId={deployment.id}
+        activeDeploymentId={activeDeploymentId}
         isOpen={!!confirmPlan}
         plan={confirmPlan?.plan ?? null}
-        modeLine={modeLine}
         busy={rollbackBusy}
         onConfirm={confirmRollback}
         onClose={() => setConfirmPlan(null)}

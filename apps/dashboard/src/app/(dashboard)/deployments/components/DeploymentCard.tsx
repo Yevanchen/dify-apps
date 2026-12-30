@@ -3,6 +3,7 @@
 import { Icon as UiIcon } from "@repo/ui/icons";
 
 import React, { useState } from "react";
+import { reportCaughtError } from "@repo/core/diagnostics";
 import { gitRepositoryLink } from "@repo/core";
 import Link from "next/link";
 import { DeploymentMenu } from "./DeploymentMenu";
@@ -30,7 +31,7 @@ type ServiceStatusLabels = {
 };
 
 interface DeploymentCardProps {
-  deployment: Deployment;
+  deployment: Deployment & { activeDeploymentId?: string | null };
   onStatusChange?: () => void;
   /** Catalog-app projects render the app's brand logo instead of the
    *  stack/framework glyph (an app deploy is a docker-compose stack, but the
@@ -126,6 +127,26 @@ export const DeploymentCard: React.FC<DeploymentCardProps> = ({
   const { linkRef, onRowClick } = useRowLink();
   const [isCommitModalOpen, setIsCommitModalOpen] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [menuRevision, setMenuRevision] = useState(0);
+  const [running, setRunning] = useState<string | null>(null);
+  const { activeDeploymentId, projectId, isActive } = deployment;
+  const handleMenuChange = React.useCallback((open: boolean) => {
+    setIsMenuOpen(open);
+    if (open) {
+      setRunning(null);
+      setMenuRevision(revision => revision + 1);
+    }
+  }, []);
+  React.useEffect(() => {
+    // A filtered or paged global history may not contain the running row.
+    // Let a lookup started on open finish after the menu yields to the dialog.
+    if (!menuRevision || !projectId || isActive || activeDeploymentId) return;
+    let current = true;
+    void projectsApi.getInfo(projectId).then(({ data }) => {
+      if (current && data?.project?.id === projectId) setRunning(data.project.activeDeploymentId ?? null);
+    }).catch(error => reportCaughtError(error, "dashboard/deployments/running-release"));
+    return () => { current = false; };
+  }, [menuRevision, projectId, isActive, activeDeploymentId]);
   const statusConfig = getStatusConfig(deployment.status);
 
   const statusLabelMap: Record<string, string> = {
@@ -280,8 +301,7 @@ export const DeploymentCard: React.FC<DeploymentCardProps> = ({
         </div>
         {deployment.status === "success" &&
           canPromoteFromEnvironment &&
-          deployment.projectId &&
-          Boolean(deployment.commit.fullHash?.trim()) && (
+          deployment.projectId && (
             <PromoteDeployment projectId={deployment.projectId} deployment={deployment} />
           )}
       </div>
@@ -315,9 +335,11 @@ export const DeploymentCard: React.FC<DeploymentCardProps> = ({
 
         <DeploymentMenu
           deployment={deployment}
+          projectId={projectId}
+          activeDeploymentId={isActive ? deployment.id : activeDeploymentId ?? running}
           triggerClassName="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground/50 transition-colors hover:bg-muted/50 hover:text-foreground"
           onStatusChange={onStatusChange}
-          onOpenChange={setIsMenuOpen}
+          onOpenChange={handleMenuChange}
         />
       </div>
       <UiIcon
@@ -340,6 +362,17 @@ function PromoteDeployment({ projectId, deployment }: { projectId: string; deplo
   const copy = t.dashboard.controlPlane.promote;
   const [confirming, setConfirming] = useState(false);
   const [buildId, setBuildId] = useState<string | null>(null);
+  if (!deployment.commit.fullHash?.trim()) {
+    return (
+      <div className="mt-2 w-fit max-w-full cursor-default" onClick={event => event.stopPropagation()}>
+        <Button type="button" variant="secondary" size="sm" disabled
+          aria-describedby={`promote-blocked-${deployment.id}`}>{copy.action}</Button>
+        <p id={`promote-blocked-${deployment.id}`} className="mt-1 text-xs text-muted-foreground">
+          {t.deployments.promoteGuard.requiresCommit}
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="relative z-10 mt-2 w-fit max-w-full" aria-live="polite">

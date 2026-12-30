@@ -122,6 +122,24 @@ it("shows actual config changes without disclosing secret rotations in the diff"
   expect(JSON.stringify(diff)).not.toContain("secret");
 });
 
+it("shows DISCOUNT_APPROVAL_LIMIT verbatim and redacts finance credentials on both sides", async () => {
+  const config = (limit: string, value: string) => ({ env: {
+    DISCOUNT_APPROVAL_LIMIT: limit, FINANCE_API_TOKEN: value, ENDPOINT: `vault://${value}/db`,
+    FINANCE_SECRET: value, FINANCE_PASSWORD: value, FINANCE_AUTH: value, FINANCE_AUTH_HEADER: value,
+  } });
+  h.deployment.mockResolvedValueOnce(deployment("new", 2, config("0.15", "private-after")))
+    .mockResolvedValueOnce(deployment("old", 1, config("0.10", "private-before")));
+  const diff = await diffDeploymentConfigs(ctx, "app", { from: "old", to: "new" });
+  expect(diff.lines.filter(line => line.type !== "context")).toEqual([
+    { type: "remove", text: '    "DISCOUNT_APPROVAL_LIMIT": "0.10",' },
+    { type: "add", text: '    "DISCOUNT_APPROVAL_LIMIT": "0.15",' },
+  ]);
+  for (const key of ["FINANCE_API_TOKEN", "ENDPOINT", "FINANCE_SECRET", "FINANCE_PASSWORD", "FINANCE_AUTH", "FINANCE_AUTH_HEADER"]) {
+    expect(diff.lines.some(line => line.type === "context" && line.text.includes(`"${key}": "[redacted]"`))).toBe(true);
+  }
+  expect(JSON.stringify(diff)).not.toMatch(/private-|vault:\/\//);
+});
+
 it("uses the selected local or uploaded app and never substitutes the root for a malformed manifest", async () => {
   const dir = await mkdtemp(join(process.cwd(), ".config-diff-test-"));
   try {

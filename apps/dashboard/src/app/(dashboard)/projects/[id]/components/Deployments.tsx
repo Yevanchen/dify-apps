@@ -2,13 +2,22 @@
 
 import { projectEnvironmentHref } from "@/context/project-environments";
 import { useComposeReview } from "@/hooks/useComposeReview";
+import { invalidateProjectCaches } from "@/hooks/useProjectEndpoints";
 import { reportCaughtError as observeCaughtError, diagnostics as errorDiagnostics } from "@repo/core/diagnostics";
 import { Icon as UiIcon } from "@repo/ui/icons";
 
 import React from "react";
+import Link from "next/link";
+import type { ProjectChangeReceipt, ProjectRuntimeInsights } from "@repo/contracts";
 import { useProjectSettings } from "@/context/ProjectSettingsContext";
 import { DeploymentsContent } from "@/app/(dashboard)/deployments/components";
+import { configDiffHref, RollbackConfirmDialog } from "@/app/(dashboard)/deployments/components/RollbackConfirmDialog";
+import { formatDistanceToNow } from "@/app/(dashboard)/deployments/utils";
+import { Button } from "@/components/ui/button";
+import { SkeletonBlock, SkeletonRegion } from "@/components/ui/Skeleton";
+import { useScopedMutation, useScopedResource } from "@/hooks/use-scoped-resource";
 import { deployApi, projectsApi, isAbortError, getApiErrorCode, getApiErrorMessage } from "@/lib/api";
+import type { RestorePlanUI } from "@/lib/api";
 import type { PendingAction } from "@/lib/api/projects";
 import { updatesApi } from "@/lib/api/updates";
 import { openTriggeredBuild } from "@/lib/deploy-nav";
@@ -63,6 +72,7 @@ const ProjectDeployments = () => {
   const router = useRouter();
 
   const [pending, setPending] = React.useState<DeployMode | null>(null);
+  const [historyRevision, setHistoryRevision] = React.useState(0);
   const isRedeploying = pending !== null;
   const runtimeUpdate = useRuntimeUpdate(id, undefined, projectData?.workspaceId,
     JSON.stringify([projectData?.activeDeploymentId, projectData?.buildImage, projectData?.runtimeImage, projectData?.releaseSource?.imageTemplate]));
@@ -445,10 +455,13 @@ const ProjectDeployments = () => {
         </div>
       )}
 
+      <ProjectActivity projectId={id} onRollback={() => setHistoryRevision(value => value + 1)} />
       <DeploymentsContent
+        key={historyRevision}
         projectId={id}
         projectName={projectData.name}
         projectEnvironmentType={projectData.environmentType}
+        activeDeploymentId={projectData.activeDeploymentId}
         appTemplateId={projectData.isApp ? (projectData.appTemplateId ?? undefined) : undefined}
         hideHeader
         hideSidebar
@@ -456,3 +469,180 @@ const ProjectDeployments = () => {
     </div>
   );
 };
+
+function useRuntimeInsights(projectId: string) {
+  return useScopedResource(React.useCallback(async () => {
+    const result = await projectsApi.getRuntimeInsights(projectId);
+    return result.data;
+  }, [projectId]), 60_000);
+}
+
+export function PendingRestartBadge({ count }: { count: number }) {
+  const { t } = useI18n();
+  if (count <= 0) return null;
+  const copy = t.deployments.pendingRestart;
+  return (
+    <span role="status" className="inline-flex items-center gap-1.5 rounded-full bg-warning-bg px-2.5 py-1 text-xs font-medium text-warning">
+      <UiIcon name="refresh" className="size-3 shrink-0" />
+      {count === 1 ? copy.one : interpolate(copy.badge, { count: String(count) })}
+    </span>
+  );
+}
+
+function ProjectRestart({ insights }: { insights: ProjectRuntimeInsights }) {
+  const { projectData, servicesData } = useProjectSettings();
+  const { t } = useI18n();
+  const router = useRouter();
+  const projectId = projectData.id;
+  const showComposeReview = useComposeReview(projectId);
+  const showCloudPricing = useCloudDeployPricing(projectData.workspaceId);
+  const mutation = useScopedMutation();
+  const refresh = !projectData.awsRelease && !projectData.cloudflareRelease &&
+    canRefreshProjectEnvironment(projectData, servicesData.services);
+
+  async function apply(composeRevision?: string): Promise<void> {
+    try {
+      const result = await deployApi.trigger({
+        projectId, environment: insights.environment,
+        ...(refresh ? { refresh: true } : { smartRoute: true }),
+        ...(composeRevision && { composeRevision }),
+      });
+      openTriggeredBuild(router, result, projectId);
+    } catch (error) {
+      if (isAbortError(error)) return router.push(projectEnvironmentHref(projectId, "deployments"));
+      if (composeRevision || (!showComposeReview(error, apply) && !showCloudPricing(error, apply))) throw error;
+    }
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <PendingRestartBadge count={insights.pendingCount} />
+      <Button type="button" size="sm" variant="secondary"
+        disabled={mutation.busy || servicesData.isLoading || !!servicesData.error || projectData.awaitingDecision}
+        onClick={() => void mutation.execute(() => apply())}>
+        {refresh ? t.projectDetail.services.detail.environmentApply.title : t.projectSettings.envVars.rebuildTitle}
+      </Button>
+      {mutation.error && <span role="alert" className="text-xs text-danger">{mutation.error}</span>}
+    </div>
+  );
+}
+
+function ChangeSource({ change }: { change: ProjectChangeReceipt }) {
+  const { t } = useI18n();
+  if (!change.source) return null;
+  const source = change.source === "mcp" ? t.settings.mcp.title : t.settings.audit.sources[change.source];
+  return (
+    <span className="break-words text-muted-foreground">
+      {interpolate(t.deployments.agentReceipt.via, { source })}
+      {change.sourceClientName && <> · <bdi>{change.sourceClientName}</bdi></>}
+    </span>
+  );
+}
+
+function ReviewRollback({ projectId, target, active, onRollback }: {
+  projectId: string; target: string; active: string; onRollback?: () => void;
+}) {
+  const { t } = useI18n();
+  const router = useRouter();
+  const [plan, setPlan] = React.useState<RestorePlanUI | null>(null);
+  const mutation = useScopedMutation();
+  const review = async () => {
+    const result = await mutation.execute(() => deployApi.restorePlan(target));
+    if (result?.data) setPlan(result.data);
+  };
+  const confirm = async () => {
+    if (!plan || plan.mode === "ineligible") return;
+    const result = await mutation.execute(() => deployApi.rollback(target));
+    setPlan(null);
+    if (!result) return;
+    // Rollback returns the original target, even when a new build has started.
+    invalidateProjectCaches(projectId);
+    if (onRollback) onRollback();
+    else router.push(projectEnvironmentHref(projectId, "deployments"));
+  };
+  return (
+    <>
+      <button type="button" className="font-medium text-primary hover:underline disabled:opacity-50"
+        disabled={mutation.busy} onClick={review}>{t.deployments.trustStrip.rollback}</button>
+      {mutation.error && <span role="alert" className="text-danger">{mutation.error}</span>}
+      {plan && <RollbackConfirmDialog isOpen plan={plan} busy={mutation.busy}
+        projectId={projectId} targetDeploymentId={target} activeDeploymentId={active}
+        onConfirm={confirm} onClose={() => setPlan(null)} />}
+    </>
+  );
+}
+
+export function ProjectActivity({ projectId, showRestart, onRollback }: {
+  projectId: string; showRestart?: boolean; onRollback?: () => void;
+}) {
+  const { t } = useI18n();
+  const { projectData } = useProjectSettings();
+  const copy = t.deployments.agentReceipt;
+  const correlation = t.deployments.changeCorrelation;
+  const { data, loading, error, refresh } = useRuntimeInsights(projectId);
+  if (loading) return (
+    <SkeletonRegion label={copy.title} className="space-y-3 rounded-2xl bg-card p-5">
+      <SkeletonBlock className="h-4 w-32" />
+      <SkeletonBlock className="h-3 w-2/3" />
+    </SkeletonRegion>
+  );
+  if (error) return (
+    <div role="alert" className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+      {copy.unavailable}
+      <Button type="button" variant="ghost" size="sm" onClick={refresh}>{t.deployments.retry}</Button>
+    </div>
+  );
+  if (!data) return null;
+  const active = data.activeDeploymentId;
+  const suspect = data.recentChangeCorrelation;
+  return (
+    <>
+      {showRestart && data.pendingRestart && projectData.appTemplateId !== "openship" &&
+        <ProjectRestart insights={data} />}
+      {suspect && (
+        <aside className="space-y-2 rounded-2xl bg-card p-5">
+          <h3 className="text-sm font-medium">{correlation.title}</h3>
+          <p className="text-sm">
+            {interpolate(correlation.before, { change: copy[suspect.summary], minutes: String(suspect.minutesBefore) })}
+            {suspect.source && <> (<ChangeSource change={suspect} />)</>}
+          </p>
+          <div className="flex flex-wrap gap-3 text-xs">
+            <Link className="font-medium text-primary hover:underline"
+              href={configDiffHref(projectId, suspect.previousDeploymentId, suspect.deploymentId)}>
+              {correlation.compare}
+            </Link>
+            {suspect.rollbackEligible && suspect.previousDeploymentId && active && (
+              <ReviewRollback key={suspect.id + active + suspect.previousDeploymentId} projectId={projectId}
+                target={suspect.previousDeploymentId} active={active}
+                onRollback={onRollback && (() => { refresh(); onRollback(); })} />
+            )}
+          </div>
+        </aside>
+      )}
+      {data.recentChanges.length > 0 && (
+        <section className="rounded-2xl bg-card px-5 py-4">
+          <h3 className="mb-1 text-sm font-medium">{copy.title}</h3>
+          <ol className="divide-y divide-border/50">
+            {data.recentChanges.map(change => (
+              <li key={change.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-2 text-xs">
+                <span className="font-medium">{copy[change.summary]}</span>
+                <ChangeSource change={change} />
+                <time dateTime={change.createdAt} className="text-muted-foreground">
+                  {formatDistanceToNow(new Date(change.createdAt), t.deployments.time)}
+                </time>
+                <span className="ms-auto flex gap-3 font-medium">
+                  <Link className="text-primary hover:underline"
+                    href={configDiffHref(projectId, undefined, change.deploymentId ?? active ?? undefined)}>
+                    {copy.viewDiff}
+                  </Link>
+                  <Link className="text-muted-foreground hover:underline"
+                    href={`/audit?q=${encodeURIComponent(change.resourceId)}`}>{copy.auditLog}</Link>
+                </span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+    </>
+  );
+}

@@ -1,4 +1,40 @@
 {
+  "agentReceipt": {
+    "title": "最近变更",
+    "via": "通过 {source}",
+    "viewDiff": "查看差异",
+    "auditLog": "审计日志",
+    "project": "项目已更新",
+    "service": "服务已变更",
+    "environment": "环境变量已变更",
+    "deployment": "部署已更新",
+    "promote": "预览版本已提升到生产环境",
+    "rollback": "已请求回滚",
+    "unavailable": "无法加载最近变更。"
+  },
+  "configDiffSummary": {
+    "lines": "+{added} / -{removed} 行",
+    "changedKeys": "变更的键：{keys}",
+    "redacted": "已脱敏",
+    "compareRunning": "与运行中版本比较"
+  },
+  "pendingRestart": {
+    "badge": "需要重启 · {count} 项环境变量变更待生效",
+    "one": "需要重启 · 1 项环境变量变更待生效"
+  },
+  "changeCorrelation": {
+    "title": "出错前的变更",
+    "before": "首次出错前 {minutes} 分钟，{change}",
+    "compare": "比较差异"
+  },
+  "trustStrip": {
+    "deploy": "部署",
+    "review": "查看差异",
+    "rollback": "回滚"
+  },
+  "promoteGuard": {
+    "requiresCommit": "需要 Git 提交才能提升到生产环境"
+  },
   "time": {
     "secondsAgo": "{n} 秒前",
     "minutesAgo": "{n} 分钟前",

@@ -18,6 +18,7 @@ import { OverviewStatCard } from "@/components/shared/OverviewStatCard";
 import { ConnectionCard } from "./ConnectionCard";
 import { ConnectedServicesCard } from "./ConnectedServicesCard";
 import { UsedByCard } from "./UsedByCard";
+import { ProjectActivity } from "./Deployments";
 import { TrafficChart } from "./general/TrafficChart";
 import { useProjectInfo, useAnalyticsData, useAnalyticsGeo, retryProjectRequests } from "@/hooks/useProjectEndpoints";
 import { useI18n, interpolate } from "@/components/i18n-provider";
@@ -178,6 +179,8 @@ export const OverviewTab = () => {
       {/* …and the mirror: projects consuming THIS one. A shared database backs many
           apps, so its own page has to show what depends on it. */}
       {!link && projectData.id && <UsedByCard projectId={projectData.id} />}
+
+      {!link && projectData.id === id && <ProjectActivity projectId={id} showRestart />}
 
       {/* ── Info sections ─────────────────────────────────────── */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">

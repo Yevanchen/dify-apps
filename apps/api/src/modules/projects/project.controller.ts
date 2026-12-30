@@ -4,6 +4,7 @@ import { getPlatformKernel } from "@repo/platform/engine/lib/platform";
 import { authorization } from "@repo/platform/engine/lib/authorization";
 import { promoteDeployment } from "@repo/platform/engine/modules/deployments/promote.service";
 import { diffDeploymentConfigs } from "@repo/platform/engine/modules/deployments/config-diff.service";
+import { projectRuntimeInsights } from "@repo/platform/engine/modules/deployments/change-correlation";
 import { operationContext, applyOperationContext } from "../../lib/operation-context";
 /**
  * Project controller - Hono request handlers.
@@ -842,6 +843,10 @@ export async function configDiff(c: Context) {
   const input = parseInput(DeploymentReleaseSchemas.configDiff.input, c.req.query());
   const ctx = await releaseContext(c, "configDiff");
   return c.json({ data: await diffDeploymentConfigs(ctx, param(c, "id"), input) });
+}
+
+export async function runtimeInsights(c: Context) {
+  return c.json({ data: await projectRuntimeInsights(operationContext(c), param(c, "id")) });
 }
 
 export async function listDeployments(c: Context) {
