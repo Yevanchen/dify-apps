@@ -50,6 +50,7 @@ vi.mock("@/lib/api", async (importOriginal) => {
       updatePolicy: api.updatePolicy,
       listPolicies: api.policies,
       listRuns: api.runs,
+      listRestoredCopies: async () => ({ data: { restoreIds: [], eligibleServiceIds: [] } }),
       runNow: api.runNow,
       protectRun: api.protectRun,
     },

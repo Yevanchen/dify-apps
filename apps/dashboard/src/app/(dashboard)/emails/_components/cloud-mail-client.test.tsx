@@ -2771,7 +2771,7 @@ it.each(["desktop", "self-hosted"] as const)("links Cloud from %s Sending and re
     </PlatformProvider>));
   await render();
   expect(h.summary).not.toHaveBeenCalled();
-  await act(async () => buttonNamed("Connect to OpenShip Cloud").click());
+  await act(async () => buttonNamed("Connect your cloud account").click());
   expect(h.startConnect).toHaveBeenCalledOnce();
   h.linked = true;
   h.summary.mockResolvedValue({ plan: null });

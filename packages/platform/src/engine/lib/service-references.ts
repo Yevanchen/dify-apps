@@ -25,10 +25,19 @@ export interface ServiceReference {
 
 /** Compare complete hostnames only. Credentials, paths and query strings may
  * contain names too, but they don't establish which service receives traffic. */
+function parseHostname(value: string): string | undefined {
+  try {
+    return new URL(value).hostname;
+  } catch {
+    // diagnostics-ignore: malformed URL strings in env vars simply do not match a service hostname
+    return undefined;
+  }
+}
+
 function referencesHost(input: string, names: Set<string>): boolean {
   const value = input.trim();
   const bare = /^([\w.-]+)(?::\d+)?$/.exec(value);
-  const host = bare?.[1] ?? (value.includes("://") ? URL.parse(value)?.hostname : undefined);
+  const host = bare?.[1] ?? (value.includes("://") ? parseHostname(value) : undefined);
   return !!host && names.has(host.toLowerCase().replace(/\.$/, ""));
 }
 

@@ -3,13 +3,26 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "@/components/i18n-provider";
+import { ModalProvider } from "@/context/ModalContext";
 import { ProjectSettingsProvider, useProjectSettings } from "@/context/ProjectSettingsContext";
 import { OverviewTab } from "@/app/(dashboard)/projects/[id]/components/OverviewTab";
 import { invalidateProjectCaches, mapAnalyticsData, useAnalyticsOverview, useProjectUsageHistory } from "./useProjectEndpoints";
 
 const h = vi.hoisted(() => ({ get: vi.fn(), info: vi.fn(), services: vi.fn(), router: { replace: vi.fn() } }));
 vi.mock("@/lib/api", () => ({
-  api: { get: h.get }, projectsApi: { getInfo: h.info, getCommitStatus: async () => ({ data: { supported: false } }) }, servicesApi: { list: h.services },
+  api: { get: h.get },
+  projectsApi: {
+    getInfo: h.info,
+    getCommitStatus: async () => ({ data: { supported: false } }),
+    getRuntimeInsights: async () => ({
+      data: {
+        pendingRestart: { pendingRestart: false, pendingCount: 0, latestEnvUpdatedAt: null, activeDeployedAt: null, services: [] },
+        recentChangeCorrelation: null,
+        recentChanges: [],
+      },
+    }),
+  },
+  servicesApi: { list: h.services },
   endpoints: { analytics: { overview: "/analytics/overview", geo: "/analytics/geo", usageHistory: "/analytics/usage/history" } },
   ApiError: class extends Error {},
 }));
@@ -50,10 +63,12 @@ function SelectionProbe() {
 async function renderProject(projectId = id, initial = false) {
   await act(async () => root.render(
     <I18nProvider>
-      <ProjectSettingsProvider id={projectId} initialProjectData={initial ? project(projectId) : undefined}>
-        <SelectionProbe />
-        <OverviewTab />
-      </ProjectSettingsProvider>
+      <ModalProvider>
+        <ProjectSettingsProvider id={projectId} initialProjectData={initial ? project(projectId) : undefined}>
+          <SelectionProbe />
+          <OverviewTab />
+        </ProjectSettingsProvider>
+      </ModalProvider>
     </I18nProvider>,
   ));
 }
