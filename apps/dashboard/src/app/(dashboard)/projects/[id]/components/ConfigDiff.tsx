@@ -29,10 +29,34 @@ export function summarizeConfigDiff(
     keys.set(key, !!keys.get(key) || /:\s*"\[redacted\]"\s*,?\s*$/.test(text));
   }
   const counts = interpolate(copy.lines, { added: String(added), removed: String(removed) });
-  if (!keys.size) return counts;
   const names = [...keys].slice(0, 4).map(([key, redacted]) => redacted ? `${key} (${copy.redacted})` : key);
   if (keys.size > names.length) names.push(`+${keys.size - names.length}`);
-  return `${counts} · ${interpolate(copy.changedKeys, { keys: names.join(", ") })}`;
+  return { counts, names };
+}
+
+function ConfigDiffSummary({ lines }: { lines: ReleaseConfigDiff["lines"] }) {
+  const { t } = useI18n();
+  const copy = t.deployments.configDiffSummary;
+  const { counts, names } = summarizeConfigDiff(lines, copy);
+  const [prefix, suffix] = copy.changedKeys.split("{keys}");
+
+  return (
+    <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
+      <span className="tabular-nums">{counts}</span>
+      {names.length > 0 && (
+        <>
+          <span> · {prefix}</span>
+          {names.map((name, index) => (
+            <code key={name} dir="auto" className="min-w-0 max-w-full break-all rounded-md bg-muted/60 px-1.5 py-0.5">
+              {name}
+              {index < names.length - 1 && <span className="sr-only">, </span>}
+            </code>
+          ))}
+          {suffix}
+        </>
+      )}
+    </p>
+  );
 }
 
 async function releases(projectId: string, page: number) {
@@ -177,9 +201,7 @@ function Comparison({ projectId, first }: { projectId: string; first: Awaited<Re
         <DiffError message={diff.error} retry={diff.refresh} />
       ) : diff.data?.lines.length && selectedFrom ? (
         <div className="min-w-0 space-y-2">
-          <p className="overflow-x-auto whitespace-nowrap text-xs text-muted-foreground">
-            {summarizeConfigDiff(diff.data.lines, t.deployments.configDiffSummary)}
-          </p>
+          <ConfigDiffSummary lines={diff.data.lines} />
           <pre dir="ltr" className="max-h-[60vh] overflow-auto rounded-xl bg-background py-2 text-xs leading-6 text-foreground">
             {diff.data.lines.map(({ type, text }, index) => (
               <span key={index} className={`block w-max min-w-full px-3 ${

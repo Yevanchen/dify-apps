@@ -131,6 +131,7 @@
     "pending": "В ожидании"
   },
   "card": {
+    "copyCommitSha": "Скопировать полный SHA коммита",
     "unknownProject": "Неизвестный проект",
     "versionTitle": "Версия {version}",
     "active": "Активный",

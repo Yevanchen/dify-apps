@@ -122,6 +122,7 @@
     "pending": "保留中"
   },
   "card": {
+    "copyCommitSha": "コミットの完全な SHA をコピー",
     "unknownProject": "不明なプロジェクト",
     "versionTitle": "バージョン {version}",
     "active": "アクティブ",

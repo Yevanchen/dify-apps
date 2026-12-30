@@ -122,6 +122,7 @@
     "pending": "Beklemede"
   },
   "card": {
+    "copyCommitSha": "Commit SHA değerinin tamamını kopyala",
     "unknownProject": "Bilinmeyen Proje",
     "versionTitle": "Sürüm {version}",
     "active": "Aktif",

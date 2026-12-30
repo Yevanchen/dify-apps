@@ -12,7 +12,7 @@ import type { ProjectChangeReceipt, ProjectRuntimeInsights } from "@repo/contrac
 import { useProjectSettings } from "@/context/ProjectSettingsContext";
 import { DeploymentsContent } from "@/app/(dashboard)/deployments/components";
 import { configDiffHref, RollbackConfirmDialog } from "@/app/(dashboard)/deployments/components/RollbackConfirmDialog";
-import { formatDistanceToNow } from "@/app/(dashboard)/deployments/utils";
+import { DeploymentTime } from "@/app/(dashboard)/deployments/components/DeploymentCard";
 import { Button } from "@/components/ui/button";
 import { SkeletonBlock, SkeletonRegion } from "@/components/ui/Skeleton";
 import { useScopedMutation, useScopedResource } from "@/hooks/use-scoped-resource";
@@ -627,9 +627,7 @@ export function ProjectActivity({ projectId, showRestart, onRollback }: {
               <li key={change.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-2 text-xs">
                 <span className="font-medium">{copy[change.summary]}</span>
                 <ChangeSource change={change} />
-                <time dateTime={change.createdAt} className="text-muted-foreground">
-                  {formatDistanceToNow(new Date(change.createdAt), t.deployments.time)}
-                </time>
+                <DeploymentTime iso={change.createdAt} />
                 <span className="ms-auto flex gap-3 font-medium">
                   <Link className="text-primary hover:underline"
                     href={configDiffHref(projectId, undefined, change.deploymentId ?? active ?? undefined)}>

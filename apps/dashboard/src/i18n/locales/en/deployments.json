@@ -131,6 +131,7 @@
     "pending": "Pending"
   },
   "card": {
+    "copyCommitSha": "Copy full commit SHA",
     "unknownProject": "Unknown Project",
     "versionTitle": "Version {version}",
     "active": "Active",

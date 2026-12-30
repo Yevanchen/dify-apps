@@ -29,7 +29,10 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
-async function render(onCopy?: (value: string) => void | Promise<void>, currentRecord = record) {
+async function render(
+  onCopy?: (value: string) => void | Promise<void>,
+  currentRecord: React.ComponentProps<typeof DnsRecordCard>["record"] = record,
+) {
   await act(async () =>
     root.render(
       <I18nProvider>
@@ -55,6 +58,23 @@ function deferred() {
 }
 
 describe("DNS record clipboard feedback", () => {
+  it("wraps a long host, full name and CNAME target without shrinking their copy controls", async () => {
+    const label = "a".repeat(63);
+    const name = `${label}.example.com`;
+    const value = `${label}.edge.example.net`;
+    const write = vi.fn();
+    await render(write, { type: "CNAME", host: label, name, value });
+    const [copyHost, copyName, copyTarget] = buttons();
+    for (const button of [copyHost, copyTarget]) {
+      expect(button.previousElementSibling?.matches("code.min-w-0.break-all")).toBe(true);
+      expect(button.classList.contains("shrink-0")).toBe(true);
+    }
+    expect(copyName.querySelector(".min-w-0.break-all")?.textContent).toBe(name);
+    expect(copyName.querySelector('[data-icon="copy"].shrink-0')).not.toBeNull();
+    for (const button of buttons()) await act(async () => button.click());
+    expect(write.mock.calls).toEqual([[label], [name], [value]]);
+  });
+
   it("waits for the clipboard write before marking a field as copied", async () => {
     const write = deferred();
     const onCopy = vi.fn().mockReturnValue(write.promise);

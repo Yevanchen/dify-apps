@@ -2753,19 +2753,25 @@ const OpenShipDomainSettings = ({ applicationScope = false, serviceScope, onRout
                   and either can succeed while the other is still waiting on DNS. */}
               {pendingVerifyDomains.length > 0 ? (
                 <div className="flex flex-wrap justify-end gap-2 pt-1">
-                  {pendingVerifyDomains.map((pending) => (
-                    <ActionButton
-                      key={pending.id}
-                      label={
-                        verifyingDomainId === pending.id
-                          ? t.projectSettings.domains.dns.verifying
-                          : interpolate(t.projectSettings.domains.dns.verify, { hostname: pending.hostname })
-                      }
-                      icon={verifyingDomainId === pending.id ? "spinner" : "refresh"}
-                      onClick={() => startVerify(pending.id, pending.hostname)}
-                      disabled={verifyingDomainId === pending.id}
-                    />
-                  ))}
+                  {pendingVerifyDomains.map((pending) => {
+                    const verifying = verifyingDomainId === pending.id;
+                    const hint = verifyHintFor(pending.id);
+                    return (
+                      <div key={pending.id} className="flex min-w-0 max-w-full flex-col items-end gap-1 [overflow-wrap:anywhere]">
+                        <ActionButton
+                          label={
+                            verifying
+                              ? t.projectSettings.domains.dns.verifying
+                              : interpolate(t.projectSettings.domains.dns.verify, { hostname: pending.hostname })
+                          }
+                          icon={verifying ? "spinner" : "refresh"}
+                          onClick={() => startVerify(pending.id, pending.hostname)}
+                          disabled={verifying}
+                        />
+                        {hint && <p role="status" className="text-end text-xs text-warning">{hint}</p>}
+                      </div>
+                    );
+                  })}
                 </div>
               ) : null}
             </SectionCard>
