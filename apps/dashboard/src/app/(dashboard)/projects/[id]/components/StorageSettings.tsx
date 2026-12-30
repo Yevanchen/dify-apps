@@ -1,6 +1,7 @@
 "use client";
 
 import { RegionSelect } from "@/components/ui/RegionSelect";
+import { UnifiedFileManager } from "@/components/files/UnifiedFileManager";
 import { AWS_REGIONS } from "@repo/core";
 import { reportCaughtError as observeCaughtError } from "@repo/core/diagnostics";
 import { Icon as UiIcon, type IconName } from "@repo/ui/icons";
@@ -450,6 +451,7 @@ function ObjectStorageCard(): React.JSX.Element {
             <Row label={s.envLabel} value={binding.envKeys.join(", ")} />
           </div>
           <p className="text-[12px] text-muted-foreground">{s.appliesOnDeploy}</p>
+          <UnifiedFileManager adapter="bucket" projectId={id} boundAt={binding.boundAt} />
         </div>
       ) : (
         <p className="text-[13px] text-muted-foreground">{s.empty}</p>
