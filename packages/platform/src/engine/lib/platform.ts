@@ -1,5 +1,4 @@
 import { referralDependencies } from "../modules/referrals/referral.operations";
-import { assertCloudProjectAllowsWebhookDeployment } from "../modules/actions/cloud-operations";
 import { actionDependencies } from "../modules/actions/action.operations";
 /** Application composition shared by the HTTP process and each owned native worker. */
 import { reportCaughtError as observeCaughtError } from "@repo/core/diagnostics";
@@ -138,14 +137,6 @@ export function getPlatformKernel(): PlatformKernel {
       if (source !== "cloud") return null;
       // Current links bind an OWNER ACCOUNT, not a local org to a cloud org.
       assertCloudProxyScope(ctx);
-      const effectiveTrigger =
-        options.trigger ??
-        (typeof (input as { trigger?: unknown }).trigger === "string"
-          ? (input as { trigger?: string }).trigger
-          : undefined);
-      if (effectiveTrigger === "webhook") {
-        await assertCloudProjectAllowsWebhookDeployment(ctx.organizationId, input.projectId);
-      }
       const response = await cloudFetchAsOrgOwner(ctx.organizationId, "/api/deployments", {
         method: "POST",
         body: JSON.stringify({ ...input, ...(options.trigger && { trigger: options.trigger }) }),

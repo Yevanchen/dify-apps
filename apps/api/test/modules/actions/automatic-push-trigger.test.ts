@@ -6,7 +6,6 @@ import { triggerDeployment } from "@repo/platform/engine/modules/deployments/bui
 import { resolveExecutionAuthority } from "@repo/platform/engine/lib/execution-authority";
 import { env } from "@repo/platform/engine/config/env";
 import { actionDeploymentController } from "@repo/platform/engine/modules/actions/deployment-gate";
-import { automaticDeploymentIntent } from "@repo/platform/engine/modules/deployments/automatic-deployment-intent";
 import { githubFetch } from "@repo/platform/engine/modules/github/github.auth";
 
 const remote = vi.hoisted(() => ({ head: "b".repeat(40) }));
@@ -187,65 +186,5 @@ describe("busy push admission through the real deployment entry", () => {
     expect(
       await repos.actions.actionDeployment(f.owner.orgId, result.awaitingActions!.id),
     ).toMatchObject({ status: "waiting", deploymentId: null });
-  });
-
-  it("fails required local workflow pushes cleanly instead of stalling when Actions are disabled", async () => {
-    const f = await fixture();
-    const workflowId = generateId("awf");
-    await repos.actions.saveWorkflow({
-      id: workflowId,
-      organizationId: f.owner.orgId,
-      name: "Required CI",
-      owner: "acme",
-      repo: "app",
-      path: ".github/workflows/ci.yml",
-      ref: "main",
-      source: "name: CI\non: push\njobs:\n  test:\n    runs-on: [self-hosted, linux]\n    steps:\n      - run: echo ok\n",
-      definition: { name: "CI", jobs: [] } as never,
-      runnerIds: [],
-      authority: {
-        version: 1,
-        userId: f.owner.userId,
-        organizationId: f.owner.orgId,
-        token: null,
-        restrictions: null,
-      },
-    });
-    await repos.actions.configureProject(f.owner.orgId, f.projectId, {
-      enabled: true,
-      workflowIds: [workflowId],
-      requiredWorkflowIds: [workflowId],
-    });
-    await expect(
-      triggerDeployment(f.ctx, {
-        projectId: f.projectId,
-        trigger: "webhook",
-        branch: "main",
-        commitSha: remote.head,
-      }),
-    ).rejects.toMatchObject({ statusCode: 409, code: "ACTIONS_DISABLED" });
-
-    const preExisting = (await repos.actions.queueActionDeployment({
-      id: generateId("adep"),
-      organizationId: f.owner.orgId,
-      projectId: f.projectId,
-      revision: remote.head,
-      ref: "refs/heads/main",
-      requirements: {},
-      authority: {
-        version: 1,
-        userId: f.owner.userId,
-        organizationId: f.owner.orgId,
-        token: null,
-        restrictions: null,
-      },
-      intent: automaticDeploymentIntent({ projectId: f.projectId }),
-    }))!;
-    await actionDeploymentController.tick(new Date(Date.now() + 20_000));
-    expect(await repos.actions.actionDeployment(f.owner.orgId, preExisting.id)).toMatchObject({
-      status: "failed",
-      deploymentId: null,
-      error: expect.stringContaining("Actions module is disabled"),
-    });
   });
 });

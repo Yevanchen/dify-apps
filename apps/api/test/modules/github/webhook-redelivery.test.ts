@@ -172,15 +172,7 @@ describe("GitHub blocked deployment redelivery (#847)", () => {
         { ...project, id: "promoted", gitProvider: null },
       ],
     });
-    const deploy = vi
-      .spyOn(cloudTransport, "cloudFetchAsOrgOwner")
-      .mockImplementation(async (_org, path) =>
-        path.startsWith("/api/actions/project?")
-          ? Response.json({
-              data: { project: { id: "promoted" }, mode: "push", requiredWorkflowIds: [] },
-            })
-          : new Response(null, { status: 202 }),
-      );
+    const deploy = vi.spyOn(cloudTransport, "cloudFetchAsOrgOwner").mockResolvedValue(new Response(null, { status: 202 }));
     const previousMode = env.CLOUD_MODE;
     env.CLOUD_MODE = false;
     try {
@@ -190,9 +182,8 @@ describe("GitHub blocked deployment redelivery (#847)", () => {
         expect(await response.json()).toMatchObject({ message: "Forwarded push to Openship Cloud (promoted)" });
       }
       expect(list).toHaveBeenCalledExactlyOnceWith(f.organizationId);
-      const deploymentCalls = deploy.mock.calls.filter(([, path]) => path === "/api/deployments");
-      expect(deploymentCalls).toHaveLength(2);
-      for (const [org, path, init] of deploymentCalls) {
+      expect(deploy).toHaveBeenCalledTimes(2);
+      for (const [org, path, init] of deploy.mock.calls) {
         expect([org, path, init?.method]).toEqual([f.organizationId, "/api/deployments", "POST"]);
         expect(JSON.parse(String(init?.body))).toMatchObject({ projectId: "promoted", branch: "main" });
       }
@@ -200,161 +191,6 @@ describe("GitHub blocked deployment redelivery (#847)", () => {
         provider: "github", namespace: f.fields.gitOwner, name: f.fields.gitRepo,
       })).toEqual([expect.objectContaining({ organizationId: f.organizationId, cloudProjectId: "promoted" })]);
       expect(dispatch).not.toHaveBeenCalled();
-    } finally {
-      env.CLOUD_MODE = previousMode;
-    }
-  });
-
-  it("blocks required Cloud Actions policies permanently and marks transient policy errors retryable", async () => {
-    const f = await fixture();
-    await repos.project.update(f.project.id, { autoDeploy: false });
-    vi.spyOn(repos.settings, "listCloudLinkedOrgIds").mockResolvedValue([f.organizationId]);
-    vi.spyOn(cloudProjects, "fetchOrgCloudProjects").mockResolvedValue({
-      state: "merged",
-      numbers: {},
-      projects: [{ ...f.fields, id: "promoted", gitProvider: "github" }],
-    });
-    const deploy = vi
-      .spyOn(cloudTransport, "cloudFetchAsOrgOwner")
-      // 1) Visibility-filtered empty requiredWorkflowIds with mode "actions" -> permanent 200 ignore.
-      .mockResolvedValueOnce(
-        Response.json({
-          data: { project: { id: "promoted" }, mode: "actions", requiredWorkflowIds: [] },
-        }),
-      )
-      // 2) Transient 503 on policy check -> 500 failed so same deliveryId can be retried.
-      .mockResolvedValueOnce(new Response(null, { status: 503 }))
-      // 3) Redelivery after recovery -> succeeds and forwards POST /api/deployments.
-      .mockImplementationOnce(async () =>
-        Response.json({
-          data: { project: { id: "promoted" }, mode: "push", requiredWorkflowIds: [] },
-        }),
-      )
-      .mockResolvedValueOnce(new Response(null, { status: 202 }));
-    const previousMode = env.CLOUD_MODE;
-    env.CLOUD_MODE = false;
-    try {
-      const blocked = await f.send(f.deliveryId + "-actions");
-      expect(blocked.status).toBe(200);
-      expect(
-        deploy.mock.calls.filter(([, path]) => path === "/api/deployments"),
-      ).toHaveLength(0);
-
-      const retryId = f.deliveryId + "-transient";
-      const failed = await f.send(retryId);
-      expect(failed.status).toBe(500);
-      expect(await failed.json()).toMatchObject({ success: false });
-      expect(
-        deploy.mock.calls.filter(([, path]) => path === "/api/deployments"),
-      ).toHaveLength(0);
-
-      const recovered = await f.send(retryId);
-      expect(recovered.status).toBe(200);
-      expect(await recovered.json()).toMatchObject({
-        message: "Forwarded push to Openship Cloud (promoted)",
-      });
-      expect(
-        deploy.mock.calls.filter(([, path]) => path === "/api/deployments"),
-      ).toHaveLength(1);
-
-      // Unknown mode with requiredWorkflowIds must stay retryable (500) and succeed on redelivery.
-      deploy.mockResolvedValueOnce(
-        Response.json({
-          data: { project: { id: "promoted" }, mode: "unknown", requiredWorkflowIds: ["wf-1"] },
-        }),
-      );
-      deploy.mockResolvedValueOnce(
-        Response.json({
-          data: { project: { id: "promoted" }, mode: "push", requiredWorkflowIds: [] },
-        }),
-      );
-      deploy.mockResolvedValueOnce(new Response(null, { status: 202 }));
-      const unknownModeId = f.deliveryId + "-unknown-mode";
-      expect((await f.send(unknownModeId)).status).toBe(500);
-      expect((await f.send(unknownModeId)).status).toBe(200);
-      expect(
-        deploy.mock.calls.filter(([, path]) => path === "/api/deployments"),
-      ).toHaveLength(2);
-
-      // Upstream 409 PROJECT_BUSY must stay retryable (500) and succeed on redelivery.
-      deploy.mockResolvedValueOnce(
-        Response.json({ error: "Project busy", code: "PROJECT_BUSY" }, { status: 409 }),
-      );
-      deploy.mockResolvedValueOnce(
-        Response.json({
-          data: { project: { id: "promoted" }, mode: "push", requiredWorkflowIds: [] },
-        }),
-      );
-      deploy.mockResolvedValueOnce(new Response(null, { status: 202 }));
-      const busyId = f.deliveryId + "-busy";
-      expect((await f.send(busyId)).status).toBe(500);
-      expect((await f.send(busyId)).status).toBe(200);
-      expect(
-        deploy.mock.calls.filter(([, path]) => path === "/api/deployments"),
-      ).toHaveLength(3);
-
-      // Upstream 409 PROJECT_BUSY with empty error message must still be retryable (500).
-      deploy.mockResolvedValueOnce(
-        Response.json({ error: "", code: "PROJECT_BUSY" }, { status: 409 }),
-      );
-      deploy.mockResolvedValueOnce(
-        Response.json({
-          data: { project: { id: "promoted" }, mode: "push", requiredWorkflowIds: [] },
-        }),
-      );
-      deploy.mockResolvedValueOnce(new Response(null, { status: 202 }));
-      const emptyBusyId = f.deliveryId + "-busy-empty";
-      expect((await f.send(emptyBusyId)).status).toBe(500);
-      expect((await f.send(emptyBusyId)).status).toBe(200);
-      expect(
-        deploy.mock.calls.filter(([, path]) => path === "/api/deployments"),
-      ).toHaveLength(4);
-
-      // Malformed requiredWorkflowIds element ([null]) must fail closed as retryable (500).
-      deploy.mockResolvedValueOnce(
-        Response.json({
-          data: { project: { id: "promoted" }, mode: "push", requiredWorkflowIds: [null] },
-        }),
-      );
-      deploy.mockResolvedValueOnce(
-        Response.json({
-          data: { project: { id: "promoted" }, mode: "push", requiredWorkflowIds: [] },
-        }),
-      );
-      deploy.mockResolvedValueOnce(new Response(null, { status: 202 }));
-      const badElementsId = f.deliveryId + "-bad-elements";
-      expect((await f.send(badElementsId)).status).toBe(500);
-      expect((await f.send(badElementsId)).status).toBe(200);
-      expect(
-        deploy.mock.calls.filter(([, path]) => path === "/api/deployments"),
-      ).toHaveLength(5);
-
-      // Contract-invalid workflow IDs ("bad id", " wf-01 ", 129 chars) must stay retryable (500).
-      let expectedDeploys = 5;
-      for (const [label, invalidId] of [
-        ["space", "bad id"],
-        ["padded", " wf-01 "],
-        ["long", "a".repeat(129)],
-      ] as const) {
-        deploy.mockResolvedValueOnce(
-          Response.json({
-            data: { project: { id: "promoted" }, mode: "push", requiredWorkflowIds: [invalidId] },
-          }),
-        );
-        deploy.mockResolvedValueOnce(
-          Response.json({
-            data: { project: { id: "promoted" }, mode: "push", requiredWorkflowIds: [] },
-          }),
-        );
-        deploy.mockResolvedValueOnce(new Response(null, { status: 202 }));
-        const deliveryId = `${f.deliveryId}-bad-id-${label}`;
-        expect((await f.send(deliveryId)).status).toBe(500);
-        expect((await f.send(deliveryId)).status).toBe(200);
-        expectedDeploys += 1;
-        expect(
-          deploy.mock.calls.filter(([, path]) => path === "/api/deployments"),
-        ).toHaveLength(expectedDeploys);
-      }
     } finally {
       env.CLOUD_MODE = previousMode;
     }

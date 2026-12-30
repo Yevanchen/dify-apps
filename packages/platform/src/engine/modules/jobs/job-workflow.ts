@@ -1,12 +1,6 @@
 /** Jobs selects when; Actions owns the immutable run, runner, logs and retry state. */
 import { createHash, randomUUID } from "node:crypto";
-import {
-  AppError,
-  NotFoundError,
-  ValidationError,
-  actionFinished,
-  isDifyModuleEnabled,
-} from "@repo/core";
+import { AppError, NotFoundError, ValidationError, actionFinished } from "@repo/core";
 import { repos, type ActionRun, type Job, type JobRun } from "@repo/db";
 import type { ExecutionContext } from "../../../context";
 import {
@@ -51,13 +45,6 @@ export async function startWorkflowJob(
   identity?: string,
 ): Promise<string> {
   assertNativeJobs();
-  if (!isDifyModuleEnabled("actions")) {
-    throw new AppError(
-      "Workflow jobs cannot run while the Actions module is disabled.",
-      409,
-      "ACTIONS_DISABLED",
-    );
-  }
   const config = workflowJobConfig(row);
   if (!config)
     throw new AppError(

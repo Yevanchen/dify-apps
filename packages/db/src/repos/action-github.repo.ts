@@ -16,7 +16,6 @@ import { organization } from "../schema/organization";
 import { actionRunnerAllocationCount } from "./action-runner-allocation";
 
 export type ActionRunnerSession = typeof actionRunnerSession.$inferSelect;
-type SavedRun = typeof actionRun.$inferSelect;
 type Workflow = typeof actionWorkflow.$inferSelect;
 type Run = typeof actionRun.$inferInsert;
 type Job = typeof actionJob.$inferInsert;
@@ -54,215 +53,6 @@ export function createActionGitHubRepo(db: Database) {
     );
   const sessionWhere = (org: string, id: string) =>
     and(eq(actionRunnerSession.organizationId, org), eq(actionRunnerSession.id, id));
-  const upsertGitHubRunImpl = async (
-    workflow: Workflow,
-    value: Run,
-    jobs: Job[],
-    expectedUpdatedAt?: Date | null,
-    syncOwner?: string,
-  ): Promise<{ run: SavedRun; applied: boolean }> => {
-    return db.transaction(async (tx) => {
-      const [current] = await tx
-        .select()
-        .from(actionWorkflow)
-        .where(workflowWhere(workflow.organizationId, workflow.id))
-        .for("update");
-      if (!current || current.updatedAt.getTime() !== workflow.updatedAt.getTime())
-        throw new AppError(
-          "Workflow configuration changed while GitHub was being synchronized",
-          409,
-          "ACTIONS_WORKFLOW_CHANGED",
-        );
-      if (
-        syncOwner &&
-        (current.syncLeaseOwner !== syncOwner ||
-          !current.syncLeaseUntil ||
-          current.syncLeaseUntil <= new Date())
-      )
-        throw new AppError(
-          "GitHub synchronization lease was lost to another replica",
-          409,
-          "ACTIONS_GITHUB_SYNC_LEASE_LOST",
-        );
-      if (
-        !value.github ||
-        value.controller !== "github" ||
-        value.organizationId !== workflow.organizationId ||
-        value.workflowId !== workflow.id
-      )
-        throw new Error("Invalid GitHub workflow mirror");
-      const [prior] = await tx
-        .select()
-        .from(actionRun)
-        .where(
-          and(eq(actionRun.id, value.id), eq(actionRun.organizationId, value.organizationId)),
-        )
-        .for("update");
-      if (
-        prior &&
-        (prior.controller !== "github" ||
-          prior.workflowId !== workflow.id ||
-          prior.revision !== value.revision ||
-          prior.github?.id !== value.github.id ||
-          prior.attempt !== value.attempt)
-      )
-        throw new Error("GitHub run identity changed");
-      // Compare the snapshot read before network I/O. A concurrent refresh
-      // wins as a whole; stale job/step responses cannot overwrite it.
-      if (
-        expectedUpdatedAt !== undefined &&
-        (prior?.updatedAt.getTime() ?? null) !== (expectedUpdatedAt?.getTime() ?? null)
-      )
-        return { run: prior!, applied: false };
-      // Respect active run leases so concurrent mirror refreshes cannot clobber
-      // a run currently owned by another drain/completion worker.
-      const now = new Date();
-      if (prior?.leaseOwner && prior.leaseUntil && prior.leaseUntil > now)
-        return { run: prior, applied: false };
-      // Webhooks request a fresh read; neither a delayed read nor an old
-      // attempt can roll a completed job back to running.
-      if (
-        prior?.github &&
-        (prior.github.updatedAt > value.github.updatedAt ||
-          (prior.finishedAt && !value.finishedAt))
-      )
-        return { run: prior, applied: false };
-      const {
-        id: _id,
-        createdAt: _createdAt,
-        authority: _authority,
-        configuration: _configuration,
-        admission: _admission,
-        approvedAt: _approvedAt,
-        approvedBy: _approvedBy,
-        approvalKey: _approvalKey,
-        ...changes
-      } = value;
-      const linkedJob = prior && !prior.configuration.sourceJob && value.configuration.sourceJob;
-      const identityChanged =
-        prior &&
-        (!isDeepStrictEqual(prior.github?.actor, value.github.actor) ||
-          !isDeepStrictEqual(prior.github?.triggeringActor, value.github.triggeringActor) ||
-          prior.untrusted !== !!value.untrusted ||
-          prior.eventName !== value.eventName);
-      const [saved] = await tx
-        .insert(actionRun)
-        .values(value)
-        .onConflictDoUpdate({
-          target: actionRun.id,
-          set: {
-            ...changes,
-            // REST mirroring never grants/replays local approval. A changed
-            // actor invalidates admission before another allocator can read it.
-            ...(identityChanged && {
-              admission: null,
-              approvalKey: null,
-              approvedAt: null,
-              approvedBy: null,
-            }),
-            updatedAt: new Date(),
-            ...(linkedJob && {
-              configuration: { ...prior!.configuration, sourceJob: linkedJob },
-            }),
-          },
-          setWhere: and(
-            eq(actionRun.organizationId, value.organizationId),
-            eq(actionRun.controller, "github"),
-          ),
-        })
-        .returning();
-      if (!saved) throw new Error("GitHub run could not be synchronized");
-      // GitHub completion and destination cleanup are separate facts. A
-      // one-shot registration can accept another matching job, so reconcile
-      // both the original demand and the runner name assigned by GitHub.
-      const names = jobs.flatMap((job) =>
-        job.github?.runnerName ? [job.github.runnerName] : [],
-      );
-      const sessions = jobs.length
-        ? await tx
-            .select({
-              demandJobId: actionRunnerSession.demandJobId,
-              admittedJobId: actionRunnerSession.admittedJobId,
-              runnerName: actionRunnerSession.runnerName,
-              cleanedAt: actionRunnerSession.cleanedAt,
-              finishedAt: actionRunnerSession.finishedAt,
-              error: actionRunnerSession.error,
-            })
-            .from(actionRunnerSession)
-            .where(
-              and(
-                eq(actionRunnerSession.organizationId, workflow.organizationId),
-                or(
-                  inArray(
-                    actionRunnerSession.demandJobId,
-                    jobs.map((job) => job.id),
-                  ),
-                  names.length ? inArray(actionRunnerSession.runnerName, names) : undefined,
-                ),
-              ),
-            )
-        : [];
-      const demandCleanup = new Map<string, Date | null>();
-      const runnerCleanup = new Map<string, Date | null>();
-      const runnerErrors = new Map<string, { jobId: string; error: string }>();
-      for (const session of sessions) {
-        runnerCleanup.set(session.runnerName, session.cleanedAt);
-        if (session.finishedAt && session.error && session.admittedJobId)
-          runnerErrors.set(session.runnerName, {
-            jobId: session.admittedJobId,
-            error: session.error,
-          });
-        const priorCleanup = demandCleanup.get(session.demandJobId);
-        demandCleanup.set(
-          session.demandJobId,
-          priorCleanup === null || session.cleanedAt === null
-            ? null
-            : new Date(Math.max(priorCleanup?.getTime() ?? 0, session.cleanedAt.getTime())),
-        );
-      }
-      for (const job of jobs) {
-        if (
-          !job.github ||
-          job.organizationId !== workflow.organizationId ||
-          job.runId !== saved.id
-        )
-          throw new Error("Invalid GitHub job mirror");
-        const cleanup = [
-          demandCleanup.get(job.id),
-          runnerCleanup.get(job.github.runnerName ?? ""),
-        ];
-        const cleanedAt =
-          !job.finishedAt || cleanup.includes(null)
-            ? null
-            : new Date(
-                Math.max(
-                  job.finishedAt.getTime(),
-                  ...cleanup.map((date) => date?.getTime() ?? 0),
-                ),
-              );
-        const { id, createdAt, ...jobChanges } = job;
-        // GitHub owns the outcome, but cannot report why our infrastructure
-        // stopped. Preserve that terminal diagnostic only for its verified
-        // assignment, never for the different job that requested this runner.
-        const runnerError = runnerErrors.get(job.github.runnerName ?? "");
-        const error = job.error ?? (runnerError?.jobId === job.id ? runnerError.error : null);
-        await tx
-          .insert(actionJob)
-          .values({ ...job, cleanedAt, error })
-          .onConflictDoUpdate({
-            target: actionJob.id,
-            set: { ...jobChanges, cleanedAt, error, updatedAt: new Date() },
-            setWhere: and(
-              eq(actionJob.organizationId, workflow.organizationId),
-              eq(actionJob.runId, saved.id),
-              sql`${actionJob.github} IS NOT NULL`,
-              job.finishedAt ? undefined : isNull(actionJob.finishedAt),
-            ),
-          });
-      }
-      return { run: saved, applied: true };
-    });
-  };
   return {
     async beginGitHubCommand(value: typeof actionCommand.$inferInsert) {
       return db.transaction(async (tx) => {
@@ -291,231 +81,8 @@ export function createActionGitHubRepo(db: Database) {
             409,
             "ACTIONS_REQUEST_KEY_REUSED",
           );
-        const upsertGitHubRunImpl = async (
-    workflow: Workflow,
-    value: Run,
-    jobs: Job[],
-    expectedUpdatedAt?: Date | null,
-    syncOwner?: string,
-  ): Promise<{ run: SavedRun; applied: boolean }> => {
-    return db.transaction(async (tx) => {
-      const [current] = await tx
-        .select()
-        .from(actionWorkflow)
-        .where(workflowWhere(workflow.organizationId, workflow.id))
-        .for("update");
-      if (!current || current.updatedAt.getTime() !== workflow.updatedAt.getTime())
-        throw new AppError(
-          "Workflow configuration changed while GitHub was being synchronized",
-          409,
-          "ACTIONS_WORKFLOW_CHANGED",
-        );
-      if (
-        syncOwner &&
-        (current.syncLeaseOwner !== syncOwner ||
-          !current.syncLeaseUntil ||
-          current.syncLeaseUntil <= new Date())
-      )
-        throw new AppError(
-          "GitHub synchronization lease was lost to another replica",
-          409,
-          "ACTIONS_GITHUB_SYNC_LEASE_LOST",
-        );
-      if (
-        !value.github ||
-        value.controller !== "github" ||
-        value.organizationId !== workflow.organizationId ||
-        value.workflowId !== workflow.id
-      )
-        throw new Error("Invalid GitHub workflow mirror");
-      const [prior] = await tx
-        .select()
-        .from(actionRun)
-        .where(
-          and(eq(actionRun.id, value.id), eq(actionRun.organizationId, value.organizationId)),
-        )
-        .for("update");
-      if (
-        prior &&
-        (prior.controller !== "github" ||
-          prior.workflowId !== workflow.id ||
-          prior.revision !== value.revision ||
-          prior.github?.id !== value.github.id ||
-          prior.attempt !== value.attempt)
-      )
-        throw new Error("GitHub run identity changed");
-      // Compare the snapshot read before network I/O. A concurrent refresh
-      // wins as a whole; stale job/step responses cannot overwrite it.
-      if (
-        expectedUpdatedAt !== undefined &&
-        (prior?.updatedAt.getTime() ?? null) !== (expectedUpdatedAt?.getTime() ?? null)
-      )
-        return { run: prior!, applied: false };
-      // Respect active run leases so concurrent mirror refreshes cannot clobber
-      // a run currently owned by another drain/completion worker.
-      const now = new Date();
-      if (prior?.leaseOwner && prior.leaseUntil && prior.leaseUntil > now)
-        return { run: prior, applied: false };
-      // Webhooks request a fresh read; neither a delayed read nor an old
-      // attempt can roll a completed job back to running.
-      if (
-        prior?.github &&
-        (prior.github.updatedAt > value.github.updatedAt ||
-          (prior.finishedAt && !value.finishedAt))
-      )
-        return { run: prior, applied: false };
-      const {
-        id: _id,
-        createdAt: _createdAt,
-        authority: _authority,
-        configuration: _configuration,
-        admission: _admission,
-        approvedAt: _approvedAt,
-        approvedBy: _approvedBy,
-        approvalKey: _approvalKey,
-        ...changes
-      } = value;
-      const linkedJob = prior && !prior.configuration.sourceJob && value.configuration.sourceJob;
-      const identityChanged =
-        prior &&
-        (!isDeepStrictEqual(prior.github?.actor, value.github.actor) ||
-          !isDeepStrictEqual(prior.github?.triggeringActor, value.github.triggeringActor) ||
-          prior.untrusted !== !!value.untrusted ||
-          prior.eventName !== value.eventName);
-      const [saved] = await tx
-        .insert(actionRun)
-        .values(value)
-        .onConflictDoUpdate({
-          target: actionRun.id,
-          set: {
-            ...changes,
-            // REST mirroring never grants/replays local approval. A changed
-            // actor invalidates admission before another allocator can read it.
-            ...(identityChanged && {
-              admission: null,
-              approvalKey: null,
-              approvedAt: null,
-              approvedBy: null,
-            }),
-            updatedAt: new Date(),
-            ...(linkedJob && {
-              configuration: { ...prior!.configuration, sourceJob: linkedJob },
-            }),
-          },
-          setWhere: and(
-            eq(actionRun.organizationId, value.organizationId),
-            eq(actionRun.controller, "github"),
-          ),
-        })
-        .returning();
-      if (!saved) throw new Error("GitHub run could not be synchronized");
-      // GitHub completion and destination cleanup are separate facts. A
-      // one-shot registration can accept another matching job, so reconcile
-      // both the original demand and the runner name assigned by GitHub.
-      const names = jobs.flatMap((job) =>
-        job.github?.runnerName ? [job.github.runnerName] : [],
-      );
-      const sessions = jobs.length
-        ? await tx
-            .select({
-              demandJobId: actionRunnerSession.demandJobId,
-              admittedJobId: actionRunnerSession.admittedJobId,
-              runnerName: actionRunnerSession.runnerName,
-              cleanedAt: actionRunnerSession.cleanedAt,
-              finishedAt: actionRunnerSession.finishedAt,
-              error: actionRunnerSession.error,
-            })
-            .from(actionRunnerSession)
-            .where(
-              and(
-                eq(actionRunnerSession.organizationId, workflow.organizationId),
-                or(
-                  inArray(
-                    actionRunnerSession.demandJobId,
-                    jobs.map((job) => job.id),
-                  ),
-                  names.length ? inArray(actionRunnerSession.runnerName, names) : undefined,
-                ),
-              ),
-            )
-        : [];
-      const demandCleanup = new Map<string, Date | null>();
-      const runnerCleanup = new Map<string, Date | null>();
-      const runnerErrors = new Map<string, { jobId: string; error: string }>();
-      for (const session of sessions) {
-        runnerCleanup.set(session.runnerName, session.cleanedAt);
-        if (session.finishedAt && session.error && session.admittedJobId)
-          runnerErrors.set(session.runnerName, {
-            jobId: session.admittedJobId,
-            error: session.error,
-          });
-        const priorCleanup = demandCleanup.get(session.demandJobId);
-        demandCleanup.set(
-          session.demandJobId,
-          priorCleanup === null || session.cleanedAt === null
-            ? null
-            : new Date(Math.max(priorCleanup?.getTime() ?? 0, session.cleanedAt.getTime())),
-        );
-      }
-      for (const job of jobs) {
-        if (
-          !job.github ||
-          job.organizationId !== workflow.organizationId ||
-          job.runId !== saved.id
-        )
-          throw new Error("Invalid GitHub job mirror");
-        const cleanup = [
-          demandCleanup.get(job.id),
-          runnerCleanup.get(job.github.runnerName ?? ""),
-        ];
-        const cleanedAt =
-          !job.finishedAt || cleanup.includes(null)
-            ? null
-            : new Date(
-                Math.max(
-                  job.finishedAt.getTime(),
-                  ...cleanup.map((date) => date?.getTime() ?? 0),
-                ),
-              );
-        const { id, createdAt, ...jobChanges } = job;
-        // GitHub owns the outcome, but cannot report why our infrastructure
-        // stopped. Preserve that terminal diagnostic only for its verified
-        // assignment, never for the different job that requested this runner.
-        const runnerError = runnerErrors.get(job.github.runnerName ?? "");
-        const error = job.error ?? (runnerError?.jobId === job.id ? runnerError.error : null);
-        await tx
-          .insert(actionJob)
-          .values({ ...job, cleanedAt, error })
-          .onConflictDoUpdate({
-            target: actionJob.id,
-            set: { ...jobChanges, cleanedAt, error, updatedAt: new Date() },
-            setWhere: and(
-              eq(actionJob.organizationId, workflow.organizationId),
-              eq(actionJob.runId, saved.id),
-              sql`${actionJob.github} IS NOT NULL`,
-              job.finishedAt ? undefined : isNull(actionJob.finishedAt),
-            ),
-          });
-      }
-      return { run: saved, applied: true };
-    });
-  };
-  return { command, submit: false };
+        return { command, submit: false };
       });
-    },
-    async gitHubCommandByKey(org: string, idempotencyKey: string) {
-      return (
-        await db
-          .select()
-          .from(actionCommand)
-          .where(
-            and(
-              eq(actionCommand.organizationId, org),
-              eq(actionCommand.idempotencyKey, idempotencyKey),
-            ),
-          )
-          .limit(1)
-      )[0];
     },
     async finishGitHubCommand(
       org: string,
@@ -691,15 +258,196 @@ export function createActionGitHubRepo(db: Database) {
           ),
         );
     },
-    upsertGitHubRunWithStatus: upsertGitHubRunImpl,
     async upsertGitHubRun(
       workflow: Workflow,
       value: Run,
       jobs: Job[],
       expectedUpdatedAt?: Date | null,
-      syncOwner?: string,
     ) {
-      return (await upsertGitHubRunImpl(workflow, value, jobs, expectedUpdatedAt, syncOwner)).run;
+      return db.transaction(async (tx) => {
+        const [current] = await tx
+          .select()
+          .from(actionWorkflow)
+          .where(workflowWhere(workflow.organizationId, workflow.id))
+          .for("update");
+        if (!current || current.updatedAt.getTime() !== workflow.updatedAt.getTime())
+          throw new AppError(
+            "Workflow configuration changed while GitHub was being synchronized",
+            409,
+            "ACTIONS_WORKFLOW_CHANGED",
+          );
+        if (
+          !value.github ||
+          value.controller !== "github" ||
+          value.organizationId !== workflow.organizationId ||
+          value.workflowId !== workflow.id
+        )
+          throw new Error("Invalid GitHub workflow mirror");
+        const [prior] = await tx
+          .select()
+          .from(actionRun)
+          .where(
+            and(eq(actionRun.id, value.id), eq(actionRun.organizationId, value.organizationId)),
+          );
+        if (
+          prior &&
+          (prior.controller !== "github" ||
+            prior.workflowId !== workflow.id ||
+            prior.revision !== value.revision ||
+            prior.github?.id !== value.github.id ||
+            prior.attempt !== value.attempt)
+        )
+          throw new Error("GitHub run identity changed");
+        // Compare the snapshot read before network I/O. A concurrent refresh
+        // wins as a whole; stale job/step responses cannot overwrite it.
+        if (
+          expectedUpdatedAt !== undefined &&
+          (prior?.updatedAt.getTime() ?? null) !== (expectedUpdatedAt?.getTime() ?? null)
+        )
+          return prior!;
+        // Webhooks request a fresh read; neither a delayed read nor an old
+        // attempt can roll a completed job back to running.
+        if (
+          prior?.github &&
+          (prior.github.updatedAt > value.github.updatedAt ||
+            (prior.finishedAt && !value.finishedAt))
+        )
+          return prior;
+        const {
+          id: _id,
+          createdAt: _createdAt,
+          authority: _authority,
+          configuration: _configuration,
+          admission: _admission,
+          approvedAt: _approvedAt,
+          approvedBy: _approvedBy,
+          approvalKey: _approvalKey,
+          ...changes
+        } = value;
+        const linkedJob = prior && !prior.configuration.sourceJob && value.configuration.sourceJob;
+        const identityChanged =
+          prior &&
+          (!isDeepStrictEqual(prior.github?.actor, value.github.actor) ||
+            !isDeepStrictEqual(prior.github?.triggeringActor, value.github.triggeringActor) ||
+            prior.untrusted !== !!value.untrusted ||
+            prior.eventName !== value.eventName);
+        const [saved] = await tx
+          .insert(actionRun)
+          .values(value)
+          .onConflictDoUpdate({
+            target: actionRun.id,
+            set: {
+              ...changes,
+              // REST mirroring never grants/replays local approval. A changed
+              // actor invalidates admission before another allocator can read it.
+              ...(identityChanged && {
+                admission: null,
+                approvalKey: null,
+                approvedAt: null,
+                approvedBy: null,
+              }),
+              updatedAt: new Date(),
+              ...(linkedJob && {
+                configuration: { ...prior!.configuration, sourceJob: linkedJob },
+              }),
+            },
+            setWhere: and(
+              eq(actionRun.organizationId, value.organizationId),
+              eq(actionRun.controller, "github"),
+            ),
+          })
+          .returning();
+        if (!saved) throw new Error("GitHub run could not be synchronized");
+        // GitHub completion and destination cleanup are separate facts. A
+        // one-shot registration can accept another matching job, so reconcile
+        // both the original demand and the runner name assigned by GitHub.
+        const names = jobs.flatMap((job) =>
+          job.github?.runnerName ? [job.github.runnerName] : [],
+        );
+        const sessions = jobs.length
+          ? await tx
+              .select({
+                demandJobId: actionRunnerSession.demandJobId,
+                admittedJobId: actionRunnerSession.admittedJobId,
+                runnerName: actionRunnerSession.runnerName,
+                cleanedAt: actionRunnerSession.cleanedAt,
+                finishedAt: actionRunnerSession.finishedAt,
+                error: actionRunnerSession.error,
+              })
+              .from(actionRunnerSession)
+              .where(
+                and(
+                  eq(actionRunnerSession.organizationId, workflow.organizationId),
+                  or(
+                    inArray(
+                      actionRunnerSession.demandJobId,
+                      jobs.map((job) => job.id),
+                    ),
+                    names.length ? inArray(actionRunnerSession.runnerName, names) : undefined,
+                  ),
+                ),
+              )
+          : [];
+        const demandCleanup = new Map<string, Date | null>();
+        const runnerCleanup = new Map<string, Date | null>();
+        const runnerErrors = new Map<string, { jobId: string; error: string }>();
+        for (const session of sessions) {
+          runnerCleanup.set(session.runnerName, session.cleanedAt);
+          if (session.finishedAt && session.error && session.admittedJobId)
+            runnerErrors.set(session.runnerName, {
+              jobId: session.admittedJobId,
+              error: session.error,
+            });
+          const priorCleanup = demandCleanup.get(session.demandJobId);
+          demandCleanup.set(
+            session.demandJobId,
+            priorCleanup === null || session.cleanedAt === null
+              ? null
+              : new Date(Math.max(priorCleanup?.getTime() ?? 0, session.cleanedAt.getTime())),
+          );
+        }
+        for (const job of jobs) {
+          if (
+            !job.github ||
+            job.organizationId !== workflow.organizationId ||
+            job.runId !== saved.id
+          )
+            throw new Error("Invalid GitHub job mirror");
+          const cleanup = [
+            demandCleanup.get(job.id),
+            runnerCleanup.get(job.github.runnerName ?? ""),
+          ];
+          const cleanedAt =
+            !job.finishedAt || cleanup.includes(null)
+              ? null
+              : new Date(
+                  Math.max(
+                    job.finishedAt.getTime(),
+                    ...cleanup.map((date) => date?.getTime() ?? 0),
+                  ),
+                );
+          const { id, createdAt, ...jobChanges } = job;
+          // GitHub owns the outcome, but cannot report why our infrastructure
+          // stopped. Preserve that terminal diagnostic only for its verified
+          // assignment, never for the different job that requested this runner.
+          const runnerError = runnerErrors.get(job.github.runnerName ?? "");
+          const error = job.error ?? (runnerError?.jobId === job.id ? runnerError.error : null);
+          await tx
+            .insert(actionJob)
+            .values({ ...job, cleanedAt, error })
+            .onConflictDoUpdate({
+              target: actionJob.id,
+              set: { ...jobChanges, cleanedAt, error, updatedAt: new Date() },
+              setWhere: and(
+                eq(actionJob.organizationId, workflow.organizationId),
+                eq(actionJob.runId, saved.id),
+                sql`${actionJob.github} IS NOT NULL`,
+                job.finishedAt ? undefined : isNull(actionJob.finishedAt),
+              ),
+            });
+        }
+        return saved;
+      });
     },
     async pendingGitHubRuns(org: string, workflowId: string) {
       return db
@@ -715,140 +463,6 @@ export function createActionGitHubRepo(db: Database) {
         )
         .orderBy(asc(actionRun.createdAt))
         .limit(100);
-    },
-    async unsettledGitHubWorkflows(now = new Date(), limit = 25) {
-      return db
-        .select()
-        .from(actionWorkflow)
-        .where(
-          and(
-            eq(actionWorkflow.controller, "github"),
-            exists(
-              db
-                .select({ id: actionRun.id })
-                .from(actionRun)
-                .where(
-                  and(
-                    eq(actionRun.organizationId, actionWorkflow.organizationId),
-                    eq(actionRun.workflowId, actionWorkflow.id),
-                    eq(actionRun.controller, "github"),
-                    isNull(actionRun.settledAt),
-                  ),
-                ),
-            ),
-            lt(actionWorkflow.syncAfter, now),
-            or(isNull(actionWorkflow.syncLeaseUntil), lt(actionWorkflow.syncLeaseUntil, now)),
-          ),
-        )
-        .orderBy(asc(actionWorkflow.syncAfter))
-        .limit(limit);
-    },
-    async unsettledGitHubRunsForWorkflow(org: string, workflowId: string, limit = 50) {
-      return db
-        .select()
-        .from(actionRun)
-        .where(
-          and(
-            eq(actionRun.organizationId, org),
-            eq(actionRun.workflowId, workflowId),
-            eq(actionRun.controller, "github"),
-            isNull(actionRun.settledAt),
-          ),
-        )
-        .orderBy(asc(actionRun.updatedAt), asc(actionRun.createdAt))
-        .limit(limit);
-    },
-    async updateGitHubRunWithSyncLease(
-      org: string,
-      workflowId: string,
-      syncOwner: string,
-      runId: string,
-      runLeaseOwner: string,
-      expectedUpdatedAt: Date | null,
-      data: Partial<
-        Pick<typeof actionRun.$inferSelect, "status" | "error" | "finishedAt" | "settledAt">
-      >,
-    ) {
-      const now = new Date();
-      return (
-        await db
-          .update(actionRun)
-          .set({ ...data, updatedAt: now })
-          .where(
-            and(
-              eq(actionRun.organizationId, org),
-              eq(actionRun.id, runId),
-              eq(actionRun.workflowId, workflowId),
-              eq(actionRun.controller, "github"),
-              eq(actionRun.leaseOwner, runLeaseOwner),
-              gt(actionRun.leaseUntil, now),
-              expectedUpdatedAt ? eq(actionRun.updatedAt, expectedUpdatedAt) : undefined,
-              exists(
-                db
-                  .select({ id: actionWorkflow.id })
-                  .from(actionWorkflow)
-                  .where(
-                    and(
-                      workflowWhere(org, workflowId),
-                      eq(actionWorkflow.syncLeaseOwner, syncOwner),
-                      gt(actionWorkflow.syncLeaseUntil, now),
-                    ),
-                  ),
-              ),
-            ),
-          )
-          .returning()
-      )[0];
-    },
-    async settleGitHubRun(
-      org: string,
-      workflowId: string,
-      runId: string,
-      runLeaseOwner: string,
-      expectedUpdatedAt: Date,
-      syncOwner?: string,
-      onSettledInTx?: (tx: Database, settled: SavedRun) => Promise<void>,
-    ): Promise<
-      | { ok: true; run: SavedRun }
-      | { ok: false; reason: "sync_lease_lost" | "run_conflict" }
-    > {
-      return db.transaction(async (tx) => {
-        if (syncOwner) {
-          const [wf] = await tx
-            .select()
-            .from(actionWorkflow)
-            .where(workflowWhere(org, workflowId))
-            .for("update");
-          const wfNow = new Date();
-          if (
-            !wf ||
-            wf.syncLeaseOwner !== syncOwner ||
-            !wf.syncLeaseUntil ||
-            wf.syncLeaseUntil <= wfNow
-          )
-            return { ok: false as const, reason: "sync_lease_lost" as const };
-        }
-        const now = new Date();
-        const [settled] = await tx
-          .update(actionRun)
-          .set({ settledAt: now, updatedAt: now })
-          .where(
-            and(
-              eq(actionRun.organizationId, org),
-              eq(actionRun.id, runId),
-              eq(actionRun.workflowId, workflowId),
-              eq(actionRun.controller, "github"),
-              isNull(actionRun.settledAt),
-              eq(actionRun.leaseOwner, runLeaseOwner),
-              gt(actionRun.leaseUntil, now),
-              eq(actionRun.updatedAt, expectedUpdatedAt),
-            ),
-          )
-          .returning();
-        if (!settled) return { ok: false as const, reason: "run_conflict" as const };
-        if (onSettledInTx) await onSettledInTx(tx as unknown as Database, settled);
-        return { ok: true as const, run: settled };
-      });
     },
     async queuedGitHubJobs(limit = 50) {
       return db

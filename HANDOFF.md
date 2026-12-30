@@ -89,7 +89,7 @@
 
 - **单源配置（`packages/core/src/dify-profile.ts`）**：统一管理禁用模块（`actions`、`assistant`、`mail`、`cloud`、`billing`）、启用容器组件（`edge`）、审计分类、BYOC 云服务商（7 家，不含 `oblien`）和退役路由。
 - **核心修复（`F1–F4`）**：`Mail` 全链路过滤与组件限定 `apply-all`（API/SDK/CLI）；`Billing` 从审计默认分页排除；停用退役后台循环但保留普通 Git 自动部署队列消费；`/api/cloud-waitlist` → `410`、`/providers/oblien` → `404`；CLI 指引统一 `openship init` → `config validate` → `deploy`；SSO 高亮避免跳转循环并移除失效 `InstanceMoveLink`；`AddServiceModal` 接通离线 `/api/images`（缓存清洗、镜像源重写、`@repo/core` GPU/卷规范化、`CreateServiceBody` 边界）；修复项目页与全局列表 Promote（校验 `commit.fullHash`）；补齐 SSH 隧道自定义端口/校验/清空跳板机、ForwardAuth 重试/解锁与损坏密钥恢复、监控风险计数与本地化环境标签。
-- **收口加固（`R1–R10`）**：`upsertGitHubRunWithStatus` 返回 `applied` 防止并发结算陈旧取消态；`settleGitHubRun` + `prepareActionRunCompletion` 将工作流租约、运行租约/版本与 outbox 写入收敛至单事务且不延长单运行冲突的工作流租约；`cloud-operations.ts` 复用 `ActionProjectPolicySchema` 与 `Value.Check`；`webhook-push.ts` 改用判别联合 `CloudForwardResult`；本地 Actions 写/探测/策略接口统一对齐 Cloud 禁用限制；保留 `rerun` 已受理回执幂等恢复。
+- **废弃过度加固（`R2–R10` 回退至 `3757d6508`）**：按马斯克五步法（第二步：删除）与 Shape Up `No Gas` 边界，将已禁用 `actions` 模块排空/双租约/单事务结算及 Openship Cloud Webhook 转发加固（28 个文件、约 3,800 行代码与测试）全部回退至上游 `3757d6508` 并删除 `actions-disabled-profile.test.ts`，仅保留 [lifecycle.ts](packages/platform/src/engine/modules/actions/lifecycle.ts) 中 5 行普通 Git 自动部署队列消费守卫，避免背负无意义的上游合并税。
 - **验证结果（本地 `main`，打包前）**：
   - `packages/platform`（`actions` / `issues` / `deployments`）：**31/31** 文件，**467/467** 用例通过（首轮 30/31，补齐 `github-sync.test.ts` 夹具 URL 与类型标注后复跑 `28/28` 通过）
   - `apps/api`（`actions` / `native-sdk-parity` / `webhook-redelivery` / `images` / `automation` / `jobs`）：**15/15** 文件，**459/459** 用例通过

@@ -1,4 +1,4 @@
-import { AppError, isDifyModuleEnabled, safeErrorMessage, inferActionWorkflowController } from "@repo/core";
+import { AppError, safeErrorMessage, inferActionWorkflowController } from "@repo/core";
 import type { ActionOperations } from "@repo/contracts";
 import type { ExecutionContext } from "../../../context";
 import { requireGitCapability } from "../git/provider";
@@ -36,12 +36,6 @@ export async function updateActionRepositorySource(
   ctx: ExecutionContext,
   input: Parameters<ActionOperations["updateRepositorySource"]>[0],
 ) {
-  if (!isDifyModuleEnabled("actions"))
-    throw new AppError(
-      "Actions workflows cannot be modified while the Actions module is disabled.",
-      409,
-      "ACTIONS_DISABLED",
-    );
   await authorizeActionRepository(ctx, input.owner, input.repo, input.gitProvider);
   await actionRepository(ctx, input).assertAccess("write");
   await parseActionWorkflow(

@@ -2,33 +2,26 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   actionsEnabled: true,
-  deploymentGateTick: vi.fn(),
-  pools: vi.fn(),
-  schedules: vi.fn(),
-  webhookTick: vi.fn(),
+  deployTick: vi.fn(),
   tick: vi.fn(),
   sync: vi.fn(),
-  drainGitHub: vi.fn(),
   runners: vi.fn(),
   unsettled: vi.fn(),
   pending: vi.fn(),
-  pendingRuns: vi.fn(),
-  unsettledGitHubWorkflows: vi.fn(),
   sessions: vi.fn(),
 }));
-vi.mock("@repo/core", async (original) => {
-  const actual = await original<typeof import("@repo/core")>();
+vi.mock("@repo/core", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@repo/core")>();
   return {
     ...actual,
-    isDifyModuleEnabled: (id: string) => (id === "actions" ? state.actionsEnabled : actual.isDifyModuleEnabled(id)),
+    isDifyModuleEnabled: (id: string) =>
+      id === "actions" ? state.actionsEnabled : actual.isDifyModuleEnabled(id as never),
   };
 });
 vi.mock("@repo/db", () => ({
   repos: {
     actions: {
       unsettledRunCount: state.unsettled,
-      pendingRuns: state.pendingRuns,
-      unsettledGitHubWorkflows: state.unsettledGitHubWorkflows,
       runnerSessions: state.sessions,
       pendingActionDeploymentCount: state.pending,
       pruneDeliveries: async () => {},
@@ -41,17 +34,14 @@ vi.mock("../../native/execution-policy", () => ({ nativeJobsEnabled: () => true 
 vi.mock("../../lib/background-work", () => ({
   trackBackgroundWork: (work: Promise<void>) => work,
 }));
-vi.mock("./deployment-gate", () => ({ actionDeploymentController: { tick: state.deploymentGateTick } }));
+vi.mock("./deployment-gate", () => ({ actionDeploymentController: { tick: state.deployTick } }));
 vi.mock("./execution", () => ({ actionController: { tick: state.tick } }));
-vi.mock("./github-sync", () => ({
-  reconcileGitHubWorkflows: state.sync,
-  reconcileUnsettledGitHubRuns: state.drainGitHub,
-}));
+vi.mock("./github-sync", () => ({ reconcileGitHubWorkflows: state.sync }));
 vi.mock("./github-runners", () => ({ reconcileGitHubRunners: state.runners }));
-vi.mock("./cloud-runner", () => ({ ensureConfiguredActionPools: state.pools }));
+vi.mock("./cloud-runner", () => ({ ensureConfiguredActionPools: async () => {} }));
 vi.mock("./triggers", () => ({
-  dispatchActionSchedules: state.schedules,
-  actionWebhookInbox: { tick: state.webhookTick },
+  dispatchActionSchedules: async () => {},
+  actionWebhookInbox: { tick: async () => {} },
 }));
 vi.mock("./storage", () => ({ actionStorageProtocol: () => ({ sweep: async () => {} }) }));
 
@@ -59,13 +49,6 @@ beforeEach(async () => {
   vi.resetModules();
   vi.resetAllMocks();
   state.actionsEnabled = true;
-  state.deploymentGateTick.mockResolvedValue(undefined);
-  state.pools.mockResolvedValue(undefined);
-  state.schedules.mockResolvedValue(undefined);
-  state.webhookTick.mockResolvedValue(undefined);
-  state.unsettled.mockResolvedValue(0);
-  state.pendingRuns.mockResolvedValue([]);
-  state.unsettledGitHubWorkflows.mockResolvedValue([]);
   state.sessions.mockResolvedValue([]);
   // Keep the cold module transform outside the fake-clock shutdown assertion.
   await import("./lifecycle");
@@ -160,67 +143,6 @@ describe("Actions controller shutdown", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it("keeps draining the deployment queue when the actions module is disabled", async () => {
-    state.actionsEnabled = false;
-    const lifecycle = await import("./lifecycle");
-    lifecycle.startActionController();
-    await vi.advanceTimersByTimeAsync(0);
-    await vi.dynamicImportSettled();
-    expect(state.deploymentGateTick).toHaveBeenCalledOnce();
-    expect(state.tick).not.toHaveBeenCalled();
-    expect(state.runners).not.toHaveBeenCalled();
-    expect(state.sync).not.toHaveBeenCalled();
-    expect(state.drainGitHub).not.toHaveBeenCalled();
-    expect(state.pools).not.toHaveBeenCalled();
-    expect(state.schedules).not.toHaveBeenCalled();
-    expect(state.webhookTick).not.toHaveBeenCalled();
-    await lifecycle.stopActionController();
-    expect(vi.getTimerCount()).toBe(0);
-  });
-
-  it("drains pre-upgrade runs and runner sessions when actions are disabled without starting polls or webhooks", async () => {
-    state.actionsEnabled = false;
-    state.pendingRuns.mockResolvedValue([{ id: "r1", organizationId: "org1" }]);
-    state.unsettledGitHubWorkflows.mockResolvedValue([{ id: "wf1", organizationId: "org1" }]);
-    state.sessions.mockResolvedValue([{ id: "s1", state: "running" }]);
-    const lifecycle = await import("./lifecycle");
-    lifecycle.startActionController();
-    await vi.advanceTimersByTimeAsync(0);
-    await vi.dynamicImportSettled();
-    expect(state.deploymentGateTick).toHaveBeenCalledOnce();
-    expect(state.runners).toHaveBeenCalledOnce();
-    expect(state.tick).toHaveBeenCalledOnce();
-    expect(state.drainGitHub).toHaveBeenCalledOnce();
-    expect(state.sync).not.toHaveBeenCalled();
-    expect(state.pools).not.toHaveBeenCalled();
-    expect(state.schedules).not.toHaveBeenCalled();
-    expect(state.webhookTick).not.toHaveBeenCalled();
-    await lifecycle.stopActionController();
-    expect(vi.getTimerCount()).toBe(0);
-  });
-
-  it("keeps draining local runs even when GitHub runner drain stalls", async () => {
-    let release!: () => void;
-    state.actionsEnabled = false;
-    state.sessions.mockResolvedValue([{ id: "s1", state: "running" }]);
-    state.pendingRuns.mockResolvedValue([{ id: "r1", organizationId: "org1" }]);
-    state.runners.mockImplementation(
-      () => new Promise<void>((resolve) => { release = resolve; }),
-    );
-    const lifecycle = await import("./lifecycle");
-    lifecycle.startActionController();
-    await vi.advanceTimersByTimeAsync(0);
-    await vi.dynamicImportSettled();
-    await vi.advanceTimersByTimeAsync(6000);
-    await vi.dynamicImportSettled();
-    expect(state.runners).toHaveBeenCalledOnce();
-    expect(state.tick.mock.calls.length).toBeGreaterThan(1);
-    const stopping = lifecycle.stopActionController();
-    release();
-    await stopping;
-    expect(vi.getTimerCount()).toBe(0);
-  });
-
   it("refuses to move active executions or pending cleanup", async () => {
     const { assertActionsTransferReady } = await import("./lifecycle");
     state.unsettled.mockResolvedValue(1);
@@ -239,5 +161,19 @@ describe("Actions controller shutdown", () => {
     });
     state.sessions.mockResolvedValue([]);
     await expect(assertActionsTransferReady()).resolves.toBeUndefined();
+  });
+
+  it("keeps the deployment queue draining while skipping Actions loops when Actions is disabled", async () => {
+    state.actionsEnabled = false;
+    const lifecycle = await import("./lifecycle");
+    lifecycle.startActionController();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.dynamicImportSettled();
+    expect(state.deployTick).toHaveBeenCalledOnce();
+    expect(state.tick).not.toHaveBeenCalled();
+    expect(state.sync).not.toHaveBeenCalled();
+    expect(state.runners).not.toHaveBeenCalled();
+    await lifecycle.stopActionController();
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

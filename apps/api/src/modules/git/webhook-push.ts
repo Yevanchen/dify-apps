@@ -8,9 +8,8 @@ import { env } from "@repo/platform/engine/config/env";
 import { triggerDeployment } from "@repo/platform/engine/modules/deployments/build.service";
 import { gitRepository } from "@repo/platform/engine/modules/git/provider";
 import { cloudFetchAsOrgOwner } from "@repo/platform/engine/lib/cloud/transport";
-import { assertCloudProjectAllowsWebhookDeployment } from "@repo/platform/engine/modules/actions/cloud-operations";
 import { fetchOrgCloudProjects } from "@repo/platform/engine/lib/cloud/projects";
-import { type GitRepositoryRef, AppError, matchesProjectRepository, safeErrorMessage } from "@repo/core";
+import { type GitRepositoryRef, matchesProjectRepository, safeErrorMessage } from "@repo/core";
 import { findActiveDeployment } from "@repo/platform/engine/lib/active-deployment";
 import { compareForRouting, planCommitChanges } from "@repo/platform/engine/modules/deployments/smart-route";
 import { FORCE_DEPLOY_MESSAGE } from "@repo/platform/engine/modules/git/changed-files";
@@ -157,7 +156,7 @@ export async function triggerBranchDeployments(
     // nothing upstream to forward to.
     if (!env.CLOUD_MODE) {
       const fwd = await forwardPushToCloud(input, defaultBranch);
-      if (fwd.status === "forwarded") {
+      if (fwd.forwarded) {
         console.log(
           `[Git Webhook] ${input.event} for ${input.repository.namespace}/${input.repository.name}#${input.branch} - forwarded to Openship Cloud (${fwd.cloudProjectId})`,
         );
@@ -169,32 +168,6 @@ export async function triggerBranchDeployments(
           success: true,
           event: input.event,
           message: `Forwarded push to Openship Cloud (${fwd.cloudProjectId})`,
-        };
-      }
-      if (fwd.status === "retryable_error") {
-        await recordPushDelivery(null, input, "failed", {
-          organizationId: fwd.organizationId,
-          actionRef: fwd.cloudProjectId,
-          error: fwd.error,
-        });
-        return {
-          success: false,
-          event: input.event,
-          error: fwd.error,
-          message: `Could not verify Openship Cloud policy for ${fwd.cloudProjectId}`,
-        };
-      }
-      if (fwd.status === "blocked") {
-        await recordPushDelivery(null, input, "ignored", {
-          organizationId: fwd.organizationId,
-          actionRef: fwd.cloudProjectId,
-          reason: "actions_disabled",
-          error: fwd.reason,
-        });
-        return {
-          success: true,
-          event: input.event,
-          message: fwd.reason,
         };
       }
     }
@@ -287,16 +260,10 @@ export async function triggerBranchDeployments(
  *      cloud project list, then self-heal a routing-only binding for next time.
  * Returns { forwarded:false } when no cloud project owns this repo/branch.
  */
-type CloudForwardResult =
-  | { status: "unmatched" }
-  | { status: "forwarded"; cloudProjectId: string; organizationId: string }
-  | { status: "retryable_error"; error: string; cloudProjectId: string; organizationId: string }
-  | { status: "blocked"; reason: string; cloudProjectId: string; organizationId: string };
-
 async function forwardPushToCloud(
   input: BranchDeploymentTrigger,
   defaultBranch?: string | null,
-): Promise<CloudForwardResult> {
+): Promise<{ forwarded: boolean; cloudProjectId?: string; organizationId?: string }> {
   let organizationId: string | undefined;
   let cloudProjectId: string | undefined;
 
@@ -351,32 +318,7 @@ async function forwardPushToCloud(
     }
   }
 
-  if (!organizationId || !cloudProjectId) return { status: "unmatched" };
-
-  try {
-    await assertCloudProjectAllowsWebhookDeployment(organizationId, cloudProjectId);
-  } catch (diagnosticFailure) {
-    observeCaughtError(diagnosticFailure, "api/modules/git/webhook-push");
-    if (
-      diagnosticFailure instanceof AppError &&
-      diagnosticFailure.code === "ACTIONS_DISABLED" &&
-      diagnosticFailure.statusCode === 409
-    )
-      return {
-        status: "blocked",
-        reason:
-          diagnosticFailure.message ||
-          "Required Actions workflows cannot run while the Actions module is disabled.",
-        cloudProjectId,
-        organizationId,
-      };
-    return {
-      status: "retryable_error",
-      error: safeErrorMessage(diagnosticFailure) || "Could not verify Openship Cloud policy.",
-      cloudProjectId,
-      organizationId,
-    };
-  }
+  if (!organizationId || !cloudProjectId) return { forwarded: false };
 
   const res = await cloudFetchAsOrgOwner(organizationId, "/api/deployments", {
     method: "POST",
@@ -391,9 +333,7 @@ async function forwardPushToCloud(
     }),
   }).catch((diagnosticFailure) => { observeCaughtError(diagnosticFailure, "api/modules/git/webhook-push"); return null; });
 
-  return res?.ok
-    ? { status: "forwarded", cloudProjectId, organizationId }
-    : { status: "unmatched" };
+  return { forwarded: !!res && res.ok, cloudProjectId, organizationId };
 }
 
 function projectWebhookBranch(project: Project, defaultBranch?: string | null): string | null {

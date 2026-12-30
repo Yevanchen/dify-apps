@@ -26,14 +26,6 @@ const traffic = vi.hoisted(() => ({
   emulated: false,
   pullRequest: null as (ReturnType<typeof pullRequestEvent>["pull_request"] & { mergeable: boolean | null }) | null,
 }));
-vi.mock("@repo/core", async (original) => {
-  const actual = await original<typeof import("@repo/core")>();
-  return {
-    ...actual,
-    isDifyModuleEnabled: (id: string) =>
-      id === "actions" ? true : actual.isDifyModuleEnabled(id),
-  };
-});
 vi.mock("@repo/platform/engine/modules/github/github.http", async (original) => ({
   ...(await original<typeof import("@repo/platform/engine/modules/github/github.http")>()),
   ghFetchPublic: async () => {

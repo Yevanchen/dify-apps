@@ -58,27 +58,7 @@ export function startActionController(): void {
   loop("Deployment queue", async () => {
     await (await import("./deployment-gate")).actionDeploymentController.tick();
   });
-  if (!isDifyModuleEnabled("actions")) {
-    loop("Actions local drain", async () => {
-      if ((await repos.actions.pendingRuns(1)).length > 0 && !abort.signal.aborted) {
-        await actionController.tick(abort.signal);
-      }
-    });
-    loop("GitHub runners drain", async () => {
-      if ((await repos.actions.runnerSessions()).length > 0 && !abort.signal.aborted) {
-        await (await import("./github-runners")).reconcileGitHubRunners(abort.signal);
-      }
-    });
-    loop("GitHub runs drain", async () => {
-      if (
-        (await repos.actions.unsettledGitHubWorkflows(new Date(), 1)).length > 0 &&
-        !abort.signal.aborted
-      ) {
-        await (await import("./github-sync")).reconcileUnsettledGitHubRuns(abort.signal);
-      }
-    });
-    return;
-  }
+  if (!isDifyModuleEnabled("actions")) return;
 
   loop("Actions", async () => {
     if (Date.now() - schedulesAt > 30_000) {

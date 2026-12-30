@@ -7,7 +7,6 @@ import {
   NotFoundError,
   ValidationError,
   generateId,
-  isDifyModuleEnabled,
   isFullCommitSha,
   inferActionWorkflowController,
   type ActionActorIdentity,
@@ -423,20 +422,12 @@ export async function validateActionDispatchInputs(
   return dispatchInputs(source, inputs);
 }
 
-const actionsDisabledError = () =>
-  new AppError(
-    "Actions workflows cannot run while the Actions module is disabled.",
-    409,
-    "ACTIONS_DISABLED",
-  );
-
 export async function triggerActionWorkflow(
   ctx: ExecutionContext,
   workflow: ActionWorkflow,
   trigger: ActionTrigger,
 ): Promise<ActionRun> {
   await authorizeActionWorkflow(ctx, workflow, true);
-  if (!isDifyModuleEnabled("actions")) throw actionsDisabledError();
   if (workflow.controller === "github")
     return (await import("./github-commands")).dispatchGitHubWorkflow(ctx, workflow, trigger);
   // A required-check admission and the signed push inbox converge on the same run.
@@ -593,7 +584,6 @@ export async function rerunActionWorkflow(
   webhookActor?: ActionActorIdentity | null,
 ): Promise<ActionRun> {
   const run = await requireActionRun(ctx, id, true);
-  if (!isDifyModuleEnabled("actions")) throw actionsDisabledError();
   if (!run.finishedAt)
     throw new AppError("Cancel or finish this run before retrying it", 409, "ACTIONS_RUN_ACTIVE");
   if (run.controller === "github")

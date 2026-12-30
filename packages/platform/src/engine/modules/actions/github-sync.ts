@@ -7,14 +7,7 @@ import {
   type ActionJobDefinition,
   type ActionStatus,
 } from "@repo/core";
-import {
-  db,
-  repos,
-  githubActionRunId,
-  githubActionJobId,
-  type ActionRun,
-  type ActionWorkflow,
-} from "@repo/db";
+import { repos, githubActionRunId, githubActionJobId, type ActionWorkflow } from "@repo/db";
 import { diagnostics } from "@repo/core/diagnostics";
 import type { ExecutionContext } from "../../../context";
 import { resolveExecutionAuthority } from "../../lib/execution-authority";
@@ -22,33 +15,8 @@ import { getFileContent } from "../github/github.service";
 import { authorizeActionWorkflow } from "./access";
 import { GitHubActionsApi, type GitHubWorkflowRun, type GitHubWorkflowJob } from "./github-api";
 import { parseActionWorkflow } from "./workflow";
-import { prepareActionRunCompletion } from "./notifications";
+import { completeActionRun } from "./notifications";
 import { githubActionActor, refreshActionRunAdmission } from "./run-access";
-
-async function settleClaimedGitHubRun(
-  workflow: ActionWorkflow,
-  run: ActionRun,
-  lease: string,
-  syncOwner?: string,
-): Promise<
-  { ok: true; run: ActionRun } | { ok: false; reason: "sync_lease_lost" | "run_conflict" }
-> {
-  const notify = run.createdAt >= workflow.createdAt;
-  const prepared = await prepareActionRunCompletion(run, notify);
-  const result = await repos.actions.settleGitHubRun(
-    workflow.organizationId,
-    workflow.id,
-    run.id,
-    lease,
-    run.updatedAt,
-    syncOwner,
-    async (tx) => {
-      await prepared.enqueue(tx as typeof db);
-    },
-  );
-  if (result.ok) await prepared.afterCommit(result.run);
-  return result;
-}
 
 export function githubActionStatus(status: string, conclusion: string | null): ActionStatus {
   if (status !== "completed") {
@@ -144,7 +112,6 @@ export async function synchronizeGitHubRun(
   workflow: ActionWorkflow,
   remote: GitHubWorkflowRun,
   api = new GitHubActionsApi(ctx, workflow.owner!, workflow.repo!),
-  syncOwner?: string,
 ) {
   assertGitHubWorkflowRun(workflow, remote);
   const id = githubActionRunId(workflow.organizationId, String(remote.id), remote.run_attempt);
@@ -217,7 +184,7 @@ export async function synchronizeGitHubRun(
     remoteJobs.every((job) => job.status === "completed") &&
     !(await repos.actions.gitHubRunHasAllocations(workflow.organizationId, id));
   const settledAt = !newlyLinkedJob ? (previous?.settledAt ?? null) : null;
-  const { run: saved, applied } = await repos.actions.upsertGitHubRunWithStatus(
+  const saved = await repos.actions.upsertGitHubRun(
     workflow,
     {
       id,
@@ -243,7 +210,6 @@ export async function synchronizeGitHubRun(
       plan,
       authority: workflow.authority,
       status: githubActionStatus(remote.status, remote.conclusion),
-      error: null,
       configuration: {
         owner: workflow.owner,
         repo: workflow.repo,
@@ -274,24 +240,19 @@ export async function synchronizeGitHubRun(
     },
     remoteJobs.map((job) => githubJobMirror(workflow, id, job)),
     previous?.updatedAt ?? null,
-    syncOwner,
   );
-  if (applied && !saved.finishedAt && !saved.cancelRequestedAt)
+  if (!saved.finishedAt && !saved.cancelRequestedAt)
     await refreshActionRunAdmission(ctx, workflow, saved);
-  if (applied && complete && saved.finishedAt && !saved.settledAt) {
+  if (complete && saved.finishedAt && !saved.settledAt) {
     const lease = `github-completion-${randomUUID()}`;
     const claimed = await repos.actions.claimRun(workflow.organizationId, id, lease);
     if (claimed) {
       try {
-        if (!claimed.settledAt && claimed.updatedAt.getTime() === saved.updatedAt.getTime()) {
-          const settled = await settleClaimedGitHubRun(workflow, claimed, lease, syncOwner);
-          if (!settled.ok && settled.reason === "sync_lease_lost")
-            throw new AppError(
-              "GitHub synchronization lease was lost to another replica",
-              409,
-              "ACTIONS_GITHUB_SYNC_LEASE_LOST",
-            );
-        }
+        // Importing repository history must not send a backlog of old alerts.
+        await completeActionRun(claimed, claimed.createdAt >= workflow.createdAt);
+        await repos.actions.updateRun(workflow.organizationId, id, lease, {
+          settledAt: new Date(),
+        });
       } finally {
         await repos.actions.releaseRun(workflow.organizationId, id, lease);
       }
@@ -453,240 +414,6 @@ export async function synchronizeGitHubWorkflow(ctx: ExecutionContext, workflow:
       continue;
     }
     await syncRun(run);
-  }
-}
-
-function isTransientWorkflowError(error: unknown): boolean {
-  if (error instanceof AppError && error.code === "ACTIONS_GITHUB_IDENTITY_MISMATCH") return false;
-  if (!error || typeof error !== "object") return false;
-  const record = error as { status?: unknown; statusCode?: unknown };
-  const status = Number(record.statusCode ?? record.status ?? 0);
-  return status === 401 || status === 403 || status === 429 || status >= 500;
-}
-
-export async function reconcileUnsettledGitHubRuns(signal?: AbortSignal) {
-  if (signal?.aborted) return;
-  const candidates = await repos.actions.unsettledGitHubWorkflows(new Date(), 25);
-  for (const candidate of candidates) {
-    if (signal?.aborted) return;
-    const owner = `github-actions-drain-${randomUUID()}`;
-    const workflow = await repos.actions.claimGitHubSync(
-      candidate.organizationId,
-      candidate.id,
-      owner,
-      false,
-    );
-    if (!workflow) continue;
-    let lost = false;
-    const stillHeld = async () => {
-      if (lost || signal?.aborted) return false;
-      const renewed = await repos.actions.renewGitHubSync(
-        workflow.organizationId,
-        workflow.id,
-        owner,
-      );
-      if (!renewed) lost = true;
-      return renewed;
-    };
-    const rotateRun = async (orgId: string, runId: string) => {
-      if (!(await stillHeld())) return;
-      const lease = `github-drain-rotate-${randomUUID()}`;
-      const claimed = await repos.actions.claimRun(orgId, runId, lease);
-      if (claimed) await repos.actions.releaseRun(orgId, runId, lease);
-    };
-    const timer = setInterval(() => {
-      void repos.actions
-        .renewGitHubSync(workflow.organizationId, workflow.id, owner)
-        .then((renewed) => {
-          if (!renewed) lost = true;
-        })
-        .catch((error) => {
-          lost = true;
-          diagnostics.warn(
-            "actions/github-sync",
-            "GitHub drain synchronization lease could not be renewed",
-            error,
-            { workflowId: workflow.id },
-          );
-        });
-    }, 30_000);
-    timer.unref?.();
-    try {
-      if (!workflow.owner || !workflow.repo) {
-        if (!lost)
-          await repos.actions.finishGitHubSync(
-            workflow.organizationId,
-            workflow.id,
-            owner,
-            "GitHub workflow repository metadata is missing.",
-            60_000,
-          );
-        continue;
-      }
-      const ctx = await resolveExecutionAuthority(
-        workflow.authority,
-        `github-actions-drain:${workflow.id}`,
-      );
-      await authorizeActionWorkflow(ctx, workflow, true);
-      const api = new GitHubActionsApi(ctx, workflow.owner, workflow.repo);
-      const runs = await repos.actions.unsettledGitHubRunsForWorkflow(
-        workflow.organizationId,
-        workflow.id,
-        50,
-      );
-      for (const run of runs) {
-        if (signal?.aborted || lost) break;
-        if (!run.github) {
-          await rotateRun(workflow.organizationId, run.id);
-          continue;
-        }
-        let remote: GitHubWorkflowRun;
-        try {
-          remote = await api.attempt(run.github.id, run.attempt);
-        } catch (error) {
-          if (isGitHubNotFound(error)) {
-            if (!(await stillHeld())) break;
-            const hasAllocations = await repos.actions.gitHubRunHasAllocations(
-              workflow.organizationId,
-              run.id,
-            );
-            if (!hasAllocations) {
-              const lease = `github-drain-404-${randomUUID()}`;
-              const claimed = await repos.actions.claimRun(workflow.organizationId, run.id, lease);
-              if (claimed) {
-                let settlementError: unknown;
-                try {
-                  if (!claimed.settledAt && claimed.updatedAt.getTime() === run.updatedAt.getTime()) {
-                    let finalRun = claimed;
-                    if (!claimed.finishedAt) {
-                      const updated = await repos.actions.updateGitHubRunWithSyncLease(
-                        workflow.organizationId,
-                        workflow.id,
-                        owner,
-                        run.id,
-                        lease,
-                        claimed.updatedAt,
-                        {
-                          status: "cancelled",
-                          error:
-                            claimed.error ??
-                            "GitHub workflow run is no longer available on GitHub (404).",
-                          finishedAt: new Date(),
-                        },
-                      );
-                      if (!updated) {
-                        if (!(await stillHeld())) break;
-                        continue;
-                      }
-                      finalRun = updated;
-                    }
-                    const settled = await settleClaimedGitHubRun(workflow, finalRun, lease, owner);
-                    if (!settled.ok) {
-                      if (settled.reason === "sync_lease_lost") {
-                        lost = true;
-                        break;
-                      }
-                      continue;
-                    }
-                  }
-                } catch (err) {
-                  settlementError = err;
-                  diagnostics.warn(
-                    "actions/github-sync",
-                    "Missing GitHub run completion handling failed; retrying later",
-                    err,
-                    { workflowId: workflow.id, runId: run.github.id },
-                  );
-                } finally {
-                  await repos.actions.releaseRun(workflow.organizationId, run.id, lease);
-                }
-                if (settlementError) {
-                  await rotateRun(workflow.organizationId, run.id);
-                  continue;
-                }
-              }
-            } else {
-              await rotateRun(workflow.organizationId, run.id);
-            }
-            diagnostics.warn(
-              "actions/github-sync",
-              "Settling or rotating missing unsettled GitHub run",
-              error,
-              { workflowId: workflow.id, runId: run.github.id },
-            );
-            continue;
-          }
-          await rotateRun(workflow.organizationId, run.id);
-          if (isTransientWorkflowError(error)) throw error;
-          diagnostics.warn(
-            "actions/github-sync",
-            "Skipping unsettled GitHub run whose attempt could not be fetched",
-            error,
-            { workflowId: workflow.id, runId: run.github.id },
-          );
-          continue;
-        }
-        if (!(await stillHeld())) break;
-        if (String(remote.id) !== run.github.id || remote.run_attempt !== run.attempt) {
-          diagnostics.warn(
-            "actions/github-sync",
-            "Skipping GitHub run with mismatched identity",
-            undefined,
-            {
-              workflowId: workflow.id,
-              expectedRunId: run.github.id,
-              expectedAttempt: run.attempt,
-              actualRunId: String(remote.id),
-              actualAttempt: remote.run_attempt,
-            },
-          );
-          await rotateRun(workflow.organizationId, run.id);
-          continue;
-        }
-        try {
-          await synchronizeGitHubRun(ctx, workflow, remote, api, owner);
-        } catch (syncError) {
-          if (syncError instanceof AppError && syncError.code === "ACTIONS_GITHUB_SYNC_LEASE_LOST") {
-            lost = true;
-            break;
-          }
-          await rotateRun(workflow.organizationId, run.id);
-          if (isTransientWorkflowError(syncError)) throw syncError;
-          diagnostics.warn(
-            "actions/github-sync",
-            "Skipping unsettled GitHub run that could not be synchronized",
-            syncError,
-            { workflowId: workflow.id, runId: run.github.id },
-          );
-          continue;
-        }
-      }
-      if (!lost)
-        await repos.actions.finishGitHubSync(
-          workflow.organizationId,
-          workflow.id,
-          owner,
-          null,
-          runs.length >= 50 ? 1_000 : 30_000,
-        );
-    } catch (error) {
-      if (!lost)
-        await repos.actions.finishGitHubSync(
-          workflow.organizationId,
-          workflow.id,
-          owner,
-          safeErrorMessage(error),
-          60_000,
-        );
-      diagnostics.warn(
-        "actions/github-sync",
-        "Unsettled GitHub runs could not be drained",
-        error,
-        { workflowId: workflow.id },
-      );
-    } finally {
-      clearInterval(timer);
-    }
   }
 }
 

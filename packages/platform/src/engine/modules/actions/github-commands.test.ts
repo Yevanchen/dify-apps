@@ -46,7 +46,7 @@ afterAll(async () => {
 beforeEach(() => {
   vi.clearAllMocks();
   h.dispatch.mockResolvedValue({ workflow_run_id: 42 });
-  h.attempt.mockResolvedValue({ id: 42, run_attempt: 1 });
+  h.attempt.mockResolvedValue({ id: 42 });
   h.sync.mockResolvedValue({ id: "mirrored-run" });
 });
 async function fixture() {
@@ -147,115 +147,5 @@ describe("GitHub commands and ambiguous responses", () => {
     });
     expect(h.cancel).not.toHaveBeenCalled();
     expect(h.rerun).not.toHaveBeenCalled();
-  });
-  it("synchronizes an already-completed GitHub run immediately when cancelling with Actions disabled", async () => {
-    const f = await fixture();
-    const run = {
-      id: "done-run",
-      organizationId: f.ctx.organizationId,
-      workflowId: f.workflow.id,
-      attempt: 1,
-      github: { id: "42" },
-      configuration: { owner: "owner", repo: "test" },
-    } as ActionRun;
-    const remote = { id: 42, run_attempt: 1, status: "completed", conclusion: "success" };
-    h.run.mockResolvedValueOnce(remote);
-    await controlGitHubRun(f.ctx, run, "cancel");
-    expect(h.cancel).not.toHaveBeenCalled();
-    expect(h.sync).toHaveBeenCalledWith(f.ctx, f.workflow, remote, expect.anything());
-  });
-  it("rejects mismatched GitHub run IDs before cancelling or synchronizing", async () => {
-    const f = await fixture();
-    const run = {
-      id: "run-42",
-      organizationId: f.ctx.organizationId,
-      workflowId: f.workflow.id,
-      attempt: 1,
-      github: { id: "42" },
-      configuration: { owner: "owner", repo: "test" },
-    } as ActionRun;
-    h.run.mockResolvedValueOnce({ id: 99, run_attempt: 1, status: "completed", conclusion: "success" });
-    await expect(controlGitHubRun(f.ctx, run, "cancel")).rejects.toMatchObject({
-      statusCode: 502,
-      code: "ACTIONS_GITHUB_IDENTITY_MISMATCH",
-    });
-    expect(h.cancel).not.toHaveBeenCalled();
-    expect(h.sync).not.toHaveBeenCalled();
-  });
-  it("preflights rerun identity before recording an idempotency command", async () => {
-    const f = await fixture();
-    const run = {
-      id: "run-42",
-      organizationId: f.ctx.organizationId,
-      workflowId: f.workflow.id,
-      attempt: 1,
-      github: { id: "42" },
-      configuration: { owner: "owner", repo: "test" },
-    } as ActionRun;
-    h.run.mockResolvedValueOnce({ id: 99, run_attempt: 1, status: "completed" });
-    await expect(rerunGitHubWorkflow(f.ctx, run, "same-key")).rejects.toMatchObject({
-      statusCode: 502,
-      code: "ACTIONS_GITHUB_IDENTITY_MISMATCH",
-    });
-    expect(h.rerun).not.toHaveBeenCalled();
-
-    // Same idempotency key must succeed once GitHub returns the matching run.
-    h.run.mockResolvedValueOnce({ id: 42, run_attempt: 1, status: "completed" });
-    h.rerun.mockResolvedValueOnce(undefined);
-    h.attempt.mockResolvedValueOnce({ id: 42, run_attempt: 2 });
-    await expect(rerunGitHubWorkflow(f.ctx, run, "same-key")).resolves.toEqual({
-      id: "mirrored-run",
-    });
-    expect(h.rerun).toHaveBeenCalledOnce();
-    expect(h.sync).toHaveBeenCalledOnce();
-  });
-  it("rejects mismatched post-submit attempt responses before calling synchronizeGitHubRun", async () => {
-    const f = await fixture();
-    const run = {
-      id: "run-42",
-      organizationId: f.ctx.organizationId,
-      workflowId: f.workflow.id,
-      attempt: 1,
-      github: { id: "42" },
-      configuration: { owner: "owner", repo: "test" },
-    } as ActionRun;
-    h.run.mockResolvedValueOnce({ id: 42, run_attempt: 1, status: "completed" });
-    h.rerun.mockResolvedValueOnce(undefined);
-    h.attempt.mockResolvedValueOnce({ id: 99, run_attempt: 2 });
-    await expect(rerunGitHubWorkflow(f.ctx, run, "sync-mismatch")).rejects.toMatchObject({
-      statusCode: 503,
-      code: "ACTIONS_GITHUB_SYNC_PENDING",
-    });
-    expect(h.sync).not.toHaveBeenCalled();
-  });
-  it("recovers an accepted rerun retry with the same key after GitHub advances to attempt 2", async () => {
-    const f = await fixture();
-    const run = {
-      id: "run-42",
-      organizationId: f.ctx.organizationId,
-      workflowId: f.workflow.id,
-      attempt: 1,
-      github: { id: "42" },
-      configuration: { owner: "owner", repo: "test" },
-    } as ActionRun;
-    h.run.mockResolvedValueOnce({ id: 42, run_attempt: 1, status: "completed" });
-    h.rerun.mockResolvedValueOnce(undefined);
-    h.attempt.mockRejectedValueOnce(Object.assign(new Error("temporarily unavailable"), { status: 503 }));
-    await expect(rerunGitHubWorkflow(f.ctx, run, "recover-key")).rejects.toMatchObject({
-      statusCode: 503,
-      code: "ACTIONS_GITHUB_SYNC_PENDING",
-    });
-
-    // GitHub has already started attempt 2; retrying with the same key must recover without ACTIONS_RUN_ACTIVE.
-    h.run.mockResolvedValue({ id: 42, run_attempt: 2, status: "in_progress" });
-    h.attempt.mockResolvedValueOnce({ id: 42, run_attempt: 2 });
-    h.sync.mockResolvedValueOnce({ id: "mirrored-attempt-2", attempt: 2 });
-    await expect(rerunGitHubWorkflow(f.ctx, run, "recover-key")).resolves.toEqual({
-      id: "mirrored-attempt-2",
-      attempt: 2,
-    });
-    expect(h.rerun).toHaveBeenCalledOnce();
-    expect(h.run).toHaveBeenCalledOnce();
-    expect(h.sync).toHaveBeenCalledOnce();
   });
 });

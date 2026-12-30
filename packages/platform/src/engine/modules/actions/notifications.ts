@@ -41,24 +41,11 @@ export async function validateActionNotifications(
   return input;
 }
 
-/** Prepare durable completion deliveries outside the settlement transaction so
- * access/preference reads cannot run under row locks or leave side effects if
- * settlement rolls back. */
-export async function prepareActionRunCompletion(
-  run: ActionRun,
-  notify = true,
-): Promise<{
-  hasDeliveries: boolean;
-  enqueue: (tx: typeof db) => Promise<void>;
-  afterCommit: (settled: ActionRun) => Promise<void>;
-}> {
-  if (!run.finishedAt) {
-    return {
-      hasDeliveries: false,
-      enqueue: async () => {},
-      afterCommit: async () => {},
-    };
-  }
+/** Both controllers checkpoint completion only after this durable outbox write.
+ * Retrying queues the same delivery IDs; workers perform external delivery and
+ * recheck current access. No workflow commands, secrets or raw logs enter alerts. */
+export async function completeActionRun(run: ActionRun, notify = true): Promise<void> {
+  if (!run.finishedAt) return;
   const event = run.status === "timed_out" ? "failure" : run.status;
   const result =
     event === "failure"
@@ -116,29 +103,11 @@ export async function prepareActionRunCompletion(
       }),
     );
   }
-  return {
-    hasDeliveries: deliveries.length > 0,
-    // One event delivered to the same channel through both a workflow and a Job
-    // rule remains one notification, even after a partial controller retry.
-    enqueue: async (tx) => {
-      for (const queue of deliveries) await queue(tx);
-    },
-    afterCommit: async (settled) => {
-      if (settled.configuration.sourceJob)
-        await (await import("../jobs/job-workflow")).workflowJobCompleted(settled);
-    },
-  };
-}
-
-/** Both controllers checkpoint completion only after this durable outbox write.
- * Retrying queues the same delivery IDs; workers perform external delivery and
- * recheck current access. No workflow commands, secrets or raw logs enter alerts. */
-export async function completeActionRun(run: ActionRun, notify = true): Promise<void> {
-  if (!run.finishedAt) return;
-  const prepared = await prepareActionRunCompletion(run, notify);
-  if (prepared.hasDeliveries)
+  // One event delivered to the same channel through both a workflow and a Job
+  // rule remains one notification, even after a partial controller retry.
+  if (deliveries.length)
     await db.transaction(async (tx) => {
-      await prepared.enqueue(tx as typeof db);
+      for (const queue of deliveries) await queue(tx as typeof db);
     });
-  await prepared.afterCommit(run);
+  if (sourceJob) await (await import("../jobs/job-workflow")).workflowJobCompleted(run);
 }

@@ -3,14 +3,6 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { Hono } from "hono";
 import type { ActionRunnerView, ActionWorkflowView, CreateActionWorkflow } from "@repo/contracts";
 const h = vi.hoisted(() => ({ fetch: vi.fn(), linked: new Set<string>(), canonical: false }));
-vi.mock("@repo/core", async (original) => {
-  const actual = await original<typeof import("@repo/core")>();
-  return {
-    ...actual,
-    isDifyModuleEnabled: (id: string) =>
-      id === "actions" ? true : actual.isDifyModuleEnabled(id),
-  };
-});
 vi.mock("@repo/platform/engine/lib/cloud/transport", async (original) => ({
   ...(await original<typeof import("@repo/platform/engine/lib/cloud/transport")>()),
   cloudFetchAsOrgOwner: h.fetch,

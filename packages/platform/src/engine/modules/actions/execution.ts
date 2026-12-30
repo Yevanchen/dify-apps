@@ -1,4 +1,4 @@
-import { AppError, isDifyModuleEnabled, safeErrorMessage } from "@repo/core";
+import { AppError, safeErrorMessage } from "@repo/core";
 import { repos } from "@repo/db";
 import { diagnostics } from "@repo/core/diagnostics";
 import { resolveExecutionAuthority } from "../../lib/execution-authority";
@@ -19,12 +19,6 @@ import { openActionWorker, removeActionWorker } from "./worker-execution";
 export const actionControllerPorts: ActionControllerPorts = {
   repo: repos.actions,
   async authorize(run) {
-    if (!isDifyModuleEnabled("actions"))
-      throw new AppError(
-        "Actions workflows cannot run while the Actions module is disabled.",
-        409,
-        "ACTIONS_DISABLED",
-      );
     const ctx = await resolveExecutionAuthority(run.authority, `actions:${run.id}`);
     await authorizeActionRun(ctx, run, true);
     const workflow = await repos.actions.workflow(run.organizationId, run.workflowId);

@@ -10,13 +10,7 @@
 import { diagnostics as errorDiagnostics } from "@repo/core/diagnostics";
 import { repos, type Job } from "@repo/db";
 import { nativeJobsEnabled, assertNativeJobs } from "../../native/execution-policy";
-import {
-  NotFoundError,
-  ValidationError,
-  safeErrorMessage,
-  generateId,
-  isDifyModuleEnabled,
-} from "@repo/core";
+import { NotFoundError, ValidationError, safeErrorMessage, generateId } from "@repo/core";
 import { getJobRunner } from "@repo/platform/engine/lib/job-runner/index";
 import { recordJobRun, type JobSummary } from "@repo/platform/engine/lib/system-jobs";
 import { encrypt } from "@repo/platform/engine/lib/encryption";
@@ -90,10 +84,6 @@ async function syncJob(row: Job): Promise<boolean> {
     await SYSTEM_JOB_BY_KEY.get(row.key)?.onDisabled?.();
     return false;
   }
-  if (row.actionType === "workflow" && !isDifyModuleEnabled("actions")) {
-    await runner.removeRecurring(row.key);
-    return false;
-  }
   if (row.actionType !== "command" && row.actionType !== "workflow" && !resolveRun(row)) {
     await runner.removeRecurring(row.key);
     return false;
@@ -114,7 +104,6 @@ export async function runScheduledJob(key: string): Promise<void> {
   const row = await repos.job.findByKey(key);
   if (!row || !hasRecurringSchedule(row) || systemJobAvailability(key) === "unavailable") return;
   if (row.actionType === "workflow") {
-    if (!isDifyModuleEnabled("actions")) return;
     await startWorkflowJob(row, "schedule");
   } else if (row.actionType === "command") {
     await runCommandJobTick(key);

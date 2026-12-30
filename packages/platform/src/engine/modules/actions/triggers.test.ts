@@ -12,16 +12,7 @@ const h = vi.hoisted(() => ({
   enqueue: vi.fn(),
   sync: vi.fn(),
   run: vi.fn(),
-  actionsEnabled: true,
 }));
-vi.mock("@repo/core", async (original) => {
-  const actual = await original<typeof import("@repo/core")>();
-  return {
-    ...actual,
-    isDifyModuleEnabled: (id: string) =>
-      id === "actions" ? h.actionsEnabled : actual.isDifyModuleEnabled(id),
-  };
-});
 vi.mock("@repo/db", () => ({
   githubActionRunId: (org: string, id: string, attempt: number) => `${org}-${id}-${attempt}`,
   repos: {
@@ -83,7 +74,6 @@ let current: ReturnType<typeof event>["pull_request"] & { mergeable: boolean | n
 let commit: { sha: string; parents: Array<{ sha: string }> };
 beforeEach(() => {
   vi.resetAllMocks();
-  h.actionsEnabled = true;
   current = { ...event().pull_request, mergeable: true, merge_commit_sha: merge };
   commit = { sha: merge, parents: [{ sha: base }, { sha: head }] };
   h.workflows.mockResolvedValue([
@@ -528,15 +518,4 @@ describe("independent pull request webhook revisions", () => {
       expect(h.fetch).not.toHaveBeenCalled();
     },
   );
-  it("skips webhook enqueue, dispatch and schedules when the actions module is disabled", async () => {
-    h.actionsEnabled = false;
-    await enqueueActionWebhook("push", event(), "delivery-disabled");
-    await dispatchActionWebhook("pull_request", event(), "delivery-disabled", target);
-    await dispatchActionSchedules(new Date());
-    expect(h.workflows).not.toHaveBeenCalled();
-    expect(h.enqueue).not.toHaveBeenCalled();
-    expect(h.sync).not.toHaveBeenCalled();
-    expect(h.trigger).not.toHaveBeenCalled();
-    expect(h.rerun).not.toHaveBeenCalled();
-  });
 });

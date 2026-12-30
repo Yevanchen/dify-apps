@@ -219,8 +219,7 @@ vi.mock("@repo/platform/engine/lib/auth", () => ({
   isSaasDeployment: false,
   COOKIE_PREFIX: "openship",
 }));
-vi.mock("@repo/platform/engine/lib/cloud/transport", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/platform/engine/lib/cloud/transport")>()),
+vi.mock("@repo/platform/engine/lib/cloud/transport", () => ({
   resolveOrgCloudUserId: h.cloudOwner,
   cloudFetchAsOrgOwner: h.cloudFetch,
 }));
@@ -1444,14 +1443,7 @@ describe("deployment HTTP/native parity", () => {
       project_id: "cloud-project",
       deployment: { ...deploymentFixture("cloud-project", "cloud-org"), id: "cloud-deployment" },
     };
-    h.cloudFetch.mockImplementation(async (_org, path) => {
-      if (String(path).startsWith("/api/actions/project?")) {
-        return Response.json({
-          data: { project: { id: "cloud-project" }, mode: "push", requiredWorkflowIds: [] },
-        });
-      }
-      return Response.json({ data }, { status: 202 });
-    });
+    h.cloudFetch.mockImplementation(async () => Response.json({ data }, { status: 202 }));
     const response = await http({
       projectId: "cloud-project",
       trigger: "webhook",
@@ -1464,9 +1456,7 @@ describe("deployment HTTP/native parity", () => {
       "/api/deployments",
       expect.objectContaining({ method: "POST" }),
     );
-    const deployCall = h.cloudFetch.mock.calls.find(([, path]) => path === "/api/deployments");
-    expect(deployCall).toBeDefined();
-    expect(JSON.parse(deployCall![2].body)).toEqual({
+    expect(JSON.parse(h.cloudFetch.mock.calls[0]![2].body)).toEqual({
       projectId: "cloud-project",
       trigger: "webhook",
     });
