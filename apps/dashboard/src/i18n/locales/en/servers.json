@@ -189,12 +189,12 @@
     "switchProvider": "Switch provider",
     "recommended": "Recommended",
     "createHint": "Choose CPU, memory and storage on Oblien. You’ll see the price before you pay.",
-    "approveHint": "After checkout, approve access to your new VM to add it to OpenShip.",
+    "approveHint": "After checkout, approve access to your new VM to add it to Dify Apps.",
     "authorizing": "Waiting for authorization…",
     "purchaseHint": "Choose CPU, memory and disk.",
     "connectHint": "Link a VM from your Oblien account.",
     "region": "Region",
-    "returnHint": "After checkout, you’ll return to your new server in OpenShip.",
+    "returnHint": "After checkout, you’ll return to your new server in Dify Apps.",
     "consentHint": "You’ll review access to the selected VM on Oblien.",
     "authorized": "Previously authorized VMs",
     "continue": "Continue to {provider}",
@@ -217,7 +217,7 @@
     "managePlan": "Manage plan",
     "projects": "Projects",
     "emptyTitle": "Your apps start here",
-    "emptyDescription": "Choose capacity, then deploy apps and projects to OpenShip Cloud.",
+    "emptyDescription": "Choose capacity, then deploy your apps and projects to the managed cloud.",
     "usageHint": "Current CPU, memory and storage usage.",
     "noProjects": "No projects here yet.",
     "spaces": "Cloud spaces",
@@ -1353,7 +1353,7 @@
     "runtime": {
       "title": "Runtime API",
       "description": "Automate commands, files and runtime operations on this managed server from your own tools.",
-      "requiredHint": "OpenShip uses this API for deployments, monitoring and terminals, so it stays enabled while the server is managed.",
+      "requiredHint": "Dify Apps uses this API for deployments, monitoring and terminals, so it stays enabled while the server is managed.",
       "stoppedHint": "Resume the server from its plan panel before opening a runtime connection.",
       "enable": "Enable Runtime API",
       "credentialHint": "Server administrators can reveal a credential for this server only. It grants full runtime access, including every project on the server.",
@@ -1374,7 +1374,7 @@
       "os": "Operating system",
       "lifecycle": "Lifecycle",
       "persistent": "Persistent server",
-      "imageHint": "OpenShip maintains the managed Docker image. Choose application images in each project’s deployment settings. Replacing the server image would affect every project and its data.",
+      "imageHint": "Dify Apps maintains the managed Docker image. Choose application images in each project’s deployment settings. Replacing the server image would affect every project and its data.",
       "resources": "Allocated server resources",
       "resourceHint": "Resources come from this server’s subscription. Use the existing plan and resize review to change them; all projects share this allocation.",
       "terminal": "Open terminal",
@@ -1411,7 +1411,7 @@
       "truncated": "Showing the first 100 native processes. Use the terminal for the complete host inventory.",
       "sources": {
         "manual": "Manual workload",
-        "project": "OpenShip application",
+        "project": "Dify Apps application",
         "system": "Platform or externally managed process"
       },
       "states": {
@@ -1436,7 +1436,7 @@
       "rulesUnavailable": "Outbound rules are unavailable. Refresh before editing them.",
       "invalidRules": "Enter 1–50 destinations. Use * alone, or specify hostnames/IPs without a URL, port or path.",
       "confirm": "Apply these outbound rules to every project on this server? Disabling internet clears the outbound allowlist. Re-enabling it uses the destinations shown above.",
-      "routingHint": "Public domains, TLS and private networking use OpenShip’s project and network controls. This form does not change their routes, ingress rules or proxy credentials.",
+      "routingHint": "Dify Apps manages public domains, TLS and private networking through project and network settings. This form does not change their routes, ingress rules or proxy credentials.",
       "policyTitle": "Internet access",
       "policyHint": "Control which destinations apps and builds can reach.",
       "addresses": "Private address & ingress"
@@ -1477,7 +1477,7 @@
     },
     "cloudConnection": {
       "titles": {
-        "not_connected": "Sign in to OpenShip Cloud",
+        "not_connected": "Sign in to your cloud account",
         "account_mismatch": "Connect this space’s Cloud account",
         "unavailable": "Cloud status unavailable"
       },
@@ -1496,7 +1496,7 @@
     },
     "controlUnavailable": {
       "title": "Control unavailable",
-      "description": "This control is not available on the connected Cloud API version yet. OpenShip Cloud needs an update before it can be used."
+      "description": "This control requires a newer version of the connected cloud API."
     }
   },
   "gpu": {

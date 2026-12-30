@@ -105,7 +105,7 @@
   "page": {
     "title": "设置",
     "subtitle": "管理你的偏好设置、团队和实例配置",
-    "cloudConnectedToast": "已连接到 OpenShip Cloud"
+    "cloudConnectedToast": "已连接云账户"
   },
   "sidebar": {
     "title": "设置",
@@ -132,7 +132,7 @@
     "noInstallations": "已连接 · 尚无安装",
     "connectedOne": "已连接 · 1 个安装",
     "connectedMany": "已连接 · {count} 个安装",
-    "requiresCloud": "需要 OpenShip Cloud —— 该 App 归 openship.io 所有",
+    "requiresCloud": "此 GitHub App 需要连接云账户。",
     "connectPrompt": "连接你的 GitHub 账户以部署代码仓库",
     "checkingConnection": "正在检查连接…",
     "addAccount": "添加账户",
@@ -141,8 +141,8 @@
     "disconnectTitle": "断开 {label}",
     "disconnectAppLabel": "GitHub App",
     "disconnectAppBody": "这会移除 Dify Apps OAuth 账户记录。GitHub App 安装会保留，直到你在 GitHub 上卸载它。",
-    "cloudExplainer": "OpenShip GitHub App 归 openship.io 所有。将你的实例连接到 OpenShip Cloud，即可使用受限的安装令牌来克隆私有仓库（本地和远程部署均可用）。",
-    "connectCloud": "连接 OpenShip Cloud",
+    "cloudExplainer": "此托管 GitHub App 归 openship.io 所有。连接云账户后，即可在本地和远程部署时使用权限受限的安装令牌克隆私有仓库。",
+    "connectCloud": "连接云账户",
     "noCloudTitle": "无需云连接克隆私有仓库",
     "useSshPerServer": "每台服务器的 SSH 密钥",
     "usePat": "访问令牌",
@@ -599,7 +599,7 @@
     "grantsMany": "{count} 项授权",
     "sendVia": "发送方式",
     "yourMailServer": "你的邮件服务器",
-    "openshipCloud": "OpenShip Cloud",
+    "openshipCloud": "托管云",
     "pickerTitle": "初始资源访问权限",
     "pickerDesc": "受限成员起初没有任何访问权限。选择此邀请在被接受后解锁的内容 —— 之后你可以从该成员的行中授予更多权限。",
     "sendInvite": "发送邀请",
@@ -629,8 +629,8 @@
     "cloudNotReady": "未连接",
     "noMailSystem": "未设置邮件系统，因此邀请将无法送达。",
     "setUpEmail": "配置邮件 →",
-    "cloudNotConnected": "OpenShip Cloud 未连接，因此无法发送邀请。",
-    "connectCloud": "连接 OpenShip Cloud →"
+    "cloudNotConnected": "请先连接云账户，再发送邀请。",
+    "connectCloud": "连接云账户 →"
   },
   "teamWorkspace": {
     "title": "团队工作区",
@@ -644,7 +644,7 @@
   },
   "cloud": {
     "checking": "正在检查…",
-    "fallbackName": "OpenShip Cloud",
+    "fallbackName": "托管云",
     "connectedAccount": "已连接的云账户",
     "connected": "已连接",
     "disconnect": "断开连接",
@@ -653,14 +653,14 @@
     "unlockDesktop": "解锁云部署、托管 SSL 和全球 CDN。",
     "deployLocal": "直接从你的本地实例部署到云。",
     "waitingSignIn": "正在等待登录…",
-    "connectButton": "连接到 OpenShip Cloud",
-    "confirmDisconnect": "断开与 OpenShip Cloud 的连接？在你重新连接之前，云部署将停止工作。",
+    "connectButton": "连接云账户",
+    "confirmDisconnect": "断开与云账户的连接？在你重新连接之前，云部署将停止工作。",
     "toast": {
-      "disconnected": "已断开与 OpenShip Cloud 的连接",
+      "disconnected": "已断开与云账户的连接",
       "disconnectFailed": "断开连接失败"
     },
     "pitch": {
-      "title": "添加 OpenShip Cloud",
+      "title": "添加云账户",
       "body": "每个项目均可获得免费的 .{domain} 域名及自动 SSL — 无需配置 DNS 和证书。您自己的服务器将完全保持现有工作方式。",
       "perkDomain": "每个项目均享有免费 .{domain} 域名 + 自动 SSL",
       "perkDeploy": "部署到托管云，或保留在您自己的服务器上",
@@ -670,15 +670,15 @@
       "viewPricing": "查看价格"
     },
     "connectModal": {
-      "title": "连接 OpenShip Cloud",
-      "requiresConnection": "{feature} 需要连接 OpenShip Cloud。连接您的账号以解锁：",
+      "title": "连接云账户",
+      "requiresConnection": "{feature} 需要连接云账户。连接后即可使用以下功能。",
       "features": {
         "deployments": "云端部署",
         "infra": "托管基础设施",
         "ssl": "自动 SSL 与域名",
         "cdn": "全球 CDN"
       },
-      "connect": "连接到 OpenShip Cloud",
+      "connect": "连接云账户",
       "waitingSignIn": "等待登录…",
       "maybeLater": "稍后再说"
     }
@@ -865,7 +865,7 @@
     "form": {
       "labelPlaceholder": "标签（例如 值班邮箱）",
       "emailPlaceholder": "you@example.com",
-      "webhookPlaceholder": "https://example.com/openship-hook",
+      "webhookPlaceholder": "https://example.com/dify-apps-hook",
       "slackPlaceholder": "https://hooks.slack.com/services/...",
       "discordPlaceholder": "https://discord.com/api/webhooks/...",
       "msteamsPlaceholder": "https://prod-00.westus.logic.azure.com/workflows/...",
@@ -1462,20 +1462,20 @@
   "migrate": {
     "chooseTitle": "切换到多用户模式",
     "serverTitle": "迁移到你的服务器",
-    "cloudTitle": "迁移到 OpenShip Cloud",
+    "cloudTitle": "迁移到托管云",
     "tunnelTitle": "通过隧道暴露",
     "completeTitle": "迁移完成",
     "back": "返回",
     "chooseIntro": "目前此实例为单用户模式。选择你希望队友如何访问它。",
     "cards": {
       "serverTitle": "迁移到你的服务器",
-      "serverBody": "通过 SSH 将 openship 部署到你自己的 VPS 上。数据会迁移到那里。最适合已有基础设施的团队。",
+      "serverBody": "通过 SSH 将 Dify Apps 部署到你自己的 VPS 上。数据会迁移到那里。最适合已有基础设施的团队。",
       "serverMeta": "无外部依赖",
-      "cloudTitle": "迁移到 OpenShip Cloud",
+      "cloudTitle": "迁移到托管云",
       "cloudBody": "将你的数据推送到 api.openship.io。我们托管一切。最适合希望零基础设施的团队。",
       "cloudMetaConnected": "已连接云账户",
       "metaRequiresCloud": "需要云账户",
-      "cloudWarn": "请先连接到 OpenShip Cloud。",
+      "cloudWarn": "请先连接云账户。",
       "tunnelTitle": "保持本地，通过隧道暴露",
       "tunnelBody": "你的数据保留在此机器上。我们会配置一个 Oblien 边缘隧道，让队友可以通过公共互联网访问你 —— 你的机器必须保持在线。",
       "tunnelMetaConnected": "通过 Oblien 建立隧道",
@@ -1495,13 +1495,13 @@
       "customHostPlaceholder": "team.acme.com",
       "preflight": "预检",
       "sshReachable": "SSH 可达",
-      "releaseAvailable": "OpenShip 版本可用",
+      "releaseAvailable": "Dify Apps 版本可用",
       "domainReady": "域名就绪",
       "runPreflight": "运行预检",
       "recheck": "重新检查",
       "deploying": "正在部署...",
       "startMigration": "开始迁移",
-      "successDetail": "openship 现已在你的服务器上运行。项目 id {projectId}。",
+      "successDetail": "Dify Apps 现已在你的服务器上运行。项目 ID {projectId}。",
       "toastLoadFailed": "加载服务器失败",
       "toastPreflightFailed": "预检失败",
       "toastMigrationFailed": "迁移失败"
@@ -1523,7 +1523,7 @@
     },
     "tunnel": {
       "connectFirstTitle": "请先连接你的云账户",
-      "connectFirstBody": "隧道通过 OpenShip Cloud 配置。打开 设置 → 云 并登录，然后回到这里。",
+      "connectFirstBody": "隧道通过你的云账户配置。打开 设置 → 云 并登录，然后回到这里。",
       "headsUp": "请注意",
       "bullet1": "你的数据保留在此机器上。什么都不会迁移。",
       "bullet2": "只有当此机器在线时，队友才能访问你。",
@@ -1825,8 +1825,8 @@
     "description": "此实例呈现自身的形式。这是所有用户的默认设置 — 每位用户仍可在“设置 → 常规”中选择自己的视图。",
     "platformLabel": "完整平台",
     "platformDesc": "项目、应用、部署、服务器 — 此安装支持的所有功能。",
-    "mailLabel": "OpenShip Mail",
-    "mailDesc": "将实例品牌化为 OpenShip Mail，并将侧边栏作为邮件控制面板。",
+    "mailLabel": "仅邮件",
+    "mailDesc": "显示邮件控制台，并在侧边栏提供邮件管理功能。",
     "savedOverridden": "已保存。您的个人视图保持不变 — 您已在“设置 → 常规”中进行了选择。",
     "errorToast": "无法更改产品模式。",
     "envNote": "此实例遵循环境变量 OPENSHIP_PRODUCT=mail。在此选择模式将覆盖该变量。"
@@ -1834,7 +1834,7 @@
   "email": {
     "title": "邮件 (SMTP)",
     "description": "此实例发送邮件所使用的 SMTP 服务",
-    "intro": "用于密码重置、邮箱验证、团队邀请和通知。只需粘贴来自任何服务商（Amazon SES、Gmail、Mailgun、企业中继）的 SMTP 凭据 — 主机、端口、用户名、密码。无需设置服务器；OpenShip 直接与其连接。密码经过加密且不会再次显示。",
+    "intro": "用于密码重置、邮箱验证、团队邀请和通知。只需粘贴来自任何服务商（Amazon SES、Gmail、Mailgun、企业中继）的 SMTP 凭据 — 主机、端口、用户名、密码。Dify Apps 会直接连接到邮件服务商。密码经过加密且不会再次显示。",
     "loading": "加载中…",
     "configuredBadge": "已配置",
     "notConfigured": "尚未配置 — 在您于下方输入 SMTP 凭据之前，密码重置、邀请和邮件通知将保持关闭状态。",
@@ -1848,7 +1848,7 @@
     "passwordPlaceholder": "SMTP 密码或应用密钥",
     "passwordKeepPlaceholder": "•••••••• (留空以保留当前密码)",
     "fromLabel": "发件人地址",
-    "fromPlaceholder": "OpenShip <no-reply@example.com>",
+    "fromPlaceholder": "Dify Apps <no-reply@example.com>",
     "fromHint": "可选。默认为用户名。",
     "fromHintRequired": "必填 — 您的用户名不是邮箱地址，因此收件人需要一个真实的发件人地址。",
     "fromRequired": "请输入发件人地址 — 该服务商的用户名不是邮箱，因此不能作为发件人。",

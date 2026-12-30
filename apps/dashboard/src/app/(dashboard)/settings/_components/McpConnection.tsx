@@ -109,6 +109,9 @@ function encodeConfig(obj: unknown): string {
   }
 }
 
+const MCP_SERVER_NAME = "dify-apps";
+const EXAMPLE_ENDPOINT = "https://<your-dify-apps>/api/mcp";
+
 /** How each MCP client adds a remote HTTP server. Auth is OAuth for all of
  *  them — the client opens the browser to authorize on first connect. */
 const MCP_CLIENTS: McpClientDef[] = [
@@ -118,7 +121,7 @@ const MCP_CLIENTS: McpClientDef[] = [
     Icon: "claude",
     setup: (e) => ({
       label: "Run in your terminal",
-      code: `claude mcp add --transport http openship ${e}`,
+      code: `claude mcp add --transport http ${MCP_SERVER_NAME} ${e}`,
       note: "Claude Code opens your browser to authorize on first use.",
     }),
   },
@@ -134,7 +137,7 @@ const MCP_CLIENTS: McpClientDef[] = [
       // the OAuth handshake. Unlike the other CLIs here, Codex does NOT open the
       // browser on first tool call — without the login step the server is
       // registered but every call is unauthorized.
-      code: `codex mcp add openship --url ${e}\ncodex mcp login openship`,
+      code: `codex mcp add ${MCP_SERVER_NAME} --url ${e}\ncodex mcp login ${MCP_SERVER_NAME}`,
       note:
         "Local Codex surfaces (CLI, desktop app, IDE extension) share one MCP config, so this " +
         "registers Dify Apps for all of them — restart any that were already running. Hosted " +
@@ -147,8 +150,8 @@ const MCP_CLIENTS: McpClientDef[] = [
     Icon: "cursor",
     setup: (e) => ({
       label: "Add to ~/.cursor/mcp.json",
-      code: JSON.stringify({ mcpServers: { openship: { url: e } } }, null, 2),
-      deeplink: `cursor://anysphere.cursor-deeplink/mcp/install?name=openship&config=${encodeConfig({ url: e })}`,
+      code: JSON.stringify({ mcpServers: { [MCP_SERVER_NAME]: { url: e } } }, null, 2),
+      deeplink: `cursor://anysphere.cursor-deeplink/mcp/install?name=${MCP_SERVER_NAME}&config=${encodeConfig({ url: e })}`,
       deeplinkLabel: "Add to Cursor",
       note: "Restart Cursor after saving; it authorizes in the browser.",
     }),
@@ -159,7 +162,7 @@ const MCP_CLIENTS: McpClientDef[] = [
     Icon: "copilot",
     setup: (e) => ({
       label: "Run once to register the server",
-      code: `code --add-mcp '{"name":"openship","type":"http","url":"${e}"}'`,
+      code: `code --add-mcp '{"name":"${MCP_SERVER_NAME}","type":"http","url":"${e}"}'`,
       note: 'Runs through GitHub Copilot. Or add it under "servers" in .vscode/mcp.json.',
     }),
   },
@@ -183,7 +186,7 @@ const MCP_CLIENTS: McpClientDef[] = [
     Icon: "windsurf",
     setup: (e) => ({
       label: "Add to ~/.codeium/windsurf/mcp_config.json",
-      code: JSON.stringify({ mcpServers: { openship: { serverUrl: e } } }, null, 2),
+      code: JSON.stringify({ mcpServers: { [MCP_SERVER_NAME]: { serverUrl: e } } }, null, 2),
     }),
   },
   {
@@ -195,7 +198,7 @@ const MCP_CLIENTS: McpClientDef[] = [
       code: JSON.stringify(
         {
           context_servers: {
-            openship: { source: "custom", command: { path: "npx", args: ["-y", "mcp-remote", e] } },
+            [MCP_SERVER_NAME]: { source: "custom", command: { path: "npx", args: ["-y", "mcp-remote", e] } },
           },
         },
         null,
@@ -210,19 +213,19 @@ const MCP_CLIENTS: McpClientDef[] = [
     Icon: "mcp",
     setup: (e) => ({
       label: "Generic MCP client config",
-      code: JSON.stringify({ mcpServers: { openship: { url: e } } }, null, 2),
+      code: JSON.stringify({ mcpServers: { [MCP_SERVER_NAME]: { url: e } } }, null, 2),
       note: "Most MCP clients accept a { mcpServers: { <name>: { url } } } block.",
     }),
   },
 ];
 
-/** Client picker: pick your agent, get the exact command/config to add OpenShip,
+/** Client picker: pick your agent, get the exact command/config to add Dify Apps,
  *  pre-filled with this instance's endpoint. */
 function McpClientSetup({ endpoint }: { endpoint: string }) {
   const { t } = useI18n();
   const [activeId, setActiveId] = useState(MCP_CLIENTS[0].id);
   const active = MCP_CLIENTS.find((c) => c.id === activeId) ?? MCP_CLIENTS[0];
-  const setup = active.setup(endpoint || "https://<your-openship>/api/mcp");
+  const setup = active.setup(endpoint || EXAMPLE_ENDPOINT);
 
   return (
     <div className="space-y-3">
@@ -373,8 +376,8 @@ export function McpConnection() {
   const configSnippet = [
     "{",
     '  "mcpServers": {',
-    '    "openship": {',
-    `      "url": "${endpoint || "https://<your-openship>/api/mcp"}",`,
+    `    "${MCP_SERVER_NAME}": {`,
+    `      "url": "${endpoint || EXAMPLE_ENDPOINT}",`,
     '      "headers": { "Authorization": "Bearer opsh_pat_…" }',
     "    }",
     "  }",

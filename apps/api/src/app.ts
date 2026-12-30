@@ -32,6 +32,7 @@ import { initPlatform } from "@repo/adapters";
 import { resolvePlatformConfig } from "@repo/platform/engine/lib/platform-config";
 import { runWithRequestStore } from "@repo/platform/engine/lib/request-store";
 import { runWithCallSource } from "./lib/call-source";
+import { changeTelemetry } from "./lib/change-telemetry";
 import { sanitizeRequestLogLine } from "./lib/request-log-redaction";
 
 import { authRoutes } from "./modules/auth/auth.routes";
@@ -139,6 +140,10 @@ const serveProtectedResourceMetadata = async (req: Request) => {
 
 /* ---------- Global middleware ---------- */
 app.use("*", observeRequestErrors);
+// Seed the source before guards so denied changes and out-of-handler audit
+// hooks can use the same attribution as authenticated operations.
+app.use("*", (c, next) => runWithCallSource(c, () => next()));
+app.use("/api/*", changeTelemetry());
 app.use("*", localHostGuard);
 app.use(
   "*",
@@ -164,10 +169,6 @@ app.use("*", (c, next) => {
 // auth-mode, installations) to one call each — a single /github/status was
 // fanning out into ~6 /cloud/account + 3 installations round-trips otherwise.
 app.use("*", (_c, next) => runWithRequestStore(() => next()));
-// Ambient call source (dashboard / mcp / cli / api). Seeded here so the audit
-// emitters that run outside the handler chain — Better Auth's organization hooks
-// — can still record WHERE a member/invitation change came from.
-app.use("*", (c, next) => runWithCallSource(c, () => next()));
 app.use("*", clientIpMiddleware);
 // CSRF defence: reject mutating requests from untrusted origins BEFORE
 // the auth chain touches the session. Webhooks (Stripe, Oblien) don't

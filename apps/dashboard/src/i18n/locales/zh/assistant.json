@@ -3,7 +3,7 @@
     "title": "让智能体开始工作。",
     "description": "连接智能体，聊聊你的应用、代码仓库或服务器。",
     "setupTitle": "与智能体一起构建",
-    "setupDescription": "在 OpenShip 中使用 Codex 或 Claude Code，也可以通过自定义 API 使用 Grok。",
+    "setupDescription": "在 Dify Apps 中使用 Codex 或 Claude Code，也可以通过自定义 API 使用 Grok。",
     "mcpBefore": "要连接 Antigravity 等工具，请前往",
     "mcpLink": "MCP 设置",
     "mcpAfter": "。"
@@ -41,7 +41,7 @@
       "stepReport": "调查结果发送到你的聊天中",
       "result": "你会收到事件报告。",
       "detail": "设定范围、选择触发条件并启用自动化。",
-      "caption": "OpenShip 和智能体主机在线时，自动化会持续运行。"
+      "caption": "Dify Apps 和智能体主机在线时，自动化会持续运行。"
     }
   },
   "copyButton": {
@@ -125,9 +125,9 @@
   },
   "toolResult": {
     "failed": "操作无法完成",
-    "waiting": "正在等待 OpenShip…",
+    "waiting": "正在等待 Dify Apps…",
     "noResult": "此轮结束前未收到结果。",
-    "resultFrom": "来自 OpenShip 的结果",
+    "resultFrom": "来自 Dify Apps 的结果",
     "request": "请求",
     "copyRequest": "复制请求",
     "resultData": "结果数据",
@@ -167,7 +167,7 @@
   "chatIdentity": {
     "opening": "正在打开对话",
     "agent": "智能体",
-    "openshipAssistant": "OpenShip 助手",
+    "openshipAssistant": "Dify Apps 助手",
     "automation": "自动化",
     "general": "常规",
     "newChat": "新对话"
