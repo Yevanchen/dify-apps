@@ -37,9 +37,9 @@ export const PROJECT_STATUS_BUCKETS: readonly ProjectStatusBucket[] = [
 export type ProjectEnvironmentKind = "production" | "preview" | "development";
 
 export const PROJECT_ENVIRONMENT_KINDS: readonly ProjectEnvironmentKind[] = [
-  "production",
-  "preview",
   "development",
+  "preview",
+  "production",
 ];
 
 export function projectEnvironmentType(project: {
@@ -48,6 +48,29 @@ export function projectEnvironmentType(project: {
   if (project.environmentType === "preview") return "preview";
   if (project.environmentType === "development") return "development";
   return "production";
+}
+
+/**
+ * Company-perspective application stage shown on the /apps catalog:
+ *   development -> 开发
+ *   preview     -> 测试
+ *   production  -> 生产
+ *
+ * OpenShip defaults new project rows to `environment_type = "production"` even
+ * before the first deployment succeeds. A project that has never landed a live
+ * release (nor represents the running host app or an imported live project)
+ * belongs in "development" rather than claiming to be in "production".
+ */
+export function projectLifecycleStage(
+  project: ProjectStatusSource & { environmentType?: string | null },
+): ProjectEnvironmentKind {
+  if (project.environmentType === "development") return "development";
+  if (project.environmentType === "preview") return "preview";
+  const isLanded =
+    Boolean(project.activeDeploymentId) ||
+    project.appTemplateId === "openship" ||
+    Boolean(project.providerImport);
+  return isLanded ? "production" : "development";
 }
 
 /**

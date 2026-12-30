@@ -111,15 +111,15 @@ it("shows one onboarding state instead of a second catalog when empty", async ()
   expect(container.querySelector('input[type="search"], a[href="/apps/new"]')).toBeNull();
 });
 
-it("filters by all 6 status buckets, composes environment and target filters, resets, and searches by owner", async () => {
+it("filters by development/testing/production stages, excludes undeployed drafts from production, composes target, resets, and searches by owner", async () => {
   const createdAt = "2026-09-01T00:00:00Z";
   h.home.mockResolvedValue({
     success: true,
     projects: [
       {
-        id: "live-prod",
-        name: "Live Prod",
-        slug: "live-prod",
+        id: "prod-aws",
+        name: "Prod AWS",
+        slug: "prod-aws",
         framework: "nextjs",
         environmentType: "production",
         deployTarget: "aws",
@@ -128,9 +128,9 @@ it("filters by all 6 status buckets, composes environment and target filters, re
         createdAt,
       },
       {
-        id: "attn-prev",
-        name: "Attn Preview",
-        slug: "attn-prev",
+        id: "test-cf",
+        name: "Test CF",
+        slug: "test-cf",
         framework: "docker",
         environmentType: "preview",
         deployTarget: "cloudflare",
@@ -140,9 +140,9 @@ it("filters by all 6 status buckets, composes environment and target filters, re
         createdAt,
       },
       {
-        id: "prog-prev",
-        name: "Building Preview",
-        slug: "prog-prev",
+        id: "test-aws",
+        name: "Test AWS",
+        slug: "test-aws",
         framework: "docker",
         environmentType: "preview",
         deployTarget: "aws",
@@ -150,33 +150,22 @@ it("filters by all 6 status buckets, composes environment and target filters, re
         createdAt,
       },
       {
-        id: "fail-dev",
-        name: "Failed Dev",
-        slug: "fail-dev",
+        id: "fail-default",
+        name: "First Fail",
+        slug: "fail-default",
         framework: "docker",
-        environmentType: "development",
+        environmentType: "production",
         deployTarget: "cloudflare",
         latestDeploymentId: "d3",
         latestDeploymentStatus: "failed",
         createdAt,
       },
       {
-        id: "paused-prod",
-        name: "Paused Prod",
-        slug: "paused-prod",
+        id: "draft-default",
+        name: "Draft Default",
+        slug: "draft-default",
         framework: "docker",
         environmentType: "production",
-        deployTarget: "aws",
-        activeDeploymentId: "d4",
-        enabled: false,
-        createdAt,
-      },
-      {
-        id: "draft-dev",
-        name: "Draft Dev",
-        slug: "draft-dev",
-        framework: "docker",
-        environmentType: "development",
         deployTarget: "aws",
         createdAt,
       },
@@ -199,31 +188,34 @@ it("filters by all 6 status buckets, composes environment and target filters, re
 
   await act(async () => root.render(<I18nProvider><ModalProvider><AppsPage /></ModalProvider></I18nProvider>));
 
-  const buckets = baseDictionary.projects.filters.statusBuckets;
-  for (const [label, expectedId] of [
-    [buckets.live, "live-prod"],
-    [buckets.attention, "attn-prev"],
-    [buckets.in_progress, "prog-prev"],
-    [buckets.failed, "fail-dev"],
-    [buckets.inactive, "paused-prod"],
-    [buckets.draft, "draft-dev"],
-  ] as const) {
-    await clickAsideButton(label);
-    expect(visibleProjectIds()).toEqual([expectedId]);
-  }
+  // Sidebar focuses strictly on app stage (+ target), not service-status rows.
+  const asideText = container.querySelector("aside")?.textContent ?? "";
+  expect(asideText).not.toContain("Action required");
+  expect(asideText).not.toContain("In progress");
+  expect(asideText).not.toContain("Not deployed");
+
+  const stages = baseDictionary.projects.filters.stages;
+  await clickAsideButton(stages.development);
+  expect(visibleProjectIds()).toEqual(["fail-default", "draft-default"]);
+
+  await clickAsideButton(stages.preview);
+  expect(visibleProjectIds()).toEqual(["test-cf", "test-aws"]);
+
+  await clickAsideButton(stages.production);
+  expect(visibleProjectIds()).toEqual(["prod-aws"]);
 
   // Reset via header Reset button
   await clickAsideButton(baseDictionary.projects.filters.reset);
-  expect(visibleProjectIds()).toHaveLength(6);
+  expect(visibleProjectIds()).toHaveLength(5);
 
-  // Compose Environment = Preview + Target = AWS -> only prog-prev
-  await clickAsideButton(baseDictionary.projectSettings.domainExposure.environment.preview);
-  expect(visibleProjectIds()).toEqual(["attn-prev", "prog-prev"]);
+  // Compose Stage = Testing + Target = AWS -> only test-aws
+  await clickAsideButton(stages.preview);
   await clickAsideButton(baseDictionary.projects.hosting.aws);
-  expect(visibleProjectIds()).toEqual(["prog-prev"]);
+  expect(visibleProjectIds()).toEqual(["test-aws"]);
 
-  // Add incompatible Status = Live -> empty state with Clear filters button
-  await clickAsideButton(buckets.live);
+  // Incompatible combination: Stage = Production + Target = Cloudflare -> empty state with Clear filters
+  await clickAsideButton(stages.production);
+  await clickAsideButton("Cloudflare Workers");
   expect(visibleProjectIds()).toEqual([]);
   expect(container.textContent).toContain(baseDictionary.projects.list.noMatchingProjects);
   const clearBtn = [...container.querySelectorAll("button")].find(el =>
@@ -231,7 +223,7 @@ it("filters by all 6 status buckets, composes environment and target filters, re
   ) as HTMLButtonElement | undefined;
   expect(clearBtn).toBeTruthy();
   await act(async () => clearBtn!.click());
-  expect(visibleProjectIds()).toHaveLength(6);
+  expect(visibleProjectIds()).toHaveLength(5);
 
   // Search by owner name
   const search = container.querySelector<HTMLInputElement>('input[type=search]')!;
@@ -239,10 +231,10 @@ it("filters by all 6 status buckets, composes environment and target filters, re
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search, "alice zhou");
     search.dispatchEvent(new Event("input", { bubbles: true }));
   });
-  expect(visibleProjectIds()).toEqual(["live-prod"]);
+  expect(visibleProjectIds()).toEqual(["prod-aws"]);
 });
 
-it("keeps top-aligned two-column layout and always renders all environments and 6 runtime statuses", async () => {
+it("keeps top-aligned two-column layout and always renders dev/testing/production stages", async () => {
   const createdAt = "2026-09-01T00:00:00Z";
   h.home.mockResolvedValue({
     success: true,
@@ -267,10 +259,7 @@ it("keeps top-aligned two-column layout and always renders all environments and 
   expect(aside.parentElement?.className).toContain("items-start");
 
   const asideText = aside.textContent ?? "";
-  for (const envLabel of Object.values(baseDictionary.projectSettings.domainExposure.environment)) {
-    expect(asideText).toContain(envLabel);
-  }
-  for (const bucketLabel of Object.values(baseDictionary.projects.filters.statusBuckets)) {
-    expect(asideText).toContain(bucketLabel);
+  for (const stageLabel of Object.values(baseDictionary.projects.filters.stages)) {
+    expect(asideText).toContain(stageLabel);
   }
 });

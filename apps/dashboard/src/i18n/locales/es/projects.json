@@ -30,23 +30,17 @@
     "button": "Conectar un servidor"
   },
   "filters": {
-    "title": "Filtros",
-    "subtitle": "Filtra por entorno, estado de ejecución o destino",
+    "title": "Etapa de la app",
+    "subtitle": "Filtra por desarrollo, pruebas o producción",
     "allProjects": "Todas las apps",
     "cloud": "Nube gestionada",
     "local": "Local",
-    "statusSection": "Estado de ejecución",
-    "environmentSection": "Entorno",
     "targetSection": "Destino de despliegue",
-    "allEnvironments": "Todos",
     "reset": "Restablecer",
-    "statusBuckets": {
-      "live": "En ejecución",
-      "attention": "Acción requerida",
-      "in_progress": "En curso",
-      "failed": "Fallidas",
-      "inactive": "En pausa",
-      "draft": "Sin desplegar"
+    "stages": {
+      "development": "Desarrollo",
+      "preview": "Pruebas",
+      "production": "Producción"
     }
   },
   "card": {

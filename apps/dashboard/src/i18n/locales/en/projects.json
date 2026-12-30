@@ -30,23 +30,17 @@
     "button": "Connect a server"
   },
   "filters": {
-    "title": "Filters",
-    "subtitle": "Filter by environment, runtime status, or target",
+    "title": "App stage",
+    "subtitle": "Filter by development, testing, or production",
     "allProjects": "All apps",
     "cloud": "Managed cloud",
     "local": "Local",
-    "statusSection": "Runtime status",
-    "environmentSection": "Environment",
     "targetSection": "Deploy target",
-    "allEnvironments": "All",
     "reset": "Reset",
-    "statusBuckets": {
-      "live": "Live",
-      "attention": "Action required",
-      "in_progress": "In progress",
-      "failed": "Failed",
-      "inactive": "Paused",
-      "draft": "Not deployed"
+    "stages": {
+      "development": "Development",
+      "preview": "Testing",
+      "production": "Production"
     }
   },
   "card": {

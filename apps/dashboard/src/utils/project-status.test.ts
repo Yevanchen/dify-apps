@@ -9,6 +9,7 @@ import {
   projectActionHref,
   projectDisplayDomain,
   projectEnvironmentType,
+  projectLifecycleStage,
   projectStatusBucket,
   projectStatusHint,
   projectStatusHref,
@@ -542,5 +543,42 @@ describe("projectStatusBucket & projectEnvironmentType", () => {
     expect(projectEnvironmentType({ environmentType: null })).toBe("production");
     expect(projectEnvironmentType({ environmentType: undefined })).toBe("production");
     expect(projectEnvironmentType({ environmentType: "staging" })).toBe("production");
+  });
+
+  it("classifies lifecycle stage as dev/test/prod without putting undeployed apps in production", () => {
+    expect(projectLifecycleStage({ environmentType: "production", activeDeploymentId: "d1" })).toBe("production");
+    expect(projectLifecycleStage({ environmentType: "production", appTemplateId: "openship" })).toBe("production");
+    expect(
+      projectLifecycleStage({
+        environmentType: "production",
+        providerImport: { kind: "vercel" } as unknown as ProjectStatusSource["providerImport"],
+      }),
+    ).toBe("production");
+    // Unlanded default-"production" projects belong in development.
+    expect(projectLifecycleStage({ environmentType: "production" })).toBe("development");
+    expect(projectLifecycleStage({})).toBe("development");
+    expect(
+      projectLifecycleStage({
+        environmentType: "production",
+        latestDeploymentId: "d1",
+        latestDeploymentStatus: "failed",
+      }),
+    ).toBe("development");
+    expect(
+      projectLifecycleStage({
+        environmentType: "production",
+        latestDeploymentStatus: "building",
+      }),
+    ).toBe("development");
+    expect(
+      projectLifecycleStage({
+        environmentType: "production",
+        latestDeploymentStatus: "cancelled",
+      }),
+    ).toBe("development");
+    // Explicit preview / development stay in their stage regardless of deploy status.
+    expect(projectLifecycleStage({ environmentType: "preview" })).toBe("preview");
+    expect(projectLifecycleStage({ environmentType: "preview", activeDeploymentId: "d1" })).toBe("preview");
+    expect(projectLifecycleStage({ environmentType: "development", activeDeploymentId: "d1" })).toBe("development");
   });
 });

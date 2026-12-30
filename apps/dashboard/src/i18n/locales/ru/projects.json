@@ -30,23 +30,17 @@
     "button": "Подключить сервер"
   },
   "filters": {
-    "title": "Фильтры",
-    "subtitle": "Фильтрация по среде, статусу работы или цели",
+    "title": "Стадия приложения",
+    "subtitle": "Фильтр по разработке, тестированию и продакшену",
     "allProjects": "Все приложения",
     "cloud": "Управляемое облако",
     "local": "Локально",
-    "statusSection": "Статус работы",
-    "environmentSection": "Среда",
     "targetSection": "Цель развертывания",
-    "allEnvironments": "Все",
     "reset": "Сбросить",
-    "statusBuckets": {
-      "live": "Работают",
-      "attention": "Требуют внимания",
-      "in_progress": "Выполняются",
-      "failed": "С ошибкой",
-      "inactive": "Приостановлено",
-      "draft": "Не развернуто"
+    "stages": {
+      "development": "Разработка",
+      "preview": "Тестирование",
+      "production": "Рабочая среда"
     }
   },
   "card": {

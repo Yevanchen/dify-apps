@@ -9,11 +9,8 @@ import { useI18n } from "@/components/i18n-provider";
 import type { Dictionary } from "@/i18n";
 import {
   PROJECT_ENVIRONMENT_KINDS,
-  PROJECT_STATUS_BUCKETS,
-  projectEnvironmentType,
-  projectStatusBucket,
+  projectLifecycleStage,
   type ProjectEnvironmentKind,
-  type ProjectStatusBucket,
 } from "@/utils/project-status";
 import { getHostingLabel } from "./project-hosting";
 
@@ -22,18 +19,15 @@ export type ProjectFilter =
   | { kind: Exclude<DeployTarget, "server"> }
   | { kind: "server"; name: string };
 
-export type ProjectStatusFilter = "all" | ProjectStatusBucket;
-export type ProjectEnvironmentFilter = "all" | ProjectEnvironmentKind;
+export type ProjectStageFilter = "all" | ProjectEnvironmentKind;
 
 export interface ProjectCollectionFilters {
-  status: ProjectStatusFilter;
-  environment: ProjectEnvironmentFilter;
+  stage: ProjectStageFilter;
   target: ProjectFilter;
 }
 
 export const DEFAULT_PROJECT_COLLECTION_FILTERS: ProjectCollectionFilters = {
-  status: "all",
-  environment: "all",
+  stage: "all",
   target: { kind: "all" },
 };
 
@@ -48,16 +42,12 @@ export function projectMatchesFilter(project: Project, filter: ProjectFilter): b
   return project.deployTarget === filter.kind;
 }
 
-export function projectMatchesStatus(project: Project, status: ProjectStatusFilter): boolean {
-  return status === "all" || projectStatusBucket(project) === status;
-}
-
-export function projectMatchesEnvironment(project: Project, environment: ProjectEnvironmentFilter): boolean {
-  return environment === "all" || projectEnvironmentType(project) === environment;
+export function projectMatchesStage(project: Project, stage: ProjectStageFilter): boolean {
+  return stage === "all" || projectLifecycleStage(project) === stage;
 }
 
 export function hasActiveCollectionFilters(filters: ProjectCollectionFilters): boolean {
-  return filters.status !== "all" || filters.environment !== "all" || filters.target.kind !== "all";
+  return filters.stage !== "all" || filters.target.kind !== "all";
 }
 
 export function projectMatchesCollectionFilters(
@@ -65,8 +55,7 @@ export function projectMatchesCollectionFilters(
   filters: ProjectCollectionFilters,
 ): boolean {
   return (
-    projectMatchesStatus(project, filters.status) &&
-    projectMatchesEnvironment(project, filters.environment) &&
+    projectMatchesStage(project, filters.stage) &&
     projectMatchesFilter(project, filters.target)
   );
 }
@@ -79,14 +68,8 @@ export interface ProjectFilterOption {
   count: number;
 }
 
-export interface ProjectStatusOption {
-  value: ProjectStatusFilter;
-  label: string;
-  count: number;
-}
-
-export interface ProjectEnvironmentOption {
-  value: ProjectEnvironmentFilter;
+export interface ProjectStageOption {
+  value: ProjectStageFilter;
   label: string;
   count: number;
 }
@@ -101,13 +84,10 @@ const TARGET_ORDER: ProjectFilter["kind"][] = [
   "local",
 ];
 
-const STATUS_DOT_CLASS: Record<ProjectStatusBucket, string> = {
-  live: "size-2 shrink-0 rounded-full bg-success-solid",
-  attention: "size-2 shrink-0 rounded-full bg-warning-solid",
-  in_progress: "size-2 shrink-0 rounded-full bg-info-solid",
-  failed: "size-2 shrink-0 rounded-full bg-danger-solid",
-  inactive: "size-2 shrink-0 rounded-full bg-muted-foreground/50",
-  draft: "size-2 shrink-0 rounded-full border-2 border-muted-foreground/60",
+const STAGE_DOT_CLASS: Record<ProjectEnvironmentKind, string> = {
+  development: "size-2 shrink-0 rounded-full bg-muted-foreground/60",
+  preview: "size-2 shrink-0 rounded-full bg-info-solid",
+  production: "size-2 shrink-0 rounded-full bg-success-solid",
 };
 
 /** Group the loaded projects by destination, keeping individual server names. */
@@ -153,17 +133,15 @@ export function buildProjectTargetFilterOptions(
   );
 }
 
-/** Build all 6 runtime status bucket options with faceted counts from `scopedProjects`. */
-export function buildProjectStatusOptions(
-  _allProjects: Project[],
+/** Build the 3 company-perspective lifecycle stage options (dev / test / prod) with faceted counts. */
+export function buildProjectStageOptions(
   scopedProjects: Project[],
-  _activeStatus: ProjectStatusFilter,
   t: Dictionary,
-): ProjectStatusOption[] {
-  const scopedCounts = new Map<ProjectStatusBucket, number>();
+): ProjectStageOption[] {
+  const counts = new Map<ProjectEnvironmentKind, number>();
   for (const project of scopedProjects) {
-    const bucket = projectStatusBucket(project);
-    scopedCounts.set(bucket, (scopedCounts.get(bucket) ?? 0) + 1);
+    const stage = projectLifecycleStage(project);
+    counts.set(stage, (counts.get(stage) ?? 0) + 1);
   }
   return [
     {
@@ -171,36 +149,10 @@ export function buildProjectStatusOptions(
       label: t.projects.filters.allProjects,
       count: scopedProjects.length,
     },
-    ...PROJECT_STATUS_BUCKETS.map(bucket => ({
-      value: bucket,
-      label: t.projects.filters.statusBuckets[bucket],
-      count: scopedCounts.get(bucket) ?? 0,
-    })),
-  ];
-}
-
-/** Build all 3 environment options with faceted counts from `scopedProjects`. */
-export function buildProjectEnvironmentOptions(
-  _allProjects: Project[],
-  scopedProjects: Project[],
-  _activeEnvironment: ProjectEnvironmentFilter,
-  t: Dictionary,
-): ProjectEnvironmentOption[] {
-  const scopedCounts = new Map<ProjectEnvironmentKind, number>();
-  for (const project of scopedProjects) {
-    const env = projectEnvironmentType(project);
-    scopedCounts.set(env, (scopedCounts.get(env) ?? 0) + 1);
-  }
-  return [
-    {
-      value: "all",
-      label: t.projects.filters.allEnvironments,
-      count: scopedProjects.length,
-    },
-    ...PROJECT_ENVIRONMENT_KINDS.map(kind => ({
-      value: kind,
-      label: t.projectSettings.domainExposure.environment[kind],
-      count: scopedCounts.get(kind) ?? 0,
+    ...PROJECT_ENVIRONMENT_KINDS.map(stage => ({
+      value: stage,
+      label: t.projects.filters.stages[stage],
+      count: counts.get(stage) ?? 0,
     })),
   ];
 }
@@ -216,29 +168,10 @@ export function ProjectFilters({ projects, active, onChange }: ProjectFiltersPro
   const copy = t.projects.filters;
   const activeTargetKey = projectFilterKey(active.target);
 
-  const statusScoped = projects.filter(
-    project =>
-      projectMatchesEnvironment(project, active.environment) &&
-      projectMatchesFilter(project, active.target),
-  );
-  const environmentScoped = projects.filter(
-    project =>
-      projectMatchesStatus(project, active.status) &&
-      projectMatchesFilter(project, active.target),
-  );
-  const targetScoped = projects.filter(
-    project =>
-      projectMatchesStatus(project, active.status) &&
-      projectMatchesEnvironment(project, active.environment),
-  );
+  const stageScoped = projects.filter(project => projectMatchesFilter(project, active.target));
+  const targetScoped = projects.filter(project => projectMatchesStage(project, active.stage));
 
-  const statusOptions = buildProjectStatusOptions(projects, statusScoped, active.status, t);
-  const environmentOptions = buildProjectEnvironmentOptions(
-    projects,
-    environmentScoped,
-    active.environment,
-    t,
-  );
+  const stageOptions = buildProjectStageOptions(stageScoped, t);
   const targetOptions = buildProjectTargetFilterOptions(projects, targetScoped, t);
 
   const showTargets = targetOptions.length > 1 || active.target.kind !== "all";
@@ -263,75 +196,38 @@ export function ProjectFilters({ projects, active, onChange }: ProjectFiltersPro
       </div>
 
       <div className="p-2 space-y-3">
-        <div>
-          <p className="px-3 pt-1 pb-2 text-[11px] font-medium text-muted-foreground">
-            {copy.environmentSection}
-          </p>
-          <div className="flex flex-wrap gap-1.5 px-2 pb-1">
-            {environmentOptions.map((opt) => {
-              const isActive = opt.value === active.environment;
-              const isEmpty = opt.count === 0 && !isActive && opt.value !== "all";
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => onChange({ ...active, environment: opt.value })}
-                  aria-pressed={isActive}
-                  className={
-                    "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs transition-colors " +
-                    (isActive
-                      ? "bg-primary/10 text-foreground font-medium"
-                      : "bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground") +
-                    (isEmpty ? " opacity-55 hover:opacity-100" : "")
-                  }
-                >
-                  <span>{opt.label}</span>
-                  <span className={"tabular-nums " + (isActive ? "text-foreground" : "text-muted-foreground/70")}>
-                    {opt.count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="border-t border-border/50 pt-3">
-          <p className="px-3 pb-1.5 text-[11px] font-medium text-muted-foreground">
-            {copy.statusSection}
-          </p>
-          <div className="space-y-0.5">
-            {statusOptions.map((opt) => {
-              const isActive = opt.value === active.status;
-              const isEmpty = opt.count === 0 && !isActive && opt.value !== "all";
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => onChange({ ...active, status: opt.value })}
-                  aria-pressed={isActive}
-                  className={
-                    "w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-colors " +
-                    (isActive
-                      ? "bg-primary/10 text-foreground font-medium"
-                      : "text-muted-foreground hover:bg-muted/60 hover:text-foreground") +
-                    (isEmpty ? " opacity-55 hover:opacity-100" : "")
-                  }
-                >
-                  <span className="flex size-4 shrink-0 items-center justify-center" aria-hidden="true">
-                    {opt.value === "all" ? (
-                      <UiIcon name="grid" className={"size-4 " + (isActive ? "text-primary" : "text-muted-foreground")} />
-                    ) : (
-                      <span className={STATUS_DOT_CLASS[opt.value]} />
-                    )}
-                  </span>
-                  <span className="flex-1 text-start truncate">{opt.label}</span>
-                  <span className={"text-xs tabular-nums " + (isActive ? "text-foreground" : "text-muted-foreground/60")}>
-                    {opt.count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+        <div className="space-y-0.5">
+          {stageOptions.map((opt) => {
+            const isActive = opt.value === active.stage;
+            const isEmpty = opt.count === 0 && !isActive && opt.value !== "all";
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => onChange({ ...active, stage: opt.value })}
+                aria-pressed={isActive}
+                className={
+                  "w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-colors " +
+                  (isActive
+                    ? "bg-primary/10 text-foreground font-medium"
+                    : "text-muted-foreground hover:bg-muted/60 hover:text-foreground") +
+                  (isEmpty ? " opacity-55 hover:opacity-100" : "")
+                }
+              >
+                <span className="flex size-4 shrink-0 items-center justify-center" aria-hidden="true">
+                  {opt.value === "all" ? (
+                    <UiIcon name="grid" className={"size-4 " + (isActive ? "text-primary" : "text-muted-foreground")} />
+                  ) : (
+                    <span className={STAGE_DOT_CLASS[opt.value]} />
+                  )}
+                </span>
+                <span className="flex-1 text-start truncate">{opt.label}</span>
+                <span className={"text-xs tabular-nums " + (isActive ? "text-foreground" : "text-muted-foreground/60")}>
+                  {opt.count}
+                </span>
+              </button>
+            );
+          })}
         </div>
 
         {showTargets && (

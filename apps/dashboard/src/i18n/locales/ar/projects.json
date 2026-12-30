@@ -30,23 +30,17 @@
     "button": "اتصل بخادم"
   },
   "filters": {
-    "title": "التصفية",
-    "subtitle": "صفِّ حسب البيئة أو حالة التشغيل أو الهدف",
+    "title": "مرحلة التطبيق",
+    "subtitle": "التصفية حسب التطوير أو الاختبار أو الإنتاج",
     "allProjects": "كل التطبيقات",
     "cloud": "سحابة مُدارة",
     "local": "محلي",
-    "statusSection": "حالة التشغيل",
-    "environmentSection": "البيئة",
     "targetSection": "وجهة النشر",
-    "allEnvironments": "الكل",
     "reset": "إعادة تعيين",
-    "statusBuckets": {
-      "live": "قيد التشغيل",
-      "attention": "يتطلب إجراء",
-      "in_progress": "قيد التنفيذ",
-      "failed": "فشل",
-      "inactive": "متوقف مؤقتًا",
-      "draft": "غير منشور"
+    "stages": {
+      "development": "التطوير",
+      "preview": "الاختبار",
+      "production": "الإنتاج"
     }
   },
   "card": {

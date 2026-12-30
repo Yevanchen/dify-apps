@@ -250,18 +250,27 @@ describe("Project cards — owner avatar & environment badge", () => {
     }
   });
 
-  it("shows environment chips for production, preview, and development in both views", () => {
+  it("shows Development, Testing, and Production stage tags alongside service status", () => {
     const preview = project({ activeDeploymentId: "d1", environmentType: "preview" });
     const dev = project({ activeDeploymentId: "d1", environmentType: "development" });
     const prod = project({ activeDeploymentId: "d1", environmentType: "production" });
+    const draft = project({ environmentType: "production" });
     for (const html of [render(preview), renderGrid(preview)]) {
-      expect(text(html)).toContain("Preview");
+      expect(text(html)).toContain("Testing");
+      expect(text(html)).toContain("Live");
     }
     for (const html of [render(dev), renderGrid(dev)]) {
       expect(text(html)).toContain("Development");
+      expect(text(html)).toContain("Live");
     }
     for (const html of [render(prod), renderGrid(prod)]) {
       expect(text(html)).toContain("Production");
+      expect(text(html)).toContain("Live");
+    }
+    for (const html of [render(draft), renderGrid(draft)]) {
+      expect(text(html)).toContain("Development");
+      expect(text(html)).toContain("Draft");
+      expect(text(html)).not.toContain("Production");
     }
   });
 });

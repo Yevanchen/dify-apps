@@ -30,23 +30,17 @@
     "button": "Server verbinden"
   },
   "filters": {
-    "title": "Filterauswahl",
-    "subtitle": "Nach Umgebung, Laufzeitstatus oder Ziel filtern",
+    "title": "App-Phase",
+    "subtitle": "Nach Entwicklung, Test oder Produktion filtern",
     "allProjects": "Alle Apps",
     "cloud": "Verwaltete Cloud",
     "local": "Lokal",
-    "statusSection": "Laufzeitstatus",
-    "environmentSection": "Umgebung",
     "targetSection": "Bereitstellungsziel",
-    "allEnvironments": "Alle",
     "reset": "Zurücksetzen",
-    "statusBuckets": {
-      "live": "Aktiv",
-      "attention": "Handlung nötig",
-      "in_progress": "In Bearbeitung",
-      "failed": "Fehlgeschlagen",
-      "inactive": "Pausiert",
-      "draft": "Nicht bereitgestellt"
+    "stages": {
+      "development": "Entwicklung",
+      "preview": "Testphase",
+      "production": "Produktion"
     }
   },
   "card": {

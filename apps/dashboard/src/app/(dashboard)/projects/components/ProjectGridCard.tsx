@@ -12,7 +12,7 @@ import {
   getProjectStatus,
   projectCardHref,
   projectDisplayDomain,
-  projectEnvironmentType,
+  projectLifecycleStage,
 } from "@/utils/project-status";
 import { ProjectStatusBadge } from "@/components/shared/ProjectStatusBadge";
 import { ServiceStatusIndicator } from "@/components/services/ServiceStatusBadge";
@@ -41,7 +41,7 @@ export default function ProjectGridCard({ project, updateAvailable }: {
   const hosting = getHostingLabel(project, t);
   const clickTarget = projectCardHref(project);
   const status = getProjectStatus(project);
-  const envType = projectEnvironmentType(project);
+  const stage = projectLifecycleStage(project);
   const setup = status === "draft" ? draftLinks(project) : null;
   const base = `/projects/${encodeURIComponent(project.id)}`;
   const updatedAt = project.updatedAt || project.createdAt;
@@ -100,14 +100,14 @@ export default function ProjectGridCard({ project, updateAvailable }: {
             <span
               className={
                 "shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-medium " +
-                (envType === "preview"
+                (stage === "preview"
                   ? "bg-info-bg text-info"
-                  : envType === "development"
-                    ? "bg-warning-bg text-warning"
+                  : stage === "production"
+                    ? "bg-success-bg text-success"
                     : "bg-muted text-muted-foreground")
               }
             >
-              {t.projectSettings.domainExposure.environment[envType]}
+              {t.projects.filters.stages[stage]}
             </span>
           </div>
           {domain ? (

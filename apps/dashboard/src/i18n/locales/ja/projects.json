@@ -30,23 +30,17 @@
     "button": "サーバーを接続"
   },
   "filters": {
-    "title": "絞り込み",
-    "subtitle": "環境・稼働状態・デプロイ先で絞り込む",
+    "title": "アプリ段階",
+    "subtitle": "開発・テスト・本番で絞り込む",
     "allProjects": "すべてのアプリ",
     "cloud": "マネージドクラウド",
     "local": "ローカル",
-    "statusSection": "稼働状態",
-    "environmentSection": "環境",
     "targetSection": "デプロイ先",
-    "allEnvironments": "すべて",
     "reset": "リセット",
-    "statusBuckets": {
-      "live": "稼働中",
-      "attention": "対応が必要",
-      "in_progress": "処理中",
-      "failed": "失敗",
-      "inactive": "停止中",
-      "draft": "未デプロイ"
+    "stages": {
+      "development": "開発",
+      "preview": "テスト",
+      "production": "本番"
     }
   },
   "card": {

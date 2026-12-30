@@ -30,23 +30,17 @@
     "button": "Connecter un serveur"
   },
   "filters": {
-    "title": "Filtres",
-    "subtitle": "Filtrer par environnement, état d’exécution ou cible",
+    "title": "Phase d’application",
+    "subtitle": "Filtrer par développement, test ou production",
     "allProjects": "Toutes les applications",
     "cloud": "Cloud géré",
     "local": "Local",
-    "statusSection": "État d’exécution",
-    "environmentSection": "Environnement",
     "targetSection": "Cible de déploiement",
-    "allEnvironments": "Tous",
     "reset": "Réinitialiser",
-    "statusBuckets": {
-      "live": "En ligne",
-      "attention": "Action requise",
-      "in_progress": "En cours",
-      "failed": "En échec",
-      "inactive": "En pause",
-      "draft": "Non déployé"
+    "stages": {
+      "development": "Développement",
+      "preview": "Recette",
+      "production": "En production"
     }
   },
   "card": {

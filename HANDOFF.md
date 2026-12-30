@@ -81,6 +81,7 @@
   - `apps/dashboard`：**465/465** 文件，**5,706/5,706** 用例通过
   - `git diff --check` 通过，新增硬编码颜色 **0** 命中
 - **布局与双维度标签补修**：修复 `DashboardHomeClient.tsx` `row-span-2` 导致搜索栏下方被 `<aside>` 撑高的留白（改为 `items-start` 双列，左侧包裹搜索栏+列表）；`ProjectGridCard.tsx` / `ProjectCard.tsx` 对全部卡片常驻展示环境标签（`生产` / `预览` / `开发`）与运行状态胶囊；`ProjectFilters.tsx` 常驻先展示**环境**（3 项）再展示**运行状态**（6 桶，`inactive` 改为 `已停用`、`draft` 改为 `未部署`，10 语言对齐，0 项淡化可点）。
+- **应用阶段与服务状态拆分**：`project-status.ts` 新增 `projectLifecycleStage()`，未实际部署落地（无 `activeDeploymentId`、非自托管宿主且非导入）的默认 `production` 应用归为 `开发`（避免草稿与首建失败误标「生产」），`preview` 映射为 `测试`；`/apps` 右侧筛选栏移除 6 类服务状态行，仅聚焦 `全部应用 / 开发 / 测试 / 生产`（+ 多目标时的部署目标筛选），卡片同时保留阶段标签与原生 `ProjectStatusBadge` 服务状态（仅改 `/apps`，不动其他页面）。
 
 ---
 

@@ -12,7 +12,7 @@ import {
   getProjectStatus,
   projectCardHref,
   projectDisplayDomain,
-  projectEnvironmentType,
+  projectLifecycleStage,
 } from "@/utils/project-status";
 import { ProjectStatusBadge } from "@/components/shared/ProjectStatusBadge";
 import { useI18n, interpolate } from "@/components/i18n-provider";
@@ -40,7 +40,7 @@ const ProjectCard: React.FC<Props> = ({ project, updateAvailable, onChanged }) =
   const { showToast } = useToast();
   const [menuOpen, setMenuOpen] = useState(false);
   const status = getProjectStatus(project);
-  const envType = projectEnvironmentType(project);
+  const stage = projectLifecycleStage(project);
   const fw = getFrameworkConfig(project.framework);
 
   const isLocal = !!project.localPath;
@@ -102,14 +102,14 @@ const ProjectCard: React.FC<Props> = ({ project, updateAvailable, onChanged }) =
             <span
               className={
                 "shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-medium " +
-                (envType === "preview"
+                (stage === "preview"
                   ? "bg-info-bg text-info"
-                  : envType === "development"
-                    ? "bg-warning-bg text-warning"
+                  : stage === "production"
+                    ? "bg-success-bg text-success"
                     : "bg-muted text-muted-foreground")
               }
             >
-              {t.projectSettings.domainExposure.environment[envType]}
+              {t.projects.filters.stages[stage]}
             </span>
             {project.activeVersion != null && (
               <span
