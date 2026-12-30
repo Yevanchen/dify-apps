@@ -1,10 +1,11 @@
 /** HTTP paths/envelopes over the same authorized operations used by the native SDK. */
 import type { Context } from "hono";
 import { ValidationError } from "@repo/contracts";
+import { backupCopyOperations } from "@repo/platform/engine/modules/backups/backup.operations";
 import { getPlatformKernel } from "@repo/platform/engine/lib/platform";
 import { getRequestContext } from "../../lib/request-context";
 import { param } from "../../lib/controller-helpers";
-import { operationData } from "../../lib/operation-context";
+import { operationContext, operationData } from "../../lib/operation-context";
 import { operationEvents } from "../../lib/operation-stream";
 import { readOptionalJsonBody } from "../../lib/request-body";
 
@@ -41,13 +42,13 @@ export async function protectRun(c: Context) {
   return c.json({ data: await operationData(c, backups().protectRun(getRequestContext(c), param(c, "runId"), await readOptionalJsonBody(c))) });
 }
 export async function prepareRestore(c: Context) {
-  return c.json({ data: await operationData(c, backups().prepareRestore(getRequestContext(c), param(c, "runId"), await readOptionalJsonBody(c))) });
+  return c.json({ data: await operationData(c, backups().prepareRestore(operationContext(c), param(c, "runId"), await readOptionalJsonBody(c))) });
 }
 export async function applyRestore(c: Context) {
-  return c.json({ data: await operationData(c, backups().applyRestore(getRequestContext(c), param(c, "restoreId"), await c.req.json())) });
+  return c.json({ data: await operationData(c, backups().applyRestore(operationContext(c), param(c, "restoreId"), await c.req.json())) });
 }
 export async function cancelRestore(c: Context) {
-  return c.json({ data: await operationData(c, backups().cancelRestore(getRequestContext(c), param(c, "restoreId"))) });
+  return c.json({ data: await operationData(c, backups().cancelRestore(operationContext(c), param(c, "restoreId"))) });
 }
 export async function getOneRestore(c: Context) {
   return c.json({ data: await operationData(c, backups().getRestore(getRequestContext(c), param(c, "restoreId"))) });
@@ -57,4 +58,17 @@ export async function streamRun(c: Context) {
 }
 export async function streamRestore(c: Context) {
   return operationEvents(c, signal => backups().openRestoreStream(getRequestContext(c), param(c, "restoreId"), { signal }));
+}
+
+export async function listRestoredCopies(c: Context) {
+  return c.json({ data: await operationData(c, backupCopyOperations.listRestoredCopies(operationContext(c), param(c, "projectId"))) });
+}
+export async function previewRestoredCopy(c: Context) {
+  return c.json({ data: await operationData(c, backupCopyOperations.previewRestoredCopy(operationContext(c), param(c, "restoreId"))) });
+}
+export async function cutoverRestoredCopy(c: Context) {
+  return c.json({ data: await operationData(c, backupCopyOperations.cutoverRestoredCopy(operationContext(c), param(c, "restoreId"), await c.req.json())) });
+}
+export async function switchBackRestore(c: Context) {
+  return c.json({ data: await operationData(c, backupCopyOperations.switchBackRestore(operationContext(c), param(c, "restoreId"), await c.req.json())) });
 }

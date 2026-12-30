@@ -54,6 +54,7 @@ import {
   type ServiceHandle,
 } from "@repo/adapters";
 import { staticReleaseDir, usableRef } from "../deployments/rollback/restore-plan";
+import { supportsRestoreCopy } from "@repo/contracts";
 import { restoreProgress } from "./progress";
 import { serviceHandleFor, withContainerEnv } from "./service-handle";
 import { resolveSourceExecutor } from "./source-platform";
@@ -245,6 +246,7 @@ export interface PrepareRestoreInput {
   /** "in_place" (default) restores onto the source. "to_fork" restores a
    *  mail-server backup onto a DIFFERENT mail server (= migrate A→B). */
   mode?: "in_place" | "to_fork";
+  targetMode?: "copy" | "in_place";
   /** Target mail server for a to_fork restore. Required when mode="to_fork". */
   forkMailServerId?: string | null;
 }
@@ -292,7 +294,11 @@ export class RestoreOrchestrator {
     if (!destForOrgCheck) throw new Error("Backup destination not found");
     this.assertDestinationOrg(destForOrgCheck, sourceRun.organizationId);
 
-    const mode = opts.mode ?? "in_place";
+    if (opts.targetMode && (opts.forkMailServerId || (opts.mode && opts.mode !== opts.targetMode)))
+      throw new Error("Choose a single restore target.");
+    const mode = opts.targetMode ?? opts.mode ?? "in_place";
+    if (mode === "copy" && (!supportsRestoreCopy(sourceRun) || !sourceRun.projectId))
+      throw new Error("A copy needs a single service backup with supported data.");
     if (mode === "to_fork" && !opts.forkMailServerId) {
       throw new Error("A migration (to_fork) restore requires a target mail server");
     }
@@ -301,6 +307,9 @@ export class RestoreOrchestrator {
     // staging area and confuse the SSE channel.
     const existing = await repos.backupRestore.findActiveByRunId(opts.runId);
     if (existing) {
+      if ((existing.mode ?? "in_place") !== mode ||
+          (existing.forkMailServerId ?? null) !== (opts.forkMailServerId ?? null))
+        throw new Error("A restore with a different target is active. Finish or cancel it first.");
       /**
        * Reusing the ROW means reusing ITS token. The caller mints a fresh one per
        * request and hands whatever comes back to the client, so returning the freshly
@@ -372,6 +381,7 @@ export class RestoreOrchestrator {
     ) {
       throw new Error("Confirmation token mismatch");
     }
+    if (restore.mode === "copy" && ["applying", "succeeded"].includes(restore.status)) return;
     if (restore.status !== "prepared") {
       throw new Error(`Restore is in status=${restore.status}, must be 'prepared' to apply`);
     }
@@ -413,6 +423,7 @@ export class RestoreOrchestrator {
     }
     if (claim !== "claimed") {
       const current = await repos.backupRestore.findById(restoreId).catch((diagnosticFailure) => { observeCaughtError(diagnosticFailure, "platform/engine/modules/backups/restore.orchestrator"); return undefined; });
+      if (restore.mode === "copy" && current && ["applying", "succeeded"].includes(current.status)) return;
       throw new Error(
         `Restore is in status=${current?.status ?? "unknown"} or cancellation was requested; ` +
           "it can no longer be applied",
@@ -682,6 +693,11 @@ export class RestoreOrchestrator {
     // A prepare-time PROBE only — nothing here outlives the method, so the
     // transport goes back when it returns (including on a throw).
     try {
+      if (restore.mode === "copy") {
+        const { planRestoreCopy } = await import("./restore-copy");
+        const plan = await planRestoreCopy(restore, sourceRun, runtime, executor, serviceHandle, artifacts);
+        return { meta: { ...plan.meta, targetSources: plan.mounts.length } };
+      }
       // A probe that FAILED is not the same fact as a target with nothing in it,
       // and conflating them would report an unreachable host as a misconfigured
       // service — sending the operator to fix the wrong thing.
@@ -1002,6 +1018,7 @@ export class RestoreOrchestrator {
     this.inFlight.set(restoreId, controller);
     // Released alongside the in-flight handle at the bottom — see resolveTarget.
     let targetRuntime: RuntimeAdapter | null = null;
+    let abandonCopy: (() => Promise<void>) | undefined;
     let mailRestore: Awaited<ReturnType<typeof prepareMailRestore>> | null = null;
     // The two facts the terminal row reports, hoisted to the function because the outer
     // catch is what writes them and they are decided deep inside the apply.
@@ -1036,7 +1053,7 @@ export class RestoreOrchestrator {
 
       // Confirm the full plan before stopping anything. A legacy prepared row
       // has no recorded permission to clear folders. Never reread policy mid-write.
-      const artifacts = recordedArtifacts(sourceRun);
+      const artifacts = [...recordedArtifacts(sourceRun)];
       const replacePaths = artifacts.some(a => a.payloadKind === "path")
         ? this.replacementPaths(await this.restorePolicyConfig(sourceRun), artifacts)
         : [];
@@ -1056,7 +1073,7 @@ export class RestoreOrchestrator {
       const adapterRow = await toAdapterRow(destinationRow);
       const destination = resolveDestination(adapterRow);
 
-      const { executor, serviceHandle, runtime } = await this.resolveTarget(
+      const { executor, serviceHandle: sourceHandle, runtime } = await this.resolveTarget(
         restore,
         sourceRun,
         destinationRow,
@@ -1067,6 +1084,30 @@ export class RestoreOrchestrator {
 
       // Checkpoint 1 — before anything is stopped. Free.
       await this.throwIfCancelRequested(restoreId, null);
+
+      let serviceHandle = sourceHandle;
+      let copy: Awaited<ReturnType<typeof import("./restore-copy").provisionRestoreCopy>> | undefined;
+      if (restore.mode === "copy") {
+        const { planRestoreCopy, provisionRestoreCopy } = await import("./restore-copy");
+        const plan = await planRestoreCopy(restore, sourceRun, runtime, executor, sourceHandle, artifacts);
+        try {
+          copy = await provisionRestoreCopy(
+            restore, plan, executor, artifacts, dispose => { abandonCopy = dispose; }, controller.signal,
+          );
+        } catch (error) {
+          if (controller.signal.aborted) throw new RestoreCancelled(null);
+          throw error;
+        }
+        serviceHandle = copy.handle;
+        if (serviceHandle.id === sourceHandle.id || serviceHandle.containerId === sourceHandle.containerId)
+          throw new Error("The restore must target a separate service.");
+        // Alter the destination identity only. The archive key, codec, block
+        // references, digest and source run remain exactly as recorded.
+        for (const [index, artifact] of artifacts.entries()) {
+          artifacts[index] = { ...artifact, metadata: plan.remapped[index]! };
+        }
+        await this.throwIfCancelRequested(restoreId, null);
+      }
 
       // Only stop what is actually running, only start back what WE stopped — and do not
       // stop a service whose payload has to be restored THROUGH it.
@@ -1102,6 +1143,8 @@ export class RestoreOrchestrator {
       // already down reports it. An unreachable runtime must fail before we stop
       // or write anything, rather than being treated as a stopped service.
       serviceDown = !wasRunning;
+      if (copy && wasRunning !== restoresThroughContainer)
+        throw new Error("The copy is not in the expected state for restore.");
       const stoppedByUs = wasRunning && !restoresThroughContainer;
       if (stoppedByUs) {
         await executor.stopService(serviceHandle);
@@ -1187,7 +1230,9 @@ export class RestoreOrchestrator {
           const hasher = new HashingPassthrough({ onBytes: n => progress(bytesRestored + n) });
           let download: Promise<void> | undefined;
           const targetLabel = this.artifactTargetLabel(recorded, serviceHandle);
+          let artifactWritten = false;
           const beginWrite = async () => {
+            artifactWritten = true;
             await this.markDestructive(restoreId, targetLabel);
             wroteInto = targetLabel;
             if (!failureLeavesTargetIntact(recorded.payloadKind)) unfinishedTarget = targetLabel;
@@ -1260,6 +1305,11 @@ export class RestoreOrchestrator {
           // Null when the producer didn't drain the stream (a pg_restore that
           // stops early, say) — unverifiable, not a mismatch.
           const actual = staged ? null : digestIfComplete(hasher);
+          if (copy && download) await download;
+          if (copy && (!download || !hasher.readableEnded || !artifactWritten ||
+              hasher.summary().bytesWritten !== recorded.sizeBytes ||
+              (recorded.sha256 && hasher.summary().sha256 !== expected)))
+            throw new PartialWriteError("The restored copy did not consume the complete verified backup.");
           if (expected && actual && actual !== expected) {
             throw new PartialWriteError(
               `Artifact ${recorded.key} was corrupt in transit during apply: expected ` +
@@ -1320,10 +1370,16 @@ export class RestoreOrchestrator {
           serviceDown = false;
         }
 
+        const ready = await copy?.finish();
+        if (copy) {
+          serviceDown = false;
+          abandonCopy = undefined;
+        }
         await this.transition(restoreId, "succeeded", {
           bytesRestored,
           meta: await this.mergedMeta(restoreId, {
             destructive: wroteInto !== null,
+            ...ready,
             ...(lateCancel ? { cancelDeclined: "after-last-write" } : {}),
           }),
         });
@@ -1384,6 +1440,17 @@ export class RestoreOrchestrator {
         throw innerErr;
       }
     } catch (err) {
+      let copyCleanupUnconfirmed = false;
+      if (abandonCopy) {
+        try {
+          await abandonCopy();
+          serviceDown = true;
+        } catch (cleanupError) {
+          observeCaughtError(cleanupError, "platform/engine/modules/backups/restore.orchestrator");
+          copyCleanupUnconfirmed = true;
+          serviceDown = false;
+        }
+      }
       // Mail's writer pause is independent of the synthetic host service. A
       // download/probe failure before the first write must undo that pause too.
       if (mailRestore) serviceDown = mailRestore.stopped;
@@ -1402,6 +1469,7 @@ export class RestoreOrchestrator {
       // complete restore whose service would not start again is only the second.
       const partialWrite = unfinishedTarget !== null || err instanceof PartialWriteError;
       const stateMeta = {
+        ...(copyCleanupUnconfirmed ? { copyCleanupUnconfirmed: true } : {}),
         ...(partialWrite ? { partialWrite: true } : {}),
         ...(serviceDown ? { serviceLeftStopped: true } : {}),
       };
@@ -1620,6 +1688,10 @@ export class RestoreOrchestrator {
     serviceHandle: ServiceHandle;
     runtime: RuntimeAdapter | null;
   }> {
+    if (restore.mode === "copy") {
+      const { checkCopySource } = await import("./restore-copy");
+      await checkCopySource(restore, sourceRun);
+    }
     if (sourceRun.sourceKind === "mail_server") {
       const targetMailServerId =
         restore.mode === "to_fork" ? restore.forkMailServerId : sourceRun.mailServerId;

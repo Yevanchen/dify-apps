@@ -14,7 +14,13 @@ export function presentBackupArtifacts(value: unknown): unknown {
 export function presentBackupRun(row: BackupRun) {
   return { ...row, artifacts: presentBackupArtifacts(row.artifacts) };
 }
+export function publicRestoreMeta(meta: BackupRestore["meta"]) {
+  if (!meta) return meta;
+  const { _restoreSwitch, _switchVersion, sourceContainerId, ...visible } = meta;
+  return visible;
+}
 export function presentBackupRestore(row: BackupRestore) {
   // Preparation returns the in-force token only to an authorized restore caller.
-  return { ...row, ...presentRestoreProgress(row), confirmationToken: null };
+  const presented = { ...row, ...presentRestoreProgress(row) };
+  return { ...presented, meta: publicRestoreMeta(presented.meta), confirmationToken: null };
 }

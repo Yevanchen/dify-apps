@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { isSameHostDestination } from "@repo/contracts";
+import { reportCaughtError } from "@repo/core/diagnostics";
 import { Icon, type IconName } from "@repo/ui/icons";
 import { FeatureIllustration } from "@repo/ui/illustrations";
 import { useProjectSettings } from "@/context/ProjectSettingsContext";
@@ -8,6 +10,7 @@ import { useI18n, interpolate } from "@/components/i18n-provider";
 import {
   backupDestinationsApi,
   backupsApi,
+  systemApi,
   getApiErrorMessage,
   type BackupDestinationSummary,
   type BackupPolicy,
@@ -19,7 +22,7 @@ import { CreateDestinationModal } from "@/components/backup/CreateDestinationMod
 import { PolicyEditor } from "@/components/backup/PolicyEditor";
 import { BackupRunCard } from "@/components/backup/BackupRunCard";
 import { BackupStatusChip } from "@/components/backup/BackupStatusChip";
-import { RestoreWizard } from "@/components/backup/RestoreWizard";
+import { RestoreWizard, RestoreCopyActions, SameHostWarning } from "@/components/backup/RestoreWizard";
 import { EDITABLE_KINDS, DestinationIcon, kindLabel, DestinationVerificationBadge } from "@/components/backup/destinationDisplay";
 import { partsFromCron } from "@/lib/backup-schedule";
 import { formatBytes } from "@/lib/formatBytes";
@@ -33,6 +36,10 @@ type BackupData = {
   policies: BackupPolicy[];
   runs: BackupRun[];
   historyIds: string[];
+  copies?: { restoreIds: string[]; eligibleServiceIds: string[] };
+  server?: { id: string; sshHost?: string | null; isLocal?: boolean };
+  copiesError?: boolean;
+  copyVersion?: number;
   hasMore: boolean;
   before: string | null;
 };
@@ -54,6 +61,7 @@ export function BackupSettings(): React.JSX.Element {
   const m = t.misc.backups;
   const w = t.widgets.backup.policyEditor;
   const projectId = String(projectData.id);
+  const serverId = typeof projectData.serverId === "string" ? projectData.serverId : null;
   const activeProject = useRef<string | null>(projectId);
   activeProject.current = projectId;
   const [data, setData] = useState<BackupData | null>(null);
@@ -91,17 +99,29 @@ export function BackupSettings(): React.JSX.Element {
     setRefreshing(true);
     setLoadError(null);
     try {
-      const [destinations, policies, history, active] = await Promise.all([
+      const [destinations, policies, history, active, copies, server] = await Promise.all([
         backupDestinationsApi.list(),
         backupsApi.listPolicies(projectId),
         backupsApi.listRuns(projectId, { limit: HISTORY_PAGE_SIZE + 1 }),
         backupsApi.listRuns(projectId, { active: true, limit: 1000 }),
+        backupsApi.listRestoredCopies(projectId).catch(error => {
+          reportCaughtError(error, "dashboard/backup/copies");
+          return null;
+        }),
+        serverId ? systemApi.getServerById(serverId).catch(error => {
+          reportCaughtError(error, "dashboard/backup/destination-host");
+          return null;
+        }) : null,
       ]);
       if (version !== requestVersion.current) return;
       const page = history.data.slice(0, HISTORY_PAGE_SIZE);
       const received = mergeBackupRuns(page, active.data);
       setData((previous) => ({
         projectId,
+        copies: copies?.data,
+        copyVersion: version,
+        copiesError: !copies,
+        server: server ?? (serverId ? { id: serverId } : undefined),
         destinations: destinations.data,
         policies: policies.data,
         runs: received.map(
@@ -123,7 +143,7 @@ export function BackupSettings(): React.JSX.Element {
     } finally {
       if (version === requestVersion.current) setRefreshing(false);
     }
-  }, [projectId, b.overview.loadFailed]);
+  }, [projectId, serverId, b.overview.loadFailed]);
 
   const loadOlder = async () => {
     if (refreshing || moreRequest.current || !current?.hasMore || !current.before) return;
@@ -312,6 +332,7 @@ export function BackupSettings(): React.JSX.Element {
   const liveRunIds = trackedRunIds.filter((id) => !dismissedRunIds.has(id));
   const scopeName = (serviceId: string | null) =>
     scopes.find((scope) => scope.serviceId === serviceId)?.serviceName ?? b.overview.serviceBackup;
+  const sameHost = (destination: BackupDestinationSummary) => isSameHostDestination(destination, current?.server);
   const runName = (run: BackupRun) =>
     run.sourceKind === "project" ? projectData.name : scopeName(run.serviceId);
 
@@ -373,6 +394,10 @@ export function BackupSettings(): React.JSX.Element {
               value={String(destinations.length)}
             />
           </dl>
+          {current.copiesError && <p role="status" className="text-sm text-warning">{m.copiesUnavailable}</p>}
+          {current.copies?.restoreIds.map(restoreId => (
+            <RestoreCopyActions key={`${restoreId}-${current.copyVersion}`} restoreId={restoreId} />
+          ))}
           <div
             className={cn(
               "grid gap-5 xl:grid-cols-[minmax(0,1fr)_300px]",
@@ -706,6 +731,7 @@ export function BackupSettings(): React.JSX.Element {
                             </span>
                           )}
                         </div>
+                        {sameHost(destination) && <SameHostWarning />}
                       </li>
                     );
                   })}
@@ -789,6 +815,8 @@ export function BackupSettings(): React.JSX.Element {
       {restoreFromRun && (
         <RestoreWizard
           sourceRun={restoreFromRun}
+          sameHost={restoreFromRun.sameHost || destinations.some(d => d.id === restoreFromRun.destinationId && sameHost(d))}
+          copyEligible={current?.copies?.eligibleServiceIds.includes(restoreFromRun.serviceId ?? "")}
           serviceName={
             restoreFromRun.sourceKind === "project" || restoreFromRun.serviceId
               ? runName(restoreFromRun)
