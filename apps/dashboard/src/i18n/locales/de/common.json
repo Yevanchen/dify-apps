@@ -1,0 +1,8 @@
+{
+  "copyRefused": {
+    "title": "Dein Browser hat das Kopieren blockiert",
+    "instructions": "Drücke Strg+C oder ⌘C, um den markierten Text zu kopieren. Halte auf einem Touchscreen den Text gedrückt und wähle „Kopieren“.",
+    "text": "Zu kopierender Text",
+    "close": "Schließen"
+  }
+}

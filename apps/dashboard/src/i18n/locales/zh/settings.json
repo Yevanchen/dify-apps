@@ -389,6 +389,23 @@
     "explainer4": "会将令牌的作用域限定到你所选择的确切范围 —— 甚至可以低于你自己的角色。非常适合范围受限的 MCP 令牌。",
     "copyNow": "立即复制你的新令牌",
     "onlyTime": "这是唯一一次显示它。请妥善保管。",
+    "formatSwitcher": {
+      "label": "令牌格式",
+      "raw": "原始令牌",
+      "mcp": "MCP 配置（JSON）",
+      "curl": "cURL 请求头"
+    },
+    "copyGuard": {
+      "warning": "你还没有复制此令牌。关闭后将无法再次查看。",
+      "copy": "复制令牌",
+      "dismiss": "不复制，直接关闭"
+    },
+    "expiryStatus": {
+      "expired": "已过期",
+      "expiresIn": "{days} 天后过期",
+      "never": "永不过期",
+      "lastUsedOnly": " · 上次使用 {lastUsed}"
+    },
     "namePlaceholder": "令牌名称（例如 MCP 客户端）",
     "readOnly": "只读",
     "limitToResources": "限制到特定资源",

@@ -1,0 +1,8 @@
+{
+  "copyRefused": {
+    "title": "Tarayıcınız kopyalamaya izin vermedi",
+    "instructions": "Seçili metni kopyalamak için Ctrl+C veya ⌘C tuşlarına basın. Dokunmatik ekranda metne basılı tutup “Kopyala”yı seçin.",
+    "text": "Kopyalanacak metin",
+    "close": "Kapat"
+  }
+}

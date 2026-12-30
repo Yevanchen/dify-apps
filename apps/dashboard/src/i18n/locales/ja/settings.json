@@ -389,6 +389,23 @@
     "explainer4": "は、選択したものだけにトークンをスコープします — あなた自身のロールより下位に限定することもできます。範囲を絞った MCP トークンに最適です。",
     "copyNow": "新しいトークンを今すぐコピーしてください",
     "onlyTime": "これが表示される唯一の機会です。安全な場所に保管してください。",
+    "formatSwitcher": {
+      "label": "トークンの形式",
+      "raw": "トークンのみ",
+      "mcp": "MCP 設定（JSON）",
+      "curl": "cURL ヘッダー"
+    },
+    "copyGuard": {
+      "warning": "このトークンはまだコピーしていません。閉じると再表示できません。",
+      "copy": "トークンをコピー",
+      "dismiss": "コピーせずに閉じる"
+    },
+    "expiryStatus": {
+      "expired": "期限切れ",
+      "expiresIn": "あと{days}日で期限切れ",
+      "never": "有効期限なし",
+      "lastUsedOnly": " · 最終使用 {lastUsed}"
+    },
     "namePlaceholder": "トークン名（例: MCP クライアント）",
     "readOnly": "読み取り専用",
     "limitToResources": "特定のリソースに制限",

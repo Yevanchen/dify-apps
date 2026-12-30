@@ -449,6 +449,23 @@
     "explainer4": "scopes a token to exactly what you choose — even below your own role. Ideal for a narrow MCP token.",
     "copyNow": "Copy your new token now",
     "onlyTime": "This is the only time it's shown. Store it somewhere safe.",
+    "formatSwitcher": {
+      "label": "Token format",
+      "raw": "Raw token",
+      "mcp": "MCP JSON",
+      "curl": "cURL header"
+    },
+    "copyGuard": {
+      "warning": "You haven't copied this token yet. Once closed, it cannot be viewed again.",
+      "copy": "Copy token",
+      "dismiss": "Dismiss without copying"
+    },
+    "expiryStatus": {
+      "expired": "Expired",
+      "expiresIn": "Expires in {days}d",
+      "never": "Never expires",
+      "lastUsedOnly": " · last used {lastUsed}"
+    },
     "namePlaceholder": "Token name (e.g. MCP client)",
     "readOnly": "Read-only",
     "limitToResources": "Limit to specific resources",

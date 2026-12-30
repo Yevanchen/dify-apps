@@ -1,13 +1,16 @@
 "use client";
 
-import { reportCaughtError as observeCaughtError } from "@repo/core/diagnostics";
 import { Icon as UiIcon } from "@repo/ui/icons";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useId, useState } from "react";
 import { grantableTypesForMode } from "@repo/core";
 import { LEVEL_PERMISSIONS } from "@/components/permissions/mcp-access-templates";
 import { ResourcePicker } from "@/components/permissions/ResourcePicker";
+import { CopyRefusedModal } from "@/components/shared/CopyRefusedModal";
+import { WarningCallout } from "@/components/shared/WarningCallout";
 import { Button } from "@/components/ui/button";
+import { Tabs } from "@/components/ui/Tabs";
+import { useCopyWithFallback } from "@/hooks/useCopyWithFallback";
 import { SettingsSection } from "./SettingsSection";
 import {
   projectsApi,
@@ -18,6 +21,8 @@ import {
   type ResourceType,
 } from "@/lib/api";
 import { getApiRequestScopeVersion } from "@/lib/api/client";
+import { getMcpEndpointUrl } from "@/lib/api/urls";
+import { cn } from "@/lib/utils";
 import { AccessEditorModal } from "./AccessEditorModal";
 import { useModal } from "@/context/ModalContext";
 import { useToast } from "@/context/ToastContext";
@@ -42,6 +47,131 @@ const EXPIRY_OPTIONS = [
 function fmtDate(iso: string | null): string {
   if (!iso) return "—";
   return new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+}
+
+const FORMATS = ["raw", "mcp", "curl"] as const;
+type TokenFormat = (typeof FORMATS)[number];
+
+function tokenSnippet(token: string, format: TokenFormat) {
+  if (format === "raw") return token;
+  const url = getMcpEndpointUrl();
+  if (format === "curl") return `curl -H "Authorization: Bearer ${token}" ${url}`;
+  return JSON.stringify({
+    mcpServers: {
+      "dify-apps": { url, headers: { Authorization: `Bearer ${token}` } },
+    },
+  }, null, 2);
+}
+
+// Each mint mounts a fresh reveal. Dismissing it drops the snippet, the fallback
+// and any pending copy feedback together.
+function TokenReveal({ token, onDismiss }: { token: string; onDismiss: () => void }) {
+  const { t } = useI18n();
+  const { tokens, common } = t.settings;
+  const { formatSwitcher, copyGuard } = tokens;
+  const id = useId();
+  const [format, setFormat] = useState<TokenFormat>("raw");
+  const [hasCopiedOnce, setHasCopiedOnce] = useState(false);
+  const [showGuard, setShowGuard] = useState(false);
+  const [copiedFormat, setCopiedFormat] = useState<TokenFormat | null>(null);
+  const { copy, copyRefusedProps } = useCopyWithFallback();
+  const snippet = tokenSnippet(token, format);
+  const copied = copiedFormat === format;
+
+  useEffect(() => {
+    if (!copiedFormat) return;
+    const timer = setTimeout(() => setCopiedFormat(null), 1500);
+    return () => clearTimeout(timer);
+  }, [copiedFormat]);
+
+  const copySnippet = async () => {
+    setCopiedFormat(null);
+    if (await copy(snippet)) {
+      setHasCopiedOnce(true);
+      setCopiedFormat(format);
+      setShowGuard(false);
+    }
+  };
+
+  return (
+    <div className="mb-4 min-w-0 space-y-3 rounded-xl border border-primary/30 bg-primary/[0.04] p-4">
+      <div>
+        <p className="mb-1 text-sm font-medium text-foreground">{tokens.copyNow}</p>
+        <p className="text-xs text-muted-foreground">{tokens.onlyTime}</p>
+      </div>
+      <Tabs
+        idPrefix={id}
+        ariaLabel={formatSwitcher.label}
+        tabs={FORMATS.map(key => ({ key, label: formatSwitcher[key] }))}
+        value={format}
+        onChange={setFormat}
+        variant="pills"
+        size="sm"
+      />
+      {FORMATS.map(key => (
+        <div
+          key={key}
+          role="tabpanel"
+          id={`${id}-panel-${key}`}
+          aria-labelledby={`${id}-tab-${key}`}
+          hidden={format !== key}
+          tabIndex={0}
+          className="rounded-lg bg-muted px-3 py-2 focus-visible:ring-2 focus-visible:ring-ring/40"
+        >
+          {format === key && (
+            <pre dir="ltr" className="overflow-x-auto font-mono text-xs leading-relaxed whitespace-pre-wrap wrap-anywhere text-foreground">
+              <code>{snippet}</code>
+            </pre>
+          )}
+        </div>
+      ))}
+      {showGuard ? (
+        <WarningCallout
+          title={<span role="alert">{copyGuard.warning}</span>}
+          actions={
+            <>
+              <Button autoFocus type="button" size="sm" onClick={copySnippet}>
+                <UiIcon name="copy" />{copyGuard.copy}
+              </Button>
+              <Button type="button" size="sm" variant="ghost" className="h-auto whitespace-normal" onClick={onDismiss}>
+                {copyGuard.dismiss}
+              </Button>
+            </>
+          }
+        />
+      ) : (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" size="sm" onClick={copySnippet} aria-live="polite">
+            <UiIcon name={copied ? "check" : "copy"} />
+            {copied ? common.copied : common.copy}
+          </Button>
+          <Button type="button" size="sm" variant="ghost" onClick={() => hasCopiedOnce ? onDismiss() : setShowGuard(true)}>
+            {common.done}
+          </Button>
+        </div>
+      )}
+      <CopyRefusedModal {...copyRefusedProps} />
+    </div>
+  );
+}
+
+const DAY_MS = 86_400_000;
+
+function ExpiryBadge({ expiresAt, now }: { expiresAt: number | null; now: number }) {
+  const { t } = useI18n();
+  const labels = t.settings.tokens.expiryStatus;
+  const days = expiresAt === null ? null : Math.ceil((expiresAt - now) / DAY_MS);
+  const expired = days !== null && days <= 0;
+  const soon = days !== null && days > 0 && days <= 14;
+  return (
+    <span className={cn(
+      "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium",
+      expired ? "bg-danger-bg text-danger" : soon ? "bg-warning-bg text-warning" : "bg-muted text-muted-foreground",
+    )}>
+      {soon && <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-warning" />}
+      {days === null ? labels.never : expired ? labels.expired : interpolate(labels.expiresIn, { days })}
+    </span>
+  );
 }
 
 export function PersonalAccessTokens() {
@@ -80,7 +210,6 @@ export function PersonalAccessTokens() {
 
   // The one-time plaintext token, shown until dismissed.
   const [newToken, setNewToken] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
 
   const { selfHosted } = usePlatform();
   const availableTypes: ResourceType[] = grantableTypesForMode(selfHosted);
@@ -188,19 +317,11 @@ export function PersonalAccessTokens() {
     }
   };
 
-  const copyToken = async () => {
-    if (!newToken) return;
-    try {
-      await navigator.clipboard.writeText(newToken);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    } catch (diagnosticFailure) {
-      observeCaughtError(diagnosticFailure, "dashboard/app/(dashboard)/settings/_components/PersonalAccessTokens");
-      /* clipboard blocked — user can select manually */
-    }
-  };
-
-  const active = tokens.filter((t) => !t.revokedAt);
+  const now = Date.now();
+  const active = tokens
+    .filter(tok => !tok.revokedAt)
+    .map(tok => ({ tok, expiresAt: tok.expiresAt ? Date.parse(tok.expiresAt) : null }))
+    .sort((a, b) => (a.expiresAt ?? Number.MAX_SAFE_INTEGER) - (b.expiresAt ?? Number.MAX_SAFE_INTEGER));
 
   return (
     <SettingsSection
@@ -218,36 +339,10 @@ export function PersonalAccessTokens() {
         </div>
       </div>
 
-      {/* One-time reveal after create */}
-      {newToken && (
-        <div className="mb-4 rounded-xl border border-primary/30 bg-primary/[0.04] p-4">
-          <p className="text-sm font-medium text-foreground mb-1">{t.settings.tokens.copyNow}</p>
-          <p className="text-xs text-muted-foreground mb-3">
-            {t.settings.tokens.onlyTime}
-          </p>
-          <div className="flex items-center gap-2">
-            <code className="flex-1 min-w-0 truncate rounded-lg bg-muted px-3 py-2 font-mono text-xs text-foreground">
-              {newToken}
-            </code>
-            <button
-              onClick={copyToken}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-medium text-primary-foreground hover:bg-primary/90 transition-colors"
-            >
-              {copied ? <UiIcon name="check" className="size-3.5" /> : <UiIcon name="copy" className="size-3.5" />}
-              {copied ? t.settings.common.copied : t.settings.common.copy}
-            </button>
-          </div>
-          <button
-            onClick={() => setNewToken(null)}
-            className="mt-3 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
-          >
-            {t.settings.common.done}
-          </button>
-        </div>
-      )}
-
-      {/* Create form */}
-      {showForm ? (
+      {/* Finish this reveal before another mint can replace the one-time secret. */}
+      {newToken ? (
+        <TokenReveal token={newToken} onDismiss={() => setNewToken(null)} />
+      ) : showForm ? (
         <fieldset disabled={creating} className="mb-4 min-w-0 rounded-xl border border-border/50 p-4 space-y-3">
           <input
             type="text"
@@ -375,12 +470,13 @@ export function PersonalAccessTokens() {
         <p className="text-sm text-muted-foreground py-2">{t.settings.tokens.noActive}</p>
       ) : (
         <div className="divide-y divide-border/50">
-          {active.map((tok) => (
+          {active.map(({ tok, expiresAt }) => (
             <div key={tok.id} className="flex items-center gap-3 py-3">
               <UiIcon name="key" className="size-4 text-muted-foreground shrink-0" />
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <p className="text-sm font-medium text-foreground truncate">{tok.name}</p>
+                  <ExpiryBadge expiresAt={expiresAt} now={now} />
                   {tok.readOnly && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
                       <UiIcon name="shield-check" className="size-3" /> {t.settings.tokens.badgeReadOnly}
@@ -394,7 +490,10 @@ export function PersonalAccessTokens() {
                 </div>
                 <p className="text-xs text-muted-foreground font-mono">
                   {tok.tokenPrefix}…
-                  <span className="font-sans">{interpolate(t.settings.tokens.metaLine, { lastUsed: fmtDate(tok.lastUsedAt), expires: fmtDate(tok.expiresAt) })}</span>
+                  <span className="font-sans">{interpolate(
+                    tok.expiresAt ? t.settings.tokens.metaLine : t.settings.tokens.expiryStatus.lastUsedOnly,
+                    { lastUsed: fmtDate(tok.lastUsedAt), expires: fmtDate(tok.expiresAt) },
+                  )}</span>
                   {tok.useCount > 0 && (
                     <span className="font-sans">
                       {interpolate(

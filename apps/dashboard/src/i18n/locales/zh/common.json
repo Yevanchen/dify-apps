@@ -1,0 +1,8 @@
+{
+  "copyRefused": {
+    "title": "浏览器未允许复制",
+    "instructions": "按 Ctrl+C 或 ⌘C 复制已选中的文本。在触摸屏上，长按文本并选择“复制”。",
+    "text": "要复制的文本",
+    "close": "关闭"
+  }
+}

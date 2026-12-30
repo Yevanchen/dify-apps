@@ -12,7 +12,7 @@ export async function copyText(value: string): Promise<void> {
   document.body.appendChild(field);
   try {
     field.select();
-    if (!document.execCommand("copy")) throw new Error("Clipboard unavailable");
+    if (!document.execCommand?.("copy")) throw new Error("Clipboard unavailable");
   } finally {
     field.remove();
     if (previous instanceof HTMLElement) previous.focus({ preventScroll: true });

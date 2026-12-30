@@ -428,6 +428,23 @@
     "explainer4": "jetonu yalnızca seçtiğiniz kaynaklarla sınırlar — kendi rolünüz daha geniş olsa bile. Dar kapsamlı bir MCP jetonu için idealdir.",
     "copyNow": "Yeni jetonunuzu şimdi kopyalayın",
     "onlyTime": "Bu, jetonun gösterileceği tek zamandır. Güvenli bir yerde saklayın.",
+    "formatSwitcher": {
+      "label": "Jeton biçimi",
+      "raw": "Ham jeton",
+      "mcp": "MCP için JSON",
+      "curl": "cURL üst bilgisi"
+    },
+    "copyGuard": {
+      "warning": "Bu jetonu henüz kopyalamadınız. Kapattıktan sonra tekrar görüntüleyemezsiniz.",
+      "copy": "Jetonu kopyala",
+      "dismiss": "Kopyalamadan kapat"
+    },
+    "expiryStatus": {
+      "expired": "Süresi doldu",
+      "expiresIn": "{days} gün içinde süresi dolacak",
+      "never": "Süresi dolmaz",
+      "lastUsedOnly": " · son kullanım: {lastUsed}"
+    },
     "namePlaceholder": "Jeton adı (örn. MCP istemcisi)",
     "readOnly": "Salt okunur",
     "limitToResources": "Belirli kaynaklarla sınırla",

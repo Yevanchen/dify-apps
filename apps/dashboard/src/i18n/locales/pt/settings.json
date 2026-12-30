@@ -389,6 +389,23 @@
     "explainer4": "restringe o escopo de um token exatamente ao que você escolher — até abaixo do seu próprio perfil. Ideal para um token MCP restrito.",
     "copyNow": "Copie seu novo token agora",
     "onlyTime": "Esta é a única vez que ele é exibido. Guarde-o em um local seguro.",
+    "formatSwitcher": {
+      "label": "Formato do token",
+      "raw": "Apenas o token",
+      "mcp": "JSON do MCP",
+      "curl": "Cabeçalho cURL"
+    },
+    "copyGuard": {
+      "warning": "Você ainda não copiou este token. Depois de fechar, não poderá vê-lo novamente.",
+      "copy": "Copiar token",
+      "dismiss": "Fechar sem copiar"
+    },
+    "expiryStatus": {
+      "expired": "Expirado",
+      "expiresIn": "Expira em {days} d",
+      "never": "Nunca expira",
+      "lastUsedOnly": " · usado pela última vez {lastUsed}"
+    },
     "namePlaceholder": "Nome do token (ex. cliente MCP)",
     "readOnly": "Somente leitura",
     "limitToResources": "Limitar a recursos específicos",
