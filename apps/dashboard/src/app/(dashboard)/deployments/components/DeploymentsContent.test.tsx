@@ -7,7 +7,9 @@ import { baseDictionary } from "@/i18n";
 import { DeploymentsContent } from "./DeploymentsContent";
 import { CloudResourceContext } from "@/context/CloudResourceContext";
 
-const h = vi.hoisted(() => ({ project: vi.fn(), all: vi.fn() }));
+const h = vi.hoisted(() => ({
+  project: vi.fn(), all: vi.fn(), promote: vi.fn(), plan: vi.fn(), rollback: vi.fn(), info: vi.fn(),
+}));
 const navigationListeners = new Set<() => void>();
 vi.mock("next/navigation", () => ({
   usePathname: () => window.location.pathname,
@@ -18,8 +20,8 @@ vi.mock("next/navigation", () => ({
   )),
 }));
 vi.mock("@/lib/api", () => ({
-  projectsApi: { getDeployments: h.project },
-  deployApi: { getAll: h.all },
+  projectsApi: { getDeployments: h.project, promote: h.promote, getInfo: h.info },
+  deployApi: { getAll: h.all, restorePlan: h.plan, rollback: h.rollback },
   getApiErrorMessage: (err: Error) => err.message,
 }));
 vi.mock("@/components/i18n-provider", () => ({
@@ -45,6 +47,7 @@ function pageResponse(page = 1, total = 45, projectId = "project") {
 let root: Root;
 let container: HTMLDivElement;
 beforeEach(() => {
+  vi.clearAllMocks();
   window.history.replaceState(null, "", "/deployments");
   const replace = window.history.replaceState.bind(window.history);
   vi.spyOn(window.history, "replaceState").mockImplementation((data, unused, url) => {
@@ -106,22 +109,90 @@ it("offers Promote in global history only for ready rows with a preview project 
   expect(promotedRows).toEqual(["/build/dep-project-4", "/build/dep-project-3"]);
 });
 
-it("hides Promote for ready preview deployments without a commit SHA", async () => {
-  const page = pageResponse(1, 2);
+it("blocks promotion with a visible explanation for folder previews without a commit", async () => {
+  const page = pageResponse(1, 3);
   h.project.mockResolvedValueOnce({
     ...page,
     data: [
       { ...page.data[0], environment: "preview", commitSha: "" },
-      { ...page.data[1], environment: "preview", commitSha: "abc1234567890" },
+      { ...page.data[1], environment: "preview", commitSha: "  " },
+      { ...page.data[2], environment: "preview", commitSha: "abc1234567890" },
     ],
   });
   await act(async () => root.render(
     <DeploymentsContent projectId="project" projectEnvironmentType="preview" hideHeader hideSidebar />,
   ));
-  const promotedRows = [...container.querySelectorAll("button")]
-    .filter(node => node.textContent === baseDictionary.dashboard.controlPlane.promote.action)
-    .map(node => node.closest(".group")?.querySelector('a[href^="/build/"]')?.getAttribute("href"));
-  expect(promotedRows).toEqual(["/build/dep-project-1"]);
+  const actions = [...container.querySelectorAll("button")]
+    .filter(node => node.textContent === baseDictionary.dashboard.controlPlane.promote.action);
+  expect(actions.map(node => node.disabled)).toEqual([true, true, false]);
+  for (const blocked of actions.slice(0, 2)) {
+    expect(blocked.nextElementSibling?.textContent).toBe("Requires a Git commit to promote");
+    expect(blocked.getAttribute("aria-describedby")).toBe(blocked.nextElementSibling?.id);
+    blocked.click();
+  }
+  expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+  expect(h.promote).not.toHaveBeenCalled();
+});
+
+it("promotes exactly the selected ready preview after a newer preview was rolled back", async () => {
+  const page = pageResponse(1, 2);
+  const selected = page.data[1].id;
+  h.project.mockResolvedValueOnce({ ...page, data: page.data.map(row => ({
+    ...row, environment: "preview", isActive: row.id === selected,
+  })) });
+  h.promote.mockResolvedValueOnce({ data: {
+    project_id: "prod", deployment_id: "new-prod", sourceDeploymentId: selected, environment: "production",
+  } });
+  await render();
+  const label = baseDictionary.dashboard.controlPlane.promote.action;
+  const row = container.querySelector(`a[href="/build/${selected}"]`)!.closest(".group")!;
+  const action = [...row.querySelectorAll("button")].find(node => node.textContent === label)!;
+  await act(async () => action.click());
+  const dialog = document.querySelector('[role="alertdialog"]')!;
+  expect(dialog.textContent).toContain(selected);
+  const confirm = [...dialog.querySelectorAll("button")].find(node => node.textContent === label)!;
+  await act(async () => confirm.click());
+  expect(h.promote).toHaveBeenCalledExactlyOnceWith("project", { deploymentId: selected });
+  expect(container.querySelector('a[href="/build/new-prod"]')).not.toBeNull();
+});
+
+it("compares the rollback target with the running release from both menu and confirmation", async () => {
+  h.project.mockResolvedValueOnce(pageResponse(1, 2));
+  h.plan.mockResolvedValueOnce({ data: { mode: "rebuild", rebuildServices: [] } });
+  await render();
+  const menu = container.querySelectorAll('[data-icon="more-vertical"]')[1].closest("button")!;
+  await act(async () => menu.click());
+  const href = "/projects/project/deployments?tab=config&from=dep-project-1&to=dep-project-2";
+  expect(container.querySelector(`a[href="${href}"]`)?.textContent).toBe("Compare with running");
+  await click(baseDictionary.deployments.menu.rollback);
+  expect(h.plan).toHaveBeenCalledWith("dep-project-1");
+  expect(document.querySelector(`[data-modal-surface] a[href="${href}"]`)?.textContent).toBe("Compare with running");
+  expect(h.rollback).not.toHaveBeenCalled();
+});
+
+it("resolves the active release only on menu open when it is off the current history page", async () => {
+  h.all.mockResolvedValueOnce({ ...pageResponse(1, 1), data: [{ ...pageResponse(1, 1).data[0], isActive: false }] });
+  h.info.mockResolvedValueOnce({ data: { project: { id: "project", activeDeploymentId: "off-page" } } });
+  await act(async () => root.render(<DeploymentsContent hideHeader hideSidebar />));
+  expect(h.info).not.toHaveBeenCalled();
+  await act(async () => container.querySelector('[data-icon="more-vertical"]')!.closest("button")!.click());
+  expect(h.info).toHaveBeenCalledExactlyOnceWith("project");
+  expect(container.querySelector('a[href$="from=dep-project-1&to=off-page"]')?.textContent).toBe("Compare with running");
+});
+
+it("keeps the comparison when the running release resolves after opening the rollback dialog", async () => {
+  const page = pageResponse(1, 1);
+  h.all.mockResolvedValueOnce({ ...page, data: [{ ...page.data[0], isActive: false }] });
+  let resolveInfo!: (result: unknown) => void;
+  h.info.mockReturnValueOnce(new Promise(resolve => { resolveInfo = resolve; }));
+  h.plan.mockResolvedValueOnce({ data: { mode: "rebuild", rebuildServices: [] } });
+  await act(async () => root.render(<DeploymentsContent hideHeader hideSidebar />));
+  await act(async () => container.querySelector('[data-icon="more-vertical"]')!.closest("button")!.click());
+  await click(baseDictionary.deployments.menu.rollback);
+  await act(async () => resolveInfo({ data: { project: { id: "project", activeDeploymentId: "late" } } }));
+  expect(document.querySelector('[data-modal-surface] a')?.getAttribute("href"))
+    .toBe("/projects/project/deployments?tab=config&from=dep-project-1&to=late");
+  expect(h.rollback).not.toHaveBeenCalled();
 });
 
 it("opens the actual build from the deployment row and arrow, respecting modifiers and selection", async () => {

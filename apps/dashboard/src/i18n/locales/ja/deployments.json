@@ -1,4 +1,40 @@
 {
+  "agentReceipt": {
+    "title": "最近の変更",
+    "via": "{source} 経由",
+    "viewDiff": "差分を表示",
+    "auditLog": "監査ログ",
+    "project": "プロジェクトを更新",
+    "service": "サービスを変更",
+    "environment": "環境変数を変更",
+    "deployment": "デプロイを更新",
+    "promote": "プレビューを本番に昇格",
+    "rollback": "ロールバックをリクエスト",
+    "unavailable": "最近の変更を読み込めませんでした。"
+  },
+  "configDiffSummary": {
+    "lines": "+{added} / -{removed} 行",
+    "changedKeys": "変更されたキー：{keys}",
+    "redacted": "非表示",
+    "compareRunning": "稼働中のバージョンと比較"
+  },
+  "pendingRestart": {
+    "badge": "再起動が必要 · 環境変数の変更 {count} 件が未反映",
+    "one": "再起動が必要 · 環境変数の変更 1 件が未反映"
+  },
+  "changeCorrelation": {
+    "title": "エラー発生直前の変更",
+    "before": "エラー発生の {minutes} 分前に{change}",
+    "compare": "差分を比較"
+  },
+  "trustStrip": {
+    "deploy": "デプロイ",
+    "review": "差分を確認",
+    "rollback": "ロールバック"
+  },
+  "promoteGuard": {
+    "requiresCommit": "昇格するには Git コミットが必要です"
+  },
   "time": {
     "secondsAgo": "{n}秒前",
     "minutesAgo": "{n}分前",

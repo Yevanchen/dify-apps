@@ -98,6 +98,15 @@ export function CliMcpQuickConnect() {
         <div className="h-9 animate-pulse rounded-lg bg-muted" />
       )}
       <p className="mt-1.5 text-xs text-muted-foreground">{cp.mcpHint}</p>
+      <ol className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+        {[t.deployments.trustStrip.deploy, t.deployments.trustStrip.review, t.deployments.trustStrip.rollback]
+          .map((step, index) => (
+            <li key={step} className="inline-flex items-center gap-2">
+              {index > 0 && <UiIcon aria-hidden name="arrow-right" className="size-3 rtl:rotate-180" />}
+              {step}
+            </li>
+          ))}
+      </ol>
 
       <Link
         href="/settings?tab=mcp"

@@ -27,11 +27,13 @@ import {
   serviceEnvironmentChanges,
 } from "@/lib/service-environment-editor";
 import { SharedEnvironmentReview } from "./SharedEnvironmentReview";
+import { PendingRestartBadge } from "../Deployments";
 
 type Props = {
   projectId: string;
   service: Service;
   applying: boolean;
+  pendingCount?: number;
   operationBusy: boolean;
   onApply?: () => Promise<void>;
   managed?: boolean;
@@ -47,6 +49,7 @@ export function ServiceEnvironmentPanel({
   projectId,
   service,
   applying,
+  pendingCount,
   operationBusy,
   onApply,
   managed,
@@ -278,6 +281,10 @@ export function ServiceEnvironmentPanel({
   const changedKeys = (state?.changedKeys ?? []).filter(
     (key) => !state?.recoverableKeys.includes(key),
   );
+  // Live inspection is more precise than timestamps: it also sees deletions,
+  // overrides and values that were changed back to the running configuration.
+  const restartCount = state?.status === "pending" ? state.changedKeys.length
+    : state?.status === "synced" || state?.status === "not-deployed" ? 0 : pendingCount ?? 0;
   const secrets = state && <ExternalSecretEditor projectId={projectId} environment={state.environment} serviceId={service.id}
     rows={state.variables.map(row => ({ ...row, id: row.sourceId }))} disabled={busy || dirty} onSaved={load} />;
 
@@ -288,6 +295,7 @@ export function ServiceEnvironmentPanel({
         description={labels.description}
         actions={
           <>
+            {!loading && !error && service.enabled && <PendingRestartBadge count={restartCount} />}
             {managed && !embedded && dirty && !pendingText && (
               <Button size="sm" variant="ghost" disabled={busy} onClick={() => setRows(baseline)}>
                 Discard changes

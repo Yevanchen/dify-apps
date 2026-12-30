@@ -26,6 +26,7 @@ interface DeploymentsContentProps {
   projectId?: string;
   projectName?: string;
   projectEnvironmentType?: string;
+  activeDeploymentId?: string | null;
   hideHeader?: boolean;
   hideSidebar?: boolean;
   /** Catalog-app template id — rows show the app logo instead of the stack icon. */
@@ -46,6 +47,7 @@ const DeploymentHistory: React.FC<DeploymentsContentProps> = ({
   projectId,
   projectName,
   projectEnvironmentType,
+  activeDeploymentId,
   hideHeader = false,
   hideSidebar = false,
   appTemplateId,
@@ -100,7 +102,14 @@ const DeploymentHistory: React.FC<DeploymentsContentProps> = ({
         projectId,
         projectName: projectName ?? row.projectName,
       } : row));
-      setDeployments(mapped);
+      const running = new Map<string, string>();
+      if (projectId && activeDeploymentId) running.set(projectId, activeDeploymentId);
+      for (const row of mapped) {
+        if (row.isActive && row.projectId) running.set(row.projectId, row.id);
+      }
+      setDeployments(mapped.map(row => ({
+        ...row, activeDeploymentId: row.projectId ? running.get(row.projectId) : undefined,
+      })));
       setTotal(res.total);
       setSummary(res.summary ?? null);
       if (!isProject) {
@@ -126,7 +135,7 @@ const DeploymentHistory: React.FC<DeploymentsContentProps> = ({
       }
     });
     return () => controller.abort();
-  }, [monitoring, days, projectId, projectName, projectEnvironmentType, isProject, page, filter, searchQuery, selectedProjectId, revision, t.deployments.loadFailed, setQuery]);
+  }, [monitoring, days, projectId, projectName, projectEnvironmentType, activeDeploymentId, isProject, page, filter, searchQuery, selectedProjectId, revision, t.deployments.loadFailed, setQuery]);
 
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
 

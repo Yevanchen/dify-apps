@@ -11,6 +11,8 @@ import { generateId } from "@repo/core";
 import type { Database } from "../client";
 import { auditEvent } from "../schema/audit-event";
 import { user } from "../schema/auth";
+import { deployment } from "../schema/deployment";
+import { service } from "../schema/service";
 
 export type AuditEvent = typeof auditEvent.$inferSelect;
 export type NewAuditEvent = typeof auditEvent.$inferInsert;
@@ -57,6 +59,8 @@ export interface AuditEventFilters {
   actorUserId?: string;
   resourceType?: string;
   resourceId?: string;
+  /** Internal scope for project history, applied before pagination. */
+  projectId?: string;
   /** Call surface: "dashboard" | "mcp" | "cli" | "api" | "webhook" | "system". */
   source?: string;
   /** One client of that surface — `oauth:<clientId>` / `pat:<tokenId>`. The
@@ -84,6 +88,18 @@ export function createAuditEventRepo(db: Database, settings?: AuditRecordingSwit
     if (f?.actorUserId) filters.push(eq(auditEvent.actorUserId, f.actorUserId));
     if (f?.resourceType) filters.push(eq(auditEvent.resourceType, f.resourceType));
     if (f?.resourceId) filters.push(eq(auditEvent.resourceId, f.resourceId));
+    if (f?.projectId) {
+      // Trust the resource owner, never a project id found inside an audit payload.
+      filters.push(or(
+        and(eq(auditEvent.resourceType, "project"), eq(auditEvent.resourceId, f.projectId)),
+        and(eq(auditEvent.resourceType, "deployment"), inArray(auditEvent.resourceId,
+          db.select({ id: deployment.id }).from(deployment).where(and(
+            eq(deployment.projectId, f.projectId), eq(deployment.organizationId, organizationId),
+          )))),
+        and(eq(auditEvent.resourceType, "service"), inArray(auditEvent.resourceId,
+          db.select({ id: service.id }).from(service).where(eq(service.projectId, f.projectId)))),
+      )!);
+    }
     if (f?.source) filters.push(eq(auditEvent.source, f.source));
     if (f?.sourceClientId) filters.push(eq(auditEvent.sourceClientId, f.sourceClientId));
     if (f?.from) filters.push(gte(auditEvent.createdAt, f.from));

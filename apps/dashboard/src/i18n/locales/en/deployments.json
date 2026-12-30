@@ -1,4 +1,40 @@
 {
+  "agentReceipt": {
+    "title": "Recent changes",
+    "via": "via {source}",
+    "viewDiff": "View diff",
+    "auditLog": "Audit log",
+    "project": "Project updated",
+    "service": "Service changed",
+    "environment": "Env var changed",
+    "deployment": "Deployment updated",
+    "promote": "Preview promoted",
+    "rollback": "Rollback requested",
+    "unavailable": "Could not load recent changes."
+  },
+  "configDiffSummary": {
+    "lines": "+{added} / -{removed} lines",
+    "changedKeys": "changed keys: {keys}",
+    "redacted": "redacted",
+    "compareRunning": "Compare with running"
+  },
+  "pendingRestart": {
+    "badge": "Restart needed · {count} env changes pending",
+    "one": "Restart needed · 1 env change pending"
+  },
+  "changeCorrelation": {
+    "title": "Changed just before errors",
+    "before": "{change} {minutes}m before errors started",
+    "compare": "Compare diff"
+  },
+  "trustStrip": {
+    "deploy": "Deploy",
+    "review": "Review diff",
+    "rollback": "Roll back"
+  },
+  "promoteGuard": {
+    "requiresCommit": "Requires a Git commit to promote"
+  },
   "loadFailed": "Could not load deployments.",
   "retry": "Try again",
   "pagination": {

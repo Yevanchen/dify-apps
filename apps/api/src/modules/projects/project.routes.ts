@@ -1172,6 +1172,14 @@ r.post(
 );
 
 /* ─── Deployments ──────────────────────────────────────────────────────── */
+r.get(
+  "/:id/runtime-insights",
+  {
+    tag: "project:read",
+    mcpExcluded: "Dashboard summary. Use project incidents, deployment history and the audit feed for MCP.",
+  },
+  ctrl.runtimeInsights,
+);
 r.post(
   "/:id/promote",
   {

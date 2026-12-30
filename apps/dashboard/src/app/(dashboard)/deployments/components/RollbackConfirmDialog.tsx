@@ -3,16 +3,45 @@
 import { Icon as UiIcon } from "@repo/ui/icons";
 
 import React from "react";
+import Link from "next/link";
 import { Modal } from "@/components/ui/Modal";
 import { useI18n, interpolate } from "@/components/i18n-provider";
+import { restoreModeCopy } from "./restore-ui";
 import type { RestorePlanUI } from "@/lib/api";
 
-interface RollbackConfirmDialogProps {
+interface ComparisonTarget {
+  projectId?: string;
+  targetDeploymentId?: string;
+  activeDeploymentId?: string | null;
+}
+
+export function configDiffHref(projectId: string, from?: string, to?: string) {
+  const params = new URLSearchParams({ tab: "config" });
+  if (from && from !== to) params.set("from", from);
+  if (to) params.set("to", to);
+  return `/projects/${encodeURIComponent(projectId)}/deployments?${params}`;
+}
+
+export function CompareRunningLink({ projectId, targetDeploymentId, activeDeploymentId, className, onClick }:
+  ComparisonTarget & { className?: string; onClick?: () => void }) {
+  const { t } = useI18n();
+  if (!projectId || !targetDeploymentId || !activeDeploymentId || activeDeploymentId === targetDeploymentId) return null;
+  return (
+    <Link href={configDiffHref(projectId, targetDeploymentId, activeDeploymentId)}
+      className={className ?? "inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"}
+      onClick={onClick}>
+      <UiIcon name="git-branch" className="size-4 shrink-0" />
+      {t.deployments.configDiffSummary.compareRunning}
+    </Link>
+  );
+}
+
+interface RollbackConfirmDialogProps extends ComparisonTarget {
   isOpen: boolean;
   /** Null while the plan is still loading, or when the API couldn't answer. */
   plan: RestorePlanUI | null;
   /** Resolved mode line ("instant" / "rebuild" / "mostly instant"). */
-  modeLine: string;
+  modeLine?: string;
   busy?: boolean;
   onConfirm: () => void;
   onClose: () => void;
@@ -30,16 +59,33 @@ interface RollbackConfirmDialogProps {
 export const RollbackConfirmDialog: React.FC<RollbackConfirmDialogProps> = ({
   isOpen,
   plan,
-  modeLine,
+  modeLine: providedModeLine,
   busy,
   onConfirm,
   onClose,
+  projectId,
+  targetDeploymentId,
+  activeDeploymentId,
 }) => {
   const { t } = useI18n();
   const c = t.deployments.rollbackConfirm;
   const env = plan?.env;
   const untouched = plan?.untouchedServices ?? [];
   const ineligible = plan?.mode === "ineligible";
+
+  const mode = restoreModeCopy(plan);
+  const modeLine = providedModeLine ?? (
+    mode === "rebuild"
+      ? t.deployments.menu.rollbackModeRebuild
+      : mode === "reacquire-image"
+        ? t.deployments.menu.rollbackModeReacquireImage
+        : mode === "mixed"
+          ? interpolate(t.deployments.menu.rollbackModeMixed, {
+              count: String(plan?.rebuildServices.length ?? 0),
+            })
+          : mode === "instant"
+            ? t.deployments.menu.rollbackModeInstant
+            : "");
 
   const directionLabel = (direction: string): string => {
     if (direction === "frozen-wins") return c.dirFrozenWins;
@@ -58,6 +104,8 @@ export const RollbackConfirmDialog: React.FC<RollbackConfirmDialogProps> = ({
             <h2 className="text-lg font-semibold text-foreground">{c.title}</h2>
             {modeLine && <p className="text-sm text-muted-foreground">{modeLine}</p>}
             <p className="text-sm text-muted-foreground">{c.dataUnchanged}</p>
+            <CompareRunningLink projectId={projectId} targetDeploymentId={targetDeploymentId}
+              activeDeploymentId={activeDeploymentId} onClick={onClose} />
           </div>
         </div>
 

@@ -80,6 +80,40 @@ export type PromoteDeploymentResult = Static<typeof DeploymentReleaseSchemas.pro
 export type ConfigDiffInput = Static<typeof DeploymentReleaseSchemas.configDiff.input>;
 export type ConfigDiffResult = Static<typeof DeploymentReleaseSchemas.configDiff.output>;
 
+/** Dashboard projection only. Never include audit payloads, log excerpts or variable values. */
+export interface ProjectChangeReceipt {
+  id: string;
+  summary: "project" | "service" | "environment" | "deployment" | "promote" | "rollback";
+  resourceId: string;
+  deploymentId?: string;
+  source: "dashboard" | "mcp" | "cli" | "api" | "webhook" | "system" | null;
+  sourceClientId: string | null;
+  sourceClientName: string | null;
+  createdAt: string;
+}
+
+export interface ProjectRuntimeInsights {
+  activeDeploymentId: string | null;
+  environment: string;
+  pendingRestart: boolean;
+  pendingCount: number;
+  latestEnvUpdatedAt: string | null;
+  activeDeployedAt: string | null;
+  services: {
+    serviceId: string;
+    serviceName: string;
+    pendingRestart: boolean;
+    pendingCount: number;
+  }[];
+  recentChanges: ProjectChangeReceipt[];
+  recentChangeCorrelation: (ProjectChangeReceipt & {
+    minutesBefore: number;
+    previousDeploymentId?: string;
+    /** A candidate for restore review. The restore plan decides actual availability. */
+    rollbackEligible: boolean;
+  }) | null;
+}
+
 /**
  * Keep the HTTP compatibility behavior of ignoring unknown fields. Construct a
  * fresh allowlist BEFORE any await: private pipeline flags and later mutations

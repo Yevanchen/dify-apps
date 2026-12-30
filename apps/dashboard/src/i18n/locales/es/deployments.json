@@ -1,4 +1,40 @@
 {
+  "agentReceipt": {
+    "title": "Cambios recientes",
+    "via": "mediante {source}",
+    "viewDiff": "Ver diferencias",
+    "auditLog": "Registro de auditoría",
+    "project": "Proyecto actualizado",
+    "service": "Servicio modificado",
+    "environment": "Variable de entorno modificada",
+    "deployment": "Despliegue actualizado",
+    "promote": "Vista previa promovida",
+    "rollback": "Reversión solicitada",
+    "unavailable": "No se pudieron cargar los cambios recientes."
+  },
+  "configDiffSummary": {
+    "lines": "+{added} / -{removed} líneas",
+    "changedKeys": "claves modificadas: {keys}",
+    "redacted": "oculto",
+    "compareRunning": "Comparar con la versión en ejecución"
+  },
+  "pendingRestart": {
+    "badge": "Reinicio necesario · {count} cambios de entorno pendientes",
+    "one": "Reinicio necesario · 1 cambio de entorno pendiente"
+  },
+  "changeCorrelation": {
+    "title": "Cambio justo antes de los errores",
+    "before": "{change} {minutes} min antes del primer error",
+    "compare": "Comparar cambios"
+  },
+  "trustStrip": {
+    "deploy": "Desplegar",
+    "review": "Revisar diferencias",
+    "rollback": "Revertir"
+  },
+  "promoteGuard": {
+    "requiresCommit": "Se requiere un commit de Git para promover la vista previa"
+  },
   "time": {
     "secondsAgo": "hace {n}s",
     "minutesAgo": "hace {n}min",

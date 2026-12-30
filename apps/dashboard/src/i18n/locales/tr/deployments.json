@@ -1,4 +1,40 @@
 {
+  "agentReceipt": {
+    "title": "Son değişiklikler",
+    "via": "{source} üzerinden",
+    "viewDiff": "Farkı görüntüle",
+    "auditLog": "Denetim günlüğü",
+    "project": "Proje güncellendi",
+    "service": "Servis değiştirildi",
+    "environment": "Ortam değişkeni değiştirildi",
+    "deployment": "Dağıtım güncellendi",
+    "promote": "Önizleme üretime alındı",
+    "rollback": "Geri alma istendi",
+    "unavailable": "Son değişiklikler yüklenemedi."
+  },
+  "configDiffSummary": {
+    "lines": "+{added} / -{removed} satır",
+    "changedKeys": "değişen anahtarlar: {keys}",
+    "redacted": "gizlendi",
+    "compareRunning": "Çalışan sürümle karşılaştır"
+  },
+  "pendingRestart": {
+    "badge": "Yeniden başlatma gerekli · {count} ortam değişikliği bekliyor",
+    "one": "Yeniden başlatma gerekli · 1 ortam değişikliği bekliyor"
+  },
+  "changeCorrelation": {
+    "title": "Hatalardan hemen önceki değişiklik",
+    "before": "İlk hatadan {minutes} dk önce {change}",
+    "compare": "Farkları karşılaştır"
+  },
+  "trustStrip": {
+    "deploy": "Dağıt",
+    "review": "Farkları incele",
+    "rollback": "Geri al"
+  },
+  "promoteGuard": {
+    "requiresCommit": "Üretime almak için bir Git commit’i gerekli"
+  },
   "time": {
     "secondsAgo": "{n}sn önce",
     "minutesAgo": "{n}dk önce",

@@ -20,6 +20,9 @@ it("shows the commit-and-push deploy reminder visibly in the quick connect card"
       );
     });
     expect(host.textContent).toContain(baseDictionary.dashboard.controlPlane.emptyStepDeploy);
+    expect([...host.querySelectorAll("ol li")].map(step => step.textContent)).toEqual([
+      "Deploy", "Review diff", "Roll back",
+    ]);
   } finally {
     await act(async () => root.unmount());
     host.remove();

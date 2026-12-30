@@ -1,4 +1,40 @@
 {
+  "agentReceipt": {
+    "title": "Letzte Änderungen",
+    "via": "über {source}",
+    "viewDiff": "Diff ansehen",
+    "auditLog": "Audit-Protokoll",
+    "project": "Projekt aktualisiert",
+    "service": "Dienst geändert",
+    "environment": "Umgebungsvariable geändert",
+    "deployment": "Deployment aktualisiert",
+    "promote": "Vorschau in Produktion übernommen",
+    "rollback": "Rollback angefordert",
+    "unavailable": "Letzte Änderungen konnten nicht geladen werden."
+  },
+  "configDiffSummary": {
+    "lines": "+{added} / -{removed} Zeilen",
+    "changedKeys": "geänderte Schlüssel: {keys}",
+    "redacted": "ausgeblendet",
+    "compareRunning": "Mit laufender Version vergleichen"
+  },
+  "pendingRestart": {
+    "badge": "Neustart nötig · {count} ausstehende Umgebungsänderungen",
+    "one": "Neustart nötig · 1 ausstehende Umgebungsänderung"
+  },
+  "changeCorrelation": {
+    "title": "Änderung kurz vor den Fehlern",
+    "before": "{change} · {minutes} Min. vor dem ersten Fehler",
+    "compare": "Änderungen vergleichen"
+  },
+  "trustStrip": {
+    "deploy": "Bereitstellen",
+    "review": "Diff prüfen",
+    "rollback": "Zurücksetzen"
+  },
+  "promoteGuard": {
+    "requiresCommit": "Für die Übernahme ist ein Git-Commit erforderlich"
+  },
   "time": {
     "secondsAgo": "vor {n} s",
     "minutesAgo": "vor {n} min",
