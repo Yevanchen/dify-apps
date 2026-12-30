@@ -12,6 +12,7 @@
     "reload": "Reload file",
     "cancel": "Cancel",
     "empty": "This folder is empty.",
+    "uploadHint": "Use {upload} above to add files (up to {limit} MiB)",
     "select": "Select a file to view or edit it.",
     "link": "Symbolic links cannot be opened here.",
     "partial": "Only the first 10,000 entries are shown.",
@@ -39,6 +40,12 @@
     "countUnknown": "The full file count and size could not be read. Review the folder before deleting it.",
     "irreversible": "This action cannot be undone.",
     "deleteError": "Deletion did not finish. Refresh the folder to see what remains."
+  },
+  "topology": {
+    "changeOne": "{count} pending change",
+    "changeOther": "{count} pending changes",
+    "discard": "Discard",
+    "reviewApply": "Review & apply"
   },
   "list": {
     "loading": "Loading...",

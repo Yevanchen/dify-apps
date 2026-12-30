@@ -135,6 +135,36 @@ async function editMount(n: number, side: "host" | "service", value: string) {
 }
 
 describe("service overview and volumes", () => {
+  it("copies the full resolved public URL and keeps Open in the More menu", async () => {
+    const write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+    await render();
+    const url = "https://api.example.com";
+    const row = host.querySelectorAll(`code[title="${url}"]`);
+    expect(row).toHaveLength(1);
+    expect(row[0].textContent).toBe(url);
+    expect(row[0].classList.contains("truncate")).toBe(true);
+    await click(copy.networking.copyPublicUrl);
+    expect(write).toHaveBeenCalledExactlyOnceWith(url);
+    expect(mocks.toast).toHaveBeenCalledWith(baseDictionary.projects.connections.copied, "success");
+    expect(window.open).not.toHaveBeenCalled();
+    await click(baseDictionary.projects.card.more);
+    await click(baseDictionary.projects.connections.openShort);
+    expect(window.open).toHaveBeenCalledExactlyOnceWith(url, "_blank", "noopener,noreferrer");
+  });
+
+  it("reports a failed URL copy without claiming success", async () => {
+    vi.spyOn(navigator.clipboard, "writeText").mockRejectedValueOnce(new Error("Clipboard unavailable"));
+    await render();
+    await click(copy.networking.copyPublicUrl);
+    expect(mocks.toast).toHaveBeenCalledExactlyOnceWith(copy.networking.copyFailed, "error");
+  });
+
+  it.each([{ exposed: false }, { customDomain: null }, { domainType: "free" }] as const)("omits the public URL without a route (%j)", async (overrides) => {
+    await render("overview", { service: { ...service, ...overrides } });
+    expect(host.querySelector('code[title^="https://"]')).toBeNull();
+    expect(host.querySelector(`button[aria-label="${copy.networking.copyPublicUrl}"]`)).toBeNull();
+  });
+
   it("opens a private service's TCP port through its live container IP without publishing it", async () => {
     mocks.deployMode = "desktop";
     let started!: (value: { url: string }) => void;

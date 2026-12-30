@@ -91,7 +91,7 @@ export default function ProjectTopology({
   onPendingChange: (pending: boolean) => void;
 }) {
   const { id, projectData, servicesData, refreshServices } = useProjectSettings();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { selfHosted } = usePlatform();
   const project: TopologyProject = projectData;
   const router = useRouter();
@@ -147,6 +147,10 @@ export default function ProjectTopology({
   );
   const busy = applying || lifecycleBusy || deploymentBusy || !!activeMigration;
   const hasSavedChanges = changes.some((change) => change.saved);
+  const stagedServices = changes.flatMap((change) =>
+    change.kind === "create-service" && !change.saved ? [change.input.name] : [],
+  );
+  const pendingCopy = t.projects.topology;
 
   useEffect(() => {
     onPendingChange(changes.length > 0 || applying);
@@ -905,12 +909,21 @@ export default function ProjectTopology({
             )}
           {changes.length > 0 ? (
             <div
-              className="topology-pending absolute bottom-4 end-4 z-30 flex items-center gap-3 rounded-2xl border border-primary/25 bg-card p-2.5"
+              className="topology-pending absolute bottom-4 end-4 z-30 flex max-w-[calc(100%-2rem)] flex-wrap items-center gap-3 rounded-2xl border border-primary/25 bg-card p-2.5"
               inert={inspectorOpen}
             >
-              <span className="ms-1 flex items-center gap-2 text-xs">
-                <span className="size-2 rounded-full bg-warning" />
-                {changes.length} pending change{changes.length === 1 ? "" : "s"}
+              <span className="ms-1 flex min-w-0 items-center gap-2 text-xs" role="status">
+                <span className="size-2 shrink-0 rounded-full bg-warning" aria-hidden="true" />
+                <span className="shrink-0">
+                  {interpolate(changes.length === 1 ? pendingCopy.changeOne : pendingCopy.changeOther, {
+                    count: changes.length.toLocaleString(locale),
+                  })}
+                </span>
+                {stagedServices.length === 1 && (
+                  <span className="max-w-40 truncate font-medium" title={stagedServices[0]}>
+                    {"· "}<bdi translate="no">{stagedServices[0]}</bdi>
+                  </span>
+                )}
               </span>
               <Button
                 variant="ghost"
@@ -921,11 +934,11 @@ export default function ProjectTopology({
                   select(null);
                 }}
               >
-                Discard
+                {pendingCopy.discard}
               </Button>
               <Button size="sm" disabled={busy || issues.length > 0} onClick={() => review()}>
                 <UiIcon name="check" />
-                Review & apply
+                {pendingCopy.reviewApply}
               </Button>
             </div>
           ) : (
@@ -1085,6 +1098,7 @@ export default function ProjectTopology({
       </section>
       <AddServiceModal
         open={adding && (!resourcePicker || addKind === "service")}
+        staging
         projectId={id}
         repository={serviceRepositorySource(projectData)}
         projectName={project.name}

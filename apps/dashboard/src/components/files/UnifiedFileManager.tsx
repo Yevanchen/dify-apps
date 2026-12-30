@@ -152,7 +152,7 @@ function FileBrowser({ initialTarget, onDirtyChange }: { initialTarget: FileTarg
         <>
           <div className="grid min-w-0 divide-y divide-border/50 @2xl:grid-cols-[minmax(17rem,2fr)_minmax(0,3fr)] @2xl:divide-x @2xl:divide-y-0"
             aria-busy={loading || working}>
-            <FileTreePane listing={listing} selected={file?.path} disabled={disabled} onOpen={open}
+            <FileTreePane listing={listing} loading={loading} selected={file?.path} disabled={disabled} onOpen={open}
               onDelete={setDeleting} onDownload={download} />
             {file ? (
               <FileEditorPane key={JSON.stringify([file.path, file.etag, file.mtime])} target={target} file={file} onDownload={download}
@@ -162,7 +162,7 @@ function FileBrowser({ initialTarget, onDirtyChange }: { initialTarget: FileTarg
                   setListing({ ...listing, entries: listing.entries.map(entry => entry.kind === "file" && entry.path === updated.path
                     ? { ...entry, size: updated.size, mtime: updated.mtime, etag: updated.etag } : entry) });
                 }} />
-            ) : working ? <SkeletonList label={s.tab} className="px-4" /> : (
+            ) : !listing.entries.length ? null : working ? <SkeletonList label={s.tab} className="px-4" /> : (
               <div className="hidden min-h-72 flex-col items-center justify-center gap-3 px-4 text-center text-sm text-muted-foreground @2xl:flex">
                 <Icon name="file-text" className="size-7" />{s.select}
               </div>

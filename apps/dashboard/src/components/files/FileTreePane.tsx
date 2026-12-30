@@ -1,12 +1,14 @@
 import { useMemo } from "react";
-import type { FileEntry, FileListing } from "@repo/contracts";
+import { FILE_UPLOAD_BYTES, type FileEntry, type FileListing } from "@repo/contracts";
 import { Icon } from "@repo/ui/icons";
-import { useI18n } from "@/components/i18n-provider";
+import { interpolate, useI18n } from "@/components/i18n-provider";
 import { Button } from "@/components/ui/button";
+import { SkeletonList } from "@/components/ui/Skeleton";
 import { formatBytes } from "@/lib/formatBytes";
 
-export function FileTreePane({ listing, selected, disabled, onOpen, onDelete, onDownload }: {
+export function FileTreePane({ listing, loading, selected, disabled, onOpen, onDelete, onDownload }: {
   listing: FileListing;
+  loading: boolean;
   selected?: string;
   disabled: boolean;
   onOpen: (entry: FileEntry) => void;
@@ -20,14 +22,18 @@ export function FileTreePane({ listing, selected, disabled, onOpen, onDelete, on
     return [...listing.entries].sort((a, b) =>
       Number(b.kind === "dir") - Number(a.kind === "dir") || byName.compare(a.name, b.name));
   }, [listing.entries, locale]);
+  if (entries.length === 0 && !listing.truncated) {
+    if (loading) return <SkeletonList label={s.tab} className="px-4 @2xl:col-span-2" />;
+    return (
+      <div role="status" className="flex min-h-44 flex-col items-center justify-center gap-1.5 p-4 text-center text-sm text-muted-foreground @2xl:col-span-2">
+        <Icon name="folder-open" className="mb-1 size-7" aria-hidden="true" />
+        <p className="font-medium text-foreground">{s.empty}</p>
+        <p>{interpolate(s.uploadHint, { upload: s.upload, limit: FILE_UPLOAD_BYTES / (1024 * 1024) })}</p>
+      </div>
+    );
+  }
   return (
     <div className="max-h-64 min-w-0 overflow-y-auto @2xl:max-h-[28rem]">
-      {entries.length === 0 && (
-        <div className="flex min-h-44 flex-col items-center justify-center gap-3 p-4 text-sm text-muted-foreground">
-          <Icon name="folder-open" className="size-7" />
-          {s.empty}
-        </div>
-      )}
       <ul className="divide-y divide-border/40">
         {entries.map(entry => {
           const folder = entry.kind === "dir";

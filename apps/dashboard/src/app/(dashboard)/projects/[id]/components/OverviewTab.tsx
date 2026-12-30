@@ -5,7 +5,7 @@ import { Icon as UiIcon, type IconName } from "@repo/ui/icons";
 
 import React from "react";
 import { ProviderDeploymentCard, ProviderReferenceNotice } from "./ProviderProject";
-import { CLOUD_ACCOUNTS, providerProject, gitRepositoryLink, managedReleaseTarget, managedDestination, projectTrafficCapabilities } from "@repo/core";
+import { CLOUD_ACCOUNTS, providerProject, gitRepositoryLink, hasProjectRepository, managedReleaseTarget, managedDestination, projectTrafficCapabilities } from "@repo/core";
 import Link from "next/link";
 import { useProjectSettings } from "@/context/ProjectSettingsContext";
 import { workloadOf } from "@/context/deployment/types";
@@ -80,7 +80,8 @@ export const OverviewTab = () => {
         : deployTarget === "local"
           ? t.projects.overview.platformLocal
           : "-";
-  const hasGit = !!(projectData.gitOwner && projectData.gitRepo);
+  const hasGit = hasProjectRepository(projectData);
+  const branch = hasGit ? projectData.gitBranch?.trim() || projectData.branch?.trim() : undefined;
   // A worker shares hasServer=false with a static site, so classify via the
   // resolved workload — otherwise a worker mislabels as "Static" (#538).
   const workload = workloadOf({
@@ -260,11 +261,18 @@ export const OverviewTab = () => {
               </span>
             )}
           </div>
-          <Item
-            label={t.projects.overview.branch}
-            value={projectData.gitBranch || projectData.branch || "main"}
-            loading={showProjectInfoSkeleton}
-          />
+          {(showProjectInfoSkeleton || branch) && (
+            <Item
+              label={t.projects.overview.branch}
+              value={
+                <span className="flex min-w-0 items-center gap-1.5" title={branch}>
+                  <UiIcon name="git-branch" className="size-3.5 shrink-0" aria-hidden="true" />
+                  <bdi className="truncate font-mono" translate="no">{branch}</bdi>
+                </span>
+              }
+              loading={showProjectInfoSkeleton}
+            />
+          )}
           {/* Both read the /info payload, NOT the Source tab's `gitData`: that
               slice is fetched only when GitSettings mounts (it also pulls recent
               commits from GitHub), so on a cold load straight to Overview it was
@@ -446,7 +454,7 @@ function Card({
   );
 }
 
-function Item({ label, value, loading }: { label: string; value: string; loading?: boolean }) {
+function Item({ label, value, loading }: { label: string; value: React.ReactNode; loading?: boolean }) {
   return (
     <div className="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
       <span className="text-[13px] text-muted-foreground">{label}</span>

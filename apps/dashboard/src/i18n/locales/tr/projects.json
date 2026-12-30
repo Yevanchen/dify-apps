@@ -12,6 +12,7 @@
     "reload": "Dosyayı yeniden yükle",
     "cancel": "İptal",
     "empty": "Bu klasör boş.",
+    "uploadHint": "Dosya eklemek için yukarıdaki “{upload}” düğmesini kullanın (en fazla {limit} MiB)",
     "select": "Görüntülemek veya düzenlemek için bir dosya seçin.",
     "link": "Sembolik bağlantılar burada açılamaz.",
     "partial": "Yalnızca ilk 10.000 öğe gösteriliyor.",
@@ -39,6 +40,12 @@
     "countUnknown": "Dosyaların toplam sayısı ve boyutu okunamadı. Silmeden önce klasörü inceleyin.",
     "irreversible": "Bu işlem geri alınamaz.",
     "deleteError": "Silme işlemi tamamlanmadı. Kalan öğeleri görmek için klasörü yenileyin."
+  },
+  "topology": {
+    "changeOne": "Bekleyen {count} değişiklik",
+    "changeOther": "Bekleyen {count} değişiklik",
+    "discard": "Vazgeç",
+    "reviewApply": "İncele ve uygula"
   },
   "list": {
     "loading": "Yükleniyor...",

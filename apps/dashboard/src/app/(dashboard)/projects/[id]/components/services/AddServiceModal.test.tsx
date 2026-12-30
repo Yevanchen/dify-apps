@@ -75,11 +75,12 @@ afterEach(async () => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
-const render = (linkedCloud = false, open = true, repository?: ServiceRepositorySource | null) =>
+const render = (linkedCloud = false, open = true, repository?: ServiceRepositorySource | null, staging?: boolean) =>
   act(async () =>
     root.render(
       <I18nProvider>
         <AddServiceModal
+          staging={staging}
           repository={repository}
           open={open}
           projectName="Example"
@@ -146,6 +147,8 @@ it("requests the catalog only on open and submits the server's mirrored image an
   expect(host.querySelector("img")).toBeNull();
   expect(host.querySelector('[data-icon="bolt"]')).not.toBeNull();
   await pick("Team cache");
+  expect(host.querySelector('button[type="submit"]')?.textContent).toBe(copy.addService);
+  expect(host.textContent).not.toContain(copy.stagingHint);
   await act(async () => { submit(); });
   expect(h.submit).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
     name: "team-cache", image, ports: ["6380"], environment: { MODE: "team" },
@@ -617,9 +620,26 @@ it.each(["cloud", "local", "linked"])(
     expect(h.submit.mock.calls[0][0]).not.toHaveProperty("kind", "monorepo");
   },
 );
+it("explains that topology additions wait for review, including repository builds", async () => {
+  await render(false, true, repository, true);
+  for (const source of [copy.customImage, copy.repositorySource.title]) {
+    await pick(source);
+    const button = host.querySelector('button[type="submit"]')!;
+    expect(button.textContent).toBe("Add to pending changes");
+    expect(document.getElementById(button.getAttribute("aria-describedby")!)?.textContent)
+      .toBe("Applied after you review and deploy");
+    expect(host.textContent).not.toContain(copy.repositorySource.deployHint);
+  }
+  await edit("api", "backend");
+  await act(async () => { submit(); });
+  expect(h.submit).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ name: "backend" }));
+});
+
 it("browses actual repository folders and files before saving", async () => {
   await render(false, true, repository);
   await pick(copy.repositorySource.title);
+  expect(host.textContent).toContain(copy.repositorySource.deployHint);
+  expect(host.querySelector('button[type="submit"]')?.textContent).toBe(copy.addService);
   await act(async () =>
     host
       .querySelector<HTMLButtonElement>(`[aria-label="${copy.repositorySource.browseContext}"]`)!
