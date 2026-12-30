@@ -4,7 +4,7 @@ import { Icon as UiIcon } from "@repo/ui/icons";
 
 import React, { useCallback, useEffect, useId, useState } from "react";
 import { grantableTypesForMode } from "@repo/core";
-import { LEVEL_PERMISSIONS } from "@/components/permissions/mcp-access-templates";
+import { isProjectCreateGrant, LEVEL_PERMISSIONS } from "@/components/permissions/mcp-access-templates";
 import { ResourcePicker } from "@/components/permissions/ResourcePicker";
 import { CopyRefusedModal } from "@/components/shared/CopyRefusedModal";
 import { WarningCallout } from "@/components/shared/WarningCallout";
@@ -157,6 +157,7 @@ function TokenReveal({ token, onDismiss }: { token: string; onDismiss: () => voi
 }
 
 const DAY_MS = 86_400_000;
+const badgeClass = "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium";
 
 function ExpiryBadge({ expiresAt, now }: { expiresAt: number | null; now: number }) {
   const { t } = useI18n();
@@ -166,7 +167,7 @@ function ExpiryBadge({ expiresAt, now }: { expiresAt: number | null; now: number
   const soon = days !== null && days > 0 && days <= 14;
   return (
     <span className={cn(
-      "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium",
+      badgeClass,
       expired ? "bg-danger-bg text-danger" : soon ? "bg-warning-bg text-warning" : "bg-muted text-muted-foreground",
     )}>
       {soon && <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-warning" />}
@@ -178,7 +179,7 @@ function ExpiryBadge({ expiresAt, now }: { expiresAt: number | null; now: number
 export function PersonalAccessTokens() {
   const { showToast } = useToast();
   const { showModal, hideModal } = useModal();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const expiryOptionLabel = (days: number) =>
     days === 30
       ? t.settings.tokens.expiry.days30
@@ -199,6 +200,31 @@ export function PersonalAccessTokens() {
   const [scopeGrants, setScopeGrants] = useState<PickerGrant[]>([]);
   const [preset, setPreset] = useState<ProjectPreset | null>(null);
   const presets = t.settings.tokens.presets;
+
+  const accessLabel = () => {
+    if (readOnly) return t.settings.tokens.readOnly;
+    if (preset) return presets[preset].label;
+    return scopeEnabled ? t.misc.mcpAuthorize.tplCustomTitle : t.settings.tokens.summary.inheritsRole;
+  };
+
+  const scopeLabel = () => {
+    const copy = t.settings.tokens;
+    // The picker retains selections while scoping is off.
+    if (!scopeEnabled) return copy.summary.unrestrictedResources;
+    const count = scopeGrants.length;
+    if (!count) return copy.noResourcesSelected;
+    // A wildcard may cover a whole type or grant project creation.
+    if (count === 1 && !readOnly && isProjectCreateGrant(scopeGrants[0])) {
+      return t.misc.mcpAuthorize.createProjectsTitle;
+    }
+    if (scopeGrants.some(grant => grant.resourceId === "*")) return copy.badgeScoped;
+    const values = { count: count.toLocaleString(locale) };
+    if (scopeGrants.every(grant => grant.resourceType === "project")) {
+      const { projectCountOne, projectCountOther } = t.dashboard.home;
+      return interpolate(count === 1 ? projectCountOne : projectCountOther, values);
+    }
+    return interpolate(count === 1 ? copy.resourcesSelectedOne : copy.resourcesSelectedMany, values);
+  };
 
   const applyPreset = (key: ProjectPreset) => {
     setPreset(key);
@@ -347,6 +373,7 @@ export function PersonalAccessTokens() {
         <fieldset disabled={creating} className="mb-4 min-w-0 rounded-xl border border-border/50 p-4 space-y-3">
           <input
             type="text"
+            aria-label={t.settings.tokens.namePlaceholder}
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder={t.settings.tokens.namePlaceholder}
@@ -388,6 +415,7 @@ export function PersonalAccessTokens() {
               {t.settings.tokens.readOnly}
             </label>
             <select
+              aria-label={t.settings.tokens.expiry.label}
               value={expiryDays}
               onChange={(e) => setExpiryDays(Number(e.target.value))}
               className="px-3 py-1.5 bg-muted/30 border border-border/50 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
@@ -412,29 +440,20 @@ export function PersonalAccessTokens() {
               {t.settings.tokens.limitToResources}
             </label>
             {scopeEnabled && (
-              <div className="mt-3 flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={openScopePicker}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-border/60 bg-transparent px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted/40 transition-colors"
-                >
-                  <UiIcon name="sliders" className="size-3.5" />
-                  {preset ? t.settings.appearance.customize : t.settings.tokens.chooseResources}
-                </button>
-                <span className="text-xs text-muted-foreground">
-                  {scopeGrants.length > 0
-                    ? interpolate(
-                        scopeGrants.length === 1
-                          ? t.settings.tokens.resourcesSelectedOne
-                          : t.settings.tokens.resourcesSelectedMany,
-                        { count: String(scopeGrants.length) },
-                      )
-                    : t.settings.tokens.noResourcesSelected}
-                </span>
-              </div>
+              <button
+                type="button"
+                onClick={openScopePicker}
+                className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-border/60 bg-transparent px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted/40 transition-colors"
+              >
+                <UiIcon aria-hidden name="sliders" className="size-3.5" />
+                {preset ? t.settings.appearance.customize : t.settings.tokens.chooseResources}
+              </button>
             )}
           </div>
 
+          <p role="status" aria-atomic="true" className="text-xs font-medium tabular-nums text-foreground">
+            {accessLabel()} · {scopeLabel()} · {expiryDays ? expiryOptionLabel(expiryDays) : t.settings.tokens.expiryStatus.never}
+          </p>
           <div className="flex items-center gap-2">
             <button
               onClick={handleCreate}
@@ -477,17 +496,17 @@ export function PersonalAccessTokens() {
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="text-sm font-medium text-foreground truncate">{tok.name}</p>
-                  <ExpiryBadge expiresAt={expiresAt} now={now} />
+                  <span className={cn(badgeClass, tok.scoped ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground")}>
+                    {tok.scoped && <UiIcon aria-hidden name="lock" className="size-3" />}
+                    {tok.scoped ? t.settings.tokens.badgeScoped : t.settings.tokens.badgeUnrestricted}
+                  </span>
                   {tok.readOnly && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-                      <UiIcon name="shield-check" className="size-3" /> {t.settings.tokens.badgeReadOnly}
+                    <span className={cn(badgeClass, "bg-muted text-muted-foreground")}>
+                      <UiIcon aria-hidden name="shield-check" className="size-3" />
+                      {t.settings.tokens.badgeReadOnly}
                     </span>
                   )}
-                  {tok.scoped && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-primary/15 px-1.5 py-0.5 text-[10px] font-medium text-primary">
-                      <UiIcon name="lock" className="size-3" /> {t.settings.tokens.badgeScoped}
-                    </span>
-                  )}
+                  <ExpiryBadge expiresAt={expiresAt} now={now} />
                 </div>
                 <p className="text-xs text-muted-foreground font-mono">
                   {tok.tokenPrefix}…

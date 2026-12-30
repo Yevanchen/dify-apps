@@ -14,9 +14,9 @@ import { getMcpEndpointUrl } from "@/lib/api/urls";
  */
 
 const CLI_STEPS = [
-  { command: "openship init", label: "emptyStepInit" },
-  { command: "openship config validate", label: "emptyStepValidate" },
-  { command: "openship deploy", label: "emptyStepDeploy" },
+  { command: "openship init", label: "emptyStepInit", caption: "cliStepInit" },
+  { command: "openship config validate", label: "emptyStepValidate", caption: "cliStepValidate" },
+  { command: "openship deploy", label: "emptyStepDeploy", caption: "cliStepDeploy" },
 ] as const;
 
 /* ------------------------------------------------------------------ */
@@ -44,7 +44,7 @@ function CopyLine({ value, label }: { value: string; label: string }) {
   const action = copied ? cp.copied : cp.copy;
   return (
     <div className="flex min-w-0 items-center gap-2 rounded-lg bg-muted px-3 py-2">
-      <code className="min-w-0 flex-1 truncate font-mono text-xs text-foreground" title={value}>
+      <code dir="ltr" translate="no" className="min-w-0 flex-1 truncate font-mono text-xs text-foreground" title={value}>
         {value}
       </code>
       <button
@@ -82,11 +82,14 @@ export function CliMcpQuickConnect() {
       <p className="mb-1.5 mt-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
         {cp.cliLabel}
       </p>
-      <div className="space-y-1.5">
-        {CLI_STEPS.map(({ command, label }) => (
-          <CopyLine key={command} value={command} label={cp[label]} />
+      <ol aria-label={cp.cliLabel} className="space-y-2.5">
+        {CLI_STEPS.map(({ command, caption }, index) => (
+          <li key={command}>
+            <p className="mb-1 text-xs font-medium text-foreground">{index + 1}. {cp[caption]}</p>
+            <CopyLine value={command} label={cp[caption]} />
+          </li>
         ))}
-      </div>
+      </ol>
       <p className="mt-1.5 text-xs text-muted-foreground">{cp.emptyStepDeploy}</p>
 
       <p className="mb-1.5 mt-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -113,10 +116,10 @@ export function CliMcpQuickConnect() {
         className="mt-4 flex items-center justify-between rounded-lg border border-border px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted"
       >
         <span className="flex items-center gap-2">
-          <UiIcon name="key" className="size-4 text-muted-foreground" />
-          {cp.manageTokens}
+          <UiIcon aria-hidden name="mcp" className="size-4 text-muted-foreground" />
+          {cp.connectAgent}
         </span>
-        <UiIcon name="arrow-right" className="size-3.5 text-muted-foreground rtl:rotate-180" />
+        <UiIcon aria-hidden name="arrow-right" className="size-3.5 text-muted-foreground rtl:rotate-180" />
       </Link>
     </section>
   );
