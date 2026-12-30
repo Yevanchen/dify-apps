@@ -6,7 +6,7 @@ import {
   isGrantRestricted,
   mailHostname,
   mapConcurrent,
-  redactSecrets,
+  redactLogExcerpt,
   SYSTEM,
   withTimeout,
 } from "@repo/core";
@@ -222,7 +222,7 @@ function incidentIssue(
       restartCount: row.restartCount,
       oomKilled: row.oomKilled,
       confirmations: row.confirmations,
-      logExcerpt: row.logExcerpt == null ? row.logExcerpt : redactSecrets(row.logExcerpt),
+      logExcerpt: row.logExcerpt == null ? row.logExcerpt : redactLogExcerpt(row.logExcerpt),
     },
     since: row.openedAt.toISOString(),
     ...(row.resolvedAt ? { resolvedAt: row.resolvedAt.toISOString() } : {}),

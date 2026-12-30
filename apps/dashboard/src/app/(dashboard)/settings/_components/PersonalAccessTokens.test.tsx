@@ -122,7 +122,7 @@ const mcpJson = JSON.stringify({
     "dify-apps": { url: endpoint, headers: { Authorization: "Bearer fixture" } },
   },
 }, null, 2);
-const curl = `curl -H "Authorization: Bearer fixture" ${endpoint}`;
+const curl = `curl -X POST -H "Authorization: Bearer fixture" -H "Content-Type: application/json" -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' ${endpoint}`;
 
 it("copies exactly the selected snippet and keeps keyboard navigation separate from copying", async () => {
   vi.spyOn(urls, "getMcpEndpointUrl").mockReturnValue(endpoint);

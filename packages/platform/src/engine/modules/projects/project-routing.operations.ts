@@ -4,7 +4,7 @@ import { projectEdgePageResources } from "./project-edge-pages.operations";
 import { listRouteProtection, changeRouteProtection } from "../../lib/route-protection";
 import { diagnostics as errorDiagnostics } from "@repo/core/diagnostics";
 import { findActiveDeployment } from "@repo/platform/engine/lib/active-deployment";
-import { AppError, NotFoundError, isWildcardHostname, normalizeCustomHostname, normalizeResponsePath, safeErrorMessage, type RouteRuleSpec } from "@repo/core";
+import { AppError, NotFoundError, isWildcardHostname, normalizeCustomHostname, normalizeResponsePath, redactLogExcerpt, safeErrorMessage, type RouteRuleSpec } from "@repo/core";
 import { OperationError, type ProjectRoutingSchemas } from "@repo/contracts";
 import { and, db, eq, gte, or, repos, schema } from "@repo/db";
 import type { ResourceServices } from "../../../resource-operations";
@@ -133,8 +133,10 @@ export const projectRoutingOperations: ResourceServices<typeof ProjectRoutingSch
     const historyDays = 30;
     const now = Date.now();
     const cutoff = new Date(now - historyDays * 86_400_000);
-    const open = rows.filter(row => row.status === "open");
-    const resolved = rows.filter(row => row.status !== "open" && row.resolvedAt && row.resolvedAt >= cutoff);
+    const scrubIncident = <T extends { logExcerpt: string | null }>(row: T): T =>
+      row.logExcerpt == null ? row : { ...row, logExcerpt: redactLogExcerpt(row.logExcerpt) };
+    const open = rows.filter(row => row.status === "open").map(scrubIncident);
+    const resolved = rows.filter(row => row.status !== "open" && row.resolvedAt && row.resolvedAt >= cutoff).map(scrubIncident);
     // The list is capped, but a long-running incident may predate all 100 rows.
     // Only read timing fields for the full window, never extra logs or details.
     const table = schema.serviceIncident;
@@ -150,7 +152,7 @@ export const projectRoutingOperations: ResourceServices<typeof ProjectRoutingSch
     const job = await repos.job.findByKey(HEALTH_WATCH_JOB);
     const watching = healthWatchActive(job);
     return {
-      open, resolved, historyDays, serverUnreachable, watching,
+      open, resolved, historyDays, serverUnreachable: serverUnreachable ? scrubIncident(serverUnreachable) : null, watching,
       uptime: computeProjectUptime({
         open: history ? history.filter(row => row.status === "open") : open,
         resolved: history ? history.filter(row => row.status !== "open") : resolved,

@@ -144,9 +144,10 @@ beforeEach(() => {
 describe("incident evidence", () => {
   it.each(["open", "resolved"] as const)("redacts credentials in %s log excerpts without losing ordinary lines or nulls", async (status) => {
     const logExcerpt = [
-      "Starting worker",
+      "Starting worker PORT=3000 AUTH_MODE=api_key DISCOUNT_APPROVAL_LIMIT=10",
       "Authorization: Bearer bearer-value",
       "keys sk-project-key opsh_pat_private",
+      "POSTGRES_PASSWORD=plaintext FINANCE_API_TOKEN=secret123",
       "postgres://alice:password@db.internal/shop",
       "-----BEGIN RSA PRIVATE KEY-----",
       "private material",
@@ -156,9 +157,10 @@ describe("incident evidence", () => {
     incidentListByOrg.mockResolvedValue([incident({ logExcerpt }), incident({ id: "empty" })]);
     const { issues } = await listOrganizationIssues(ctx, { status });
     expect(issues[0].details?.logExcerpt).toBe([
-      "Starting worker",
-      "Authorization: Bearer ***",
+      "Starting worker PORT=3000 AUTH_MODE=api_key DISCOUNT_APPROVAL_LIMIT=10",
+      "Authorization: *** ***",
       "keys *** ***",
+      "POSTGRES_PASSWORD=*** FINANCE_API_TOKEN=***",
       "postgres://***@db.internal/shop",
       "***",
       "Exited 1",

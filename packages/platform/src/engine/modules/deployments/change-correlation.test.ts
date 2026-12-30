@@ -46,6 +46,9 @@ it("recognizes actual project and service writes and excludes reveal operations"
     .toBe("environment");
   expect(changeReceipt({ ...event, after: { revealedEnvKeys: ["SECRET"] } })).toBeNull();
   expect(changeReceipt({ ...event, after: { action: "envVars.reveal" } })).toBeNull();
+  for (const eventType of ["deployment.succeeded", "deployment.failed", "deployment.cancelled", "deployment.no_changes"]) {
+    expect(changeReceipt({ ...event, eventType, source: "system", sourceClientId: null })).toBeNull();
+  }
 });
 
 it("selects the nearest prior change and an older ready restore target, ignoring future changes", () => {

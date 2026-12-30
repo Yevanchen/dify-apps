@@ -64,6 +64,17 @@ export function redactSecrets(text: string, knownSecrets: readonly string[] = []
   return literalMatcher(knownSecrets).redact(scrub(text));
 }
 
+const LOG_ASSIGNMENT =
+  /\b([\w-]{1,128})(["']?[ \t]*[=:][ \t]*)(?:"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|[^\s?&,;]+)/g;
+
+export function redactLogExcerpt(text: string, knownSecrets: readonly string[] = []): string {
+  return redactSecrets(text, knownSecrets).replace(
+    LOG_ASSIGNMENT,
+    (match, key: string, separator: string) =>
+      isSecretEnvEntry(key, "") ? `${key}${separator}${MASK}` : match,
+  );
+}
+
 // Retain only an unfinished credential, not a whole line. Docker can deliver
 // complete log messages without newlines. Match runs once, without retrying
 // an end anchor at every position in a long token.

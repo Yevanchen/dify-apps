@@ -36,8 +36,12 @@ it("limits receipts to owned deployment and project rows and correlates an activ
     source: "mcp", sourceClientId: "pat:" + client.id };
   await db.insert(schema.auditEvent).values([
     { ...row, id: "promoted", resourceId: "app-live", createdAt: ago(10) },
+    { ...row, id: "promoted-done", eventType: "deployment.succeeded", resourceId: "app-live",
+      source: "system", sourceClientId: null, createdAt: ago(9) },
     { ...row, id: "merged", resourceId: "app", resourceType: "project", eventType: "project.updated",
       after: { action: "envVars.merge", value: "HIDDEN_AFTER" }, createdAt: ago(4) },
+    { ...row, id: "merged-done", eventType: "deployment.failed", resourceId: "app-live",
+      source: "system", sourceClientId: null, createdAt: ago(2) },
     { ...row, id: "unrelated", resourceId: "other-live", after: { project_id: "app" }, createdAt: ago(1) },
   ]);
 

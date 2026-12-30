@@ -9,6 +9,13 @@ import { isAuditClientId, isAuditSource } from "../../lib/operation-source";
 import { assertResourceInOrg, isControlPlaneProject } from "../../lib/resource-access";
 
 const HOUR = 60 * 60_000;
+const TERMINAL_DEPLOYMENT_EVENTS = [
+  "deployment.succeeded",
+  "deployment.failed",
+  "deployment.cancelled",
+  "deployment.no_changes",
+] as const;
+const TERMINAL_DEPLOYMENT_EVENT_SET = new Set<string>(TERMINAL_DEPLOYMENT_EVENTS);
 type EnvChange = { serviceId: string | null; updatedAt: Date };
 type Service = { id: string; name: string; enabled: boolean };
 type Release = Pick<Deployment, "id" | "createdAt" | "status">;
@@ -57,7 +64,12 @@ export function changeReceipt(row: AuditRow): ProjectChangeReceipt | null {
   if (!resourceId) return null;
   const after = isRecord(row.after) ? row.after : {};
   const action = after.action ?? after.operation;
-  if (after.revealedEnvKeys || action === "envVars.reveal" || /[.:](read|list|reveal)$/.test(eventType)) return null;
+  if (
+    after.revealedEnvKeys ||
+    action === "envVars.reveal" ||
+    TERMINAL_DEPLOYMENT_EVENT_SET.has(eventType) ||
+    /[.:](read|list|reveal)$/.test(eventType)
+  ) return null;
   let summary: ProjectChangeReceipt["summary"];
   if (/^env[.:]/.test(eventType) || (typeof action === "string" && /^(envVars|env)\./.test(action))) {
     summary = "environment";
@@ -114,7 +126,10 @@ async function projectReceipts(organizationId: string, projectId: string, opened
   do {
     const page = await repos.auditEvent.listByOrganization(organizationId, {
       projectId, cursor, limit: 20,
-      excludeEventTypes: ["project:read", "project:service:read", "service:read", "deployment:read", "env:read"],
+      excludeEventTypes: [
+        "project:read", "project:service:read", "service:read", "deployment:read", "env:read",
+        ...TERMINAL_DEPLOYMENT_EVENTS,
+      ],
       ...(openedAt && { from: new Date(openedAt.getTime() - HOUR), to: openedAt }),
     });
     for (const row of page.rows) {

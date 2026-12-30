@@ -55,7 +55,8 @@ type TokenFormat = (typeof FORMATS)[number];
 function tokenSnippet(token: string, format: TokenFormat) {
   if (format === "raw") return token;
   const url = getMcpEndpointUrl();
-  if (format === "curl") return `curl -H "Authorization: Bearer ${token}" ${url}`;
+  if (format === "curl")
+    return `curl -X POST -H "Authorization: Bearer ${token}" -H "Content-Type: application/json" -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' ${url}`;
   return JSON.stringify({
     mcpServers: {
       "dify-apps": { url, headers: { Authorization: `Bearer ${token}` } },
