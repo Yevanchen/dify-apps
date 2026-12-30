@@ -1,4 +1,19 @@
 {
+  "commandPalette": {
+    "search": "بحث",
+    "placeholder": "ابحث عن تطبيق أو أمر…",
+    "recent": "المستخدمة مؤخرًا",
+    "quickActions": "إجراءات سريعة",
+    "mcpAudit": "تدقيق نشاط وكلاء MCP",
+    "mcpConnection": "اتصال MCP",
+    "switchTheme": "تغيير المظهر",
+    "switchLanguage": "تغيير اللغة",
+    "noMatches": "لا توجد تطبيقات أو أوامر مطابقة",
+    "appsUnavailable": "تعذّر تحميل التطبيقات، ولا تزال أوامر التنقل متاحة",
+    "appsPartial": "بعض التطبيقات فقط متاحة للبحث حاليًا.",
+    "move": "تنقّل",
+    "select": "اختيار"
+  },
   "accountSwitcher": {
     "workspacesCount": "{count} مساحات عمل",
     "newWorkspace": "مساحة عمل جديدة",

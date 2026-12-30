@@ -60,13 +60,47 @@ const sidebarOrgClient = (
   }
 ).organization;
 
+function SearchRow({ collapsed, onOpen }: { collapsed: boolean; onOpen: () => void }) {
+  const { t } = useI18n();
+  const [shortcut, setShortcut] = useState("Ctrl K");
+  useEffect(() => {
+    if (/Mac|iPhone|iPad|iPod/.test(navigator.platform)) setShortcut("⌘K");
+  }, []);
+  const label = t.chrome.commandPalette.search;
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={`${label} (${shortcut})`}
+      aria-haspopup="dialog"
+      aria-keyshortcuts="Meta+K Control+K"
+      onClick={onOpen}
+      className={`mb-4 flex h-9 w-full items-center rounded-xl text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary ${
+        collapsed ? "justify-center" : "gap-2.5 bg-muted/50 px-3"
+      }`}
+    >
+      <UiIcon name="search" className="size-4 shrink-0" aria-hidden="true" />
+      {!collapsed && (
+        <>
+          <span className="me-auto truncate">{label}</span>
+          <kbd dir="ltr" className="shrink-0 rounded-md border border-border/60 px-1.5 py-0.5 text-xs">
+            {shortcut}
+          </kbd>
+        </>
+      )}
+    </button>
+  );
+}
+
 export function Sidebar({
   mobileOpen = false,
   onCloseMobile,
+  onOpenSearch,
   securityCount = 0,
 }: {
   mobileOpen?: boolean;
   onCloseMobile?: () => void;
+  onOpenSearch?: () => void;
   securityCount?: number;
 } = {}) {
   const { user } = useAuth();
@@ -342,6 +376,7 @@ export function Sidebar({
       {/* ── Nav sections ────────────────────────────────────────── */}
       <div className="relative flex-1 min-h-0">
         <nav className="h-full overflow-y-auto px-3 pt-3 pb-12">
+          {onOpenSearch && <SearchRow collapsed={collapsed} onOpen={onOpenSearch} />}
           {navSections.map(({ section, items }, si) => (
             <div key={section ?? si} className={si > 0 ? "mt-5" : undefined}>
               {!collapsed && section && (

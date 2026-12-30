@@ -1,4 +1,19 @@
 {
+  "commandPalette": {
+    "search": "Search",
+    "placeholder": "Search apps and commands…",
+    "recent": "Recent",
+    "quickActions": "Quick actions",
+    "mcpAudit": "MCP agent audit",
+    "mcpConnection": "MCP connection",
+    "switchTheme": "Switch theme",
+    "switchLanguage": "Switch language",
+    "noMatches": "No matching apps or commands",
+    "appsUnavailable": "Couldn't load apps — navigation commands are still available",
+    "appsPartial": "Only some apps are available in search.",
+    "move": "Move",
+    "select": "Select"
+  },
   "accountSwitcher": {
     "workspacesCount": "{count} workspaces",
     "newWorkspace": "New workspace",

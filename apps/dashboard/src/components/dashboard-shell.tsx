@@ -3,6 +3,7 @@
 import { Icon as UiIcon } from "@repo/ui/icons";
 
 import { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { useUpdates } from "./updates/useUpdates";
 import { UpdateCenter } from "./updates/UpdateCenter";
@@ -11,6 +12,12 @@ import { Logo } from "./logo";
 import { useBrandName, useI18n } from "./i18n-provider";
 import { SidebarLayoutProvider } from "@/context/SidebarLayoutContext";
 
+const CommandPalette = dynamic(
+  () => import("./command-palette/CommandPalette").then((module) => module.CommandPalette),
+  { ssr: false },
+);
+const terminalSelector = ".xterm, .xterm-helper-textarea, [data-terminal]";
+
 /** Keep the page usable on phones; navigation opens above it, without taking its width. */
 export function DashboardShell({ children }: { children: React.ReactNode }) {
   const { t } = useI18n();
@@ -18,10 +25,33 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const brand = useBrandName();
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const openSearch = () => setPaletteOpen(true);
   const trigger = useRef<HTMLButtonElement>(null);
   const drawer = useRef<HTMLDivElement>(null);
 
   useEffect(() => { setMobileOpen(false); }, [pathname]);
+  useEffect(() => {
+    function handleShortcut(event: KeyboardEvent) {
+      const toggle = (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k";
+      const dismiss = paletteOpen && event.key === "Escape";
+      if ((!toggle && !dismiss) || event.isComposing) return;
+      if (
+        (event.target instanceof Element && event.target.closest(terminalSelector)) ||
+        document.activeElement?.closest(terminalSelector)
+      ) return;
+      event.preventDefault();
+      if (dismiss) {
+        // The drawer may still have focus while the palette chunk is loading.
+        event.stopPropagation();
+        setPaletteOpen(false);
+      } else if (!event.repeat) {
+        setPaletteOpen((open) => !open);
+      }
+    }
+    window.addEventListener("keydown", handleShortcut, true);
+    return () => window.removeEventListener("keydown", handleShortcut, true);
+  }, [paletteOpen]);
   useEffect(() => {
     const media = window.matchMedia("(min-width: 768px)");
     const changed = () => { if (media.matches) setMobileOpen(false); };
@@ -36,7 +66,12 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
   return <SidebarLayoutProvider><UpdateCenter updates={updates} /><div className="relative flex min-h-0 flex-1 flex-col md:flex-row">
     <header inert={mobileOpen} className="flex h-14 shrink-0 items-center justify-between border-b border-border/40 px-4 md:hidden">
-      <span className="flex items-center gap-2.5 text-sm font-semibold text-foreground"><Logo size={24} />{brand}</span>
+      <span className="me-auto flex items-center gap-2.5 text-sm font-semibold text-foreground"><Logo size={24} />{brand}</span>
+      <button type="button" onClick={openSearch} aria-label={t.chrome.commandPalette.search}
+        aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K"
+        className="flex size-10 items-center justify-center rounded-xl text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary">
+        <UiIcon name="search" className="size-5" aria-hidden="true" />
+      </button>
       <button ref={trigger} type="button" onClick={() => setMobileOpen(true)} aria-label={t.dashboard.sidebar.expand}
         aria-controls="dashboard-navigation" aria-expanded={mobileOpen} className="flex size-10 items-center justify-center rounded-xl text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary">
         <UiIcon name="menu" className="size-5" aria-hidden="true" />
@@ -59,10 +94,17 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       }}>
       <Sidebar
         securityCount={updates.affectedResourceCount + updates.exposureAttentionCount}
+        onOpenSearch={openSearch}
         mobileOpen={mobileOpen}
         onCloseMobile={() => setMobileOpen(false)}
       />
     </div>
     <main inert={mobileOpen} className="relative min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain">{children}</main>
+    {paletteOpen && (
+      <CommandPalette
+        onClose={() => setPaletteOpen(false)}
+        onNavigate={() => setMobileOpen(false)}
+      />
+    )}
   </div></SidebarLayoutProvider>;
 }

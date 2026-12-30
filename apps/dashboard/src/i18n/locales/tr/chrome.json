@@ -1,4 +1,19 @@
 {
+  "commandPalette": {
+    "search": "Ara",
+    "placeholder": "Uygulama ve komut ara…",
+    "recent": "Son kullanılanlar",
+    "quickActions": "Hızlı işlemler",
+    "mcpAudit": "MCP aracı denetimi",
+    "mcpConnection": "MCP bağlantısı",
+    "switchTheme": "Temayı değiştir",
+    "switchLanguage": "Dili değiştir",
+    "noMatches": "Eşleşen uygulama veya komut yok",
+    "appsUnavailable": "Uygulamalar yüklenemedi. Gezinme komutlarını kullanmaya devam edebilirsiniz.",
+    "appsPartial": "Şu anda yalnızca bazı uygulamalar aranabiliyor.",
+    "move": "Gezin",
+    "select": "Seç"
+  },
   "accountSwitcher": {
     "workspacesCount": "{count} çalışma alanı",
     "newWorkspace": "Yeni çalışma alanı",
