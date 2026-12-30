@@ -4,10 +4,11 @@ import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { baseDictionary } from "@/i18n";
+import deDeployments from "@/i18n/locales/de/deployments.json";
 import type { Service } from "@/lib/api/services";
 import type { ProjectUpdateStatus } from "@/lib/api/projects";
 import { ApiError } from "@/lib/api/client";
-import { Deployments } from "./Deployments";
+import { Deployments, ProjectActivity } from "./Deployments";
 
 const mocks = vi.hoisted(() => ({
   context: vi.fn(),
@@ -20,8 +21,10 @@ const mocks = vi.hoisted(() => ({
   applyUpdate: vi.fn(),
   refreshUpdate: vi.fn(),
   runtimeUpdate: vi.fn(),
+  insights: vi.fn(),
   push: vi.fn(),
 }));
+vi.mock("@/lib/auth-client", () => ({ useSession: () => ({ data: null }) }));
 vi.mock("@/context/ProjectSettingsContext", () => ({ useProjectSettings: mocks.context }));
 vi.mock("@/context/ToastContext", () => ({ useToast: () => ({ showToast: mocks.showToast }) }));
 vi.mock("@/context/ModalContext", () => ({
@@ -31,7 +34,7 @@ vi.mock("@/lib/api", async () => {
   const { getApiErrorCode, getApiErrorMessage } = await import("@/lib/api/client");
   return {
     deployApi: { trigger: mocks.trigger },
-    projectsApi: {},
+    projectsApi: { getRuntimeInsights: mocks.insights },
     isAbortError: () => false,
     getApiErrorCode,
     getApiErrorMessage,
@@ -41,8 +44,9 @@ vi.mock("@/lib/api/updates", () => ({ updatesApi: { apply: mocks.applyUpdate, up
 vi.mock("@/lib/deploy-nav", () => ({ openTriggeredBuild: mocks.openBuild }));
 vi.mock("@/hooks/useHostedServices", () => ({ useHostedServices: () => false }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }) }));
+const dictionary = { ...baseDictionary, deployments: deDeployments };
 vi.mock("@/components/i18n-provider", () => ({
-  useI18n: () => ({ t: baseDictionary }),
+  useI18n: () => ({ t: dictionary, locale: "de" }),
   interpolate: (text: string, values: Record<string, string>) =>
     text.replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? key),
 }));
@@ -104,6 +108,7 @@ beforeEach(() => {
     refreshUpdateStatus: mocks.refreshUpdate,
   };
   mocks.context.mockImplementation(() => context);
+  mocks.insights.mockResolvedValue({ data: { recentChanges: [] } });
   mocks.trigger.mockResolvedValue({ data: { deploymentId: "deployment" } });
   mocks.applyUpdate.mockResolvedValue({ data: { deployment_id: "image-update" } });
   mocks.runtimeUpdate.mockResolvedValue({ data: { deployment_id: "runtime-update", project_id: "project" } });
@@ -127,6 +132,18 @@ async function redeploy() {
   await act(async () => root.render(<Deployments />));
   await act(async () => button(baseDictionary.projects.redeploy.redeployProject).click());
 }
+
+it("shows the precise time and zone in the dashboard locale on relative activity dates", async () => {
+  const createdAt = new Date(Date.now() - 120_000).toISOString();
+  mocks.insights.mockResolvedValueOnce({ data: {
+    recentChanges: [{ id: "change", resourceId: "release", summary: "environment", createdAt }],
+  } });
+  await act(async () => root.render(<ProjectActivity projectId="project" />));
+  const time = container.querySelector("time")!;
+  expect(time.dateTime).toBe(createdAt);
+  expect(time.textContent).toBe("vor 2 min");
+  expect(time.title).toBe(new Date(createdAt).toLocaleString("de", { dateStyle: "full", timeStyle: "long" }));
+});
 
 it.each([
   {

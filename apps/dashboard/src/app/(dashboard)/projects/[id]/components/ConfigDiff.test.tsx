@@ -70,7 +70,10 @@ const click = (label: string) => act(async () => {
 });
 
 it("summarizes changed properties once without interpolating any JSON values or malformed keys", () => {
-  expect(summarizeConfigDiff([...lines], copy)).toBe(summary);
+  expect(summarizeConfigDiff([...lines], copy)).toEqual({
+    counts: "+2 / -1 lines",
+    names: ["DISCOUNT_APPROVAL_LIMIT", "FINANCE_API_TOKEN (redacted)"],
+  });
   const safe = summarizeConfigDiff([
     { type: "add", text: '  "API_TOKEN": "do-not-display"' },
     { type: "add", text: '  "vault://private/path": "secret"' },
@@ -78,7 +81,27 @@ it("summarizes changed properties once without interpolating any JSON values or 
     { type: "remove", text: '  "plain": "\\"fakeKey\\": 123"' },
     { type: "context", text: '  "UNCHANGED": "[redacted]"' },
   ], copy);
-  expect(safe).toBe("+2 / -2 lines · changed keys: API_TOKEN, plain");
+  expect(safe).toEqual({ counts: "+2 / -2 lines", names: ["API_TOKEN", "plain"] });
+});
+
+it("wraps long keys, preserves redaction and caps the visible list at four distinct names", async () => {
+  const longKey = "A".repeat(96);
+  h.diff.mockResolvedValueOnce({ data: {
+    fromDeploymentId: "old", toDeploymentId: "running",
+    lines: [
+      ...lines,
+      ...[longKey, "FOURTH", "FIFTH", "SIXTH"].map(key => ({ type: "add", text: `"${key}": "value"` })),
+    ],
+  } });
+  await render();
+  const summary = host.querySelector("pre")!.previousElementSibling!;
+  expect(summary.classList.contains("flex-wrap")).toBe(true);
+  expect(summary.querySelector(".tabular-nums")?.textContent).toBe("+6 / -1 lines");
+  expect(summary.textContent).toBe(
+    `+6 / -1 lines · changed keys: DISCOUNT_APPROVAL_LIMIT, FINANCE_API_TOKEN (redacted), ${longKey}, FOURTH, +2`,
+  );
+  expect(summary.querySelectorAll("code.break-all")).toHaveLength(5);
+  expect(host.querySelector("pre")?.textContent).toContain('"FINANCE_API_TOKEN": "[redacted]"');
 });
 
 it("preserves a confirmed off-page selection and updates the URL on a swap without dropping other params", async () => {

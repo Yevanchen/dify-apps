@@ -122,6 +122,7 @@
     "pending": "待处理"
   },
   "card": {
+    "copyCommitSha": "复制完整的提交 SHA",
     "unknownProject": "未知项目",
     "versionTitle": "版本 {version}",
     "active": "当前活跃",

@@ -9,8 +9,11 @@ import Link from "next/link";
 import { DeploymentMenu } from "./DeploymentMenu";
 import { useRowLink } from "@/components/overview/AlertPanel";
 import { ProviderActionDialog } from "@/components/providers/ProviderActionDialog";
+import { CopyRefusedModal } from "@/components/shared/CopyRefusedModal";
 import { Button } from "@/components/ui/button";
+import { useCopyWithFallback } from "@/hooks/useCopyWithFallback";
 import { projectsApi } from "@/lib/api";
+import { parseDate } from "@/utils/date";
 import { CommitDetailsModal } from "./CommitDetailsModal";
 import type { Deployment } from "../types";
 import { formatDistanceToNow, formatBuildTime, getStatusConfig } from "../utils";
@@ -118,6 +121,58 @@ function getServiceStatusChipConfig(
   }
 }
 
+export function DeploymentTime({ iso }: { iso: string }) {
+  const { t, locale } = useI18n();
+  const date = parseDate(iso);
+  if (!date) return null;
+
+  return (
+    <time
+      dateTime={iso}
+      title={date.toLocaleString(locale, { dateStyle: "full", timeStyle: "long" })}
+      className="shrink-0 text-xs tabular-nums text-muted-foreground"
+    >
+      {formatDistanceToNow(date, t.deployments.time)}
+    </time>
+  );
+}
+
+function CopyCommitSha({ fullHash }: { fullHash: string }) {
+  const { t } = useI18n();
+  const { copy, copyRefusedProps } = useCopyWithFallback();
+  const [state, setState] = useState<"idle" | "copying" | "copied">("idle");
+  const copied = state === "copied";
+  React.useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setState("idle"), 1600);
+    return () => clearTimeout(timer);
+  }, [copied]);
+
+  return (
+    <>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        className="size-7 shrink-0 rounded-lg transition-colors active:bg-muted motion-reduce:transition-none [&_svg]:size-3.5"
+        aria-label={t.deployments.card.copyCommitSha}
+        title={copied ? t.settings.common.copied : t.deployments.card.copyCommitSha}
+        aria-disabled={state === "copying" || undefined}
+        onClick={async (event) => {
+          event.stopPropagation();
+          if (state === "copying") return;
+          setState("copying");
+          setState(await copy(fullHash) ? "copied" : "idle");
+        }}
+      >
+        <UiIcon name={copied ? "check" : "copy"} className={copied ? "text-success" : undefined} aria-hidden />
+      </Button>
+      <span role="status" className="sr-only">{copied && t.settings.common.copied}</span>
+      {copyRefusedProps.value !== null && <CopyRefusedModal {...copyRefusedProps} />}
+    </>
+  );
+}
+
 export const DeploymentCard: React.FC<DeploymentCardProps> = ({
   deployment,
   onStatusChange,
@@ -164,7 +219,8 @@ export const DeploymentCard: React.FC<DeploymentCardProps> = ({
   };
   const statusLabel = statusLabelMap[deployment.status] ?? t.deployments.status.pending;
 
-  const hasCommitData = deployment.commit?.hash && deployment.commit.hash !== "N/A";
+  const hasCommitData = deployment.commit?.hash?.trim() && deployment.commit.hash !== "N/A";
+  const fullHash = deployment.commit?.fullHash;
   const canPromoteFromEnvironment =
     deployment.environment === "preview" || deployment.projectEnvironmentType === "preview";
   const hasCommitMessage =
@@ -190,15 +246,26 @@ export const DeploymentCard: React.FC<DeploymentCardProps> = ({
           >
             {deployment.projectName || t.deployments.card.unknownProject}
           </Link>
-          {deployment.version != null && (
-            <span
-              className="shrink-0 rounded-md bg-muted/60 px-1.5 py-0.5 font-mono text-xs font-medium text-muted-foreground"
-              title={interpolate(t.deployments.card.versionTitle, {
-                version: String(deployment.version),
-              })}
-            >
-              v{deployment.version}
-            </span>
+          {(deployment.version != null || isActive) && (
+            <div className="inline-flex shrink-0 items-center gap-1.5">
+              {deployment.version != null && (
+                <span
+                  className="rounded-md bg-muted/60 px-1.5 py-0.5 font-mono text-xs font-medium text-muted-foreground"
+                  title={interpolate(t.deployments.card.versionTitle, { version: String(deployment.version) })}
+                >
+                  v{deployment.version}
+                </span>
+              )}
+              {isActive && (
+                <span
+                  className="inline-flex items-center gap-1 text-xs font-medium text-success"
+                  title={t.deployments.card.activeTitle}
+                >
+                  <UiIcon name="activity" className="size-2.5" aria-hidden />
+                  {t.deployments.card.active}
+                </span>
+              )}
+            </div>
           )}
           <span
             className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-xs font-medium ${statusConfig.bgColor}`}
@@ -206,18 +273,6 @@ export const DeploymentCard: React.FC<DeploymentCardProps> = ({
           >
             {statusLabel}
           </span>
-          {/* Rollback-state chips. Surfaced from the orchestrator-aware
-              listing endpoint. Order: Active > Pinned > Snapshotted so
-              the highest-signal one sits closest to the title. */}
-          {deployment.isActive && (
-            <span
-              className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-success"
-              title={t.deployments.card.activeTitle}
-            >
-              <UiIcon name="activity" className="size-2.5" />
-              {t.deployments.card.active}
-            </span>
-          )}
           {deployment.pinned && (
             <span
               className="inline-flex shrink-0 items-center gap-1 rounded-full bg-warning-bg px-2 py-0.5 text-xs font-medium text-warning"
@@ -277,13 +332,11 @@ export const DeploymentCard: React.FC<DeploymentCardProps> = ({
             {hasCommitMessage ? deployment.commit.message : t.deployments.card.manualDeploy}
           </p>
           <span className="text-muted-foreground/40">·</span>
-          <span className="text-xs text-muted-foreground shrink-0">
-            {formatDistanceToNow(new Date(deployment.createdAt), t.deployments.time)}
-          </span>
+          <DeploymentTime iso={deployment.createdAt} />
           {deployment.buildTime !== null ? (
             <>
               <span className="text-muted-foreground/40">·</span>
-              <span className="text-xs text-muted-foreground shrink-0 flex items-center gap-1">
+              <span className="text-xs tabular-nums text-muted-foreground shrink-0 flex items-center gap-1">
                 <UiIcon name="clock" className="size-3" />
                 {formatBuildTime(deployment.buildTime)}
               </span>
@@ -317,9 +370,10 @@ export const DeploymentCard: React.FC<DeploymentCardProps> = ({
       >
         {hasCommitData && (
           <button
+            type="button"
             onClick={(e) => {
               e.stopPropagation();
-              const url = gitRepositoryLink(deployment.gitProvider, deployment.owner, deployment.repo, deployment.commit.fullHash || deployment.commit.hash);
+              const url = gitRepositoryLink(deployment.gitProvider, deployment.owner, deployment.repo, fullHash || deployment.commit.hash);
               if (url) {
                 window.open(url, "_blank", "noopener,noreferrer");
               } else {
@@ -328,10 +382,11 @@ export const DeploymentCard: React.FC<DeploymentCardProps> = ({
             }}
             className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-mono text-xs text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
           >
-            {deployment.commit.hash.slice(0, 7)}
+            <bdi translate="no">{deployment.commit.hash.slice(0, 7)}</bdi>
             {deployment.owner && deployment.repo && <UiIcon name="arrow-up-right" className="size-3.5" aria-hidden />}
           </button>
         )}
+        {hasCommitData && fullHash?.trim() && <CopyCommitSha key={fullHash} fullHash={fullHash} />}
 
         <DeploymentMenu
           deployment={deployment}

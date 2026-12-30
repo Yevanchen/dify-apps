@@ -122,6 +122,7 @@
     "pending": "قيد الانتظار"
   },
   "card": {
+    "copyCommitSha": "نسخ معرّف SHA الكامل للالتزام",
     "unknownProject": "مشروع غير معروف",
     "versionTitle": "الإصدار {version}",
     "active": "نشط",

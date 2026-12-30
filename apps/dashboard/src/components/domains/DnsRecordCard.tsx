@@ -68,7 +68,7 @@ export default function DnsRecordCard({
         <span className="mt-px shrink-0 rounded-md bg-foreground px-2 py-0.5 text-xs font-bold tracking-wide text-background">
           {record.type}
         </span>
-        <p className="text-sm leading-relaxed text-muted-foreground">{customPurpose ?? purpose}</p>
+        <p className="min-w-0 text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{customPurpose ?? purpose}</p>
       </div>
 
       <div className="space-y-1 px-4 py-3">
@@ -89,14 +89,14 @@ export default function DnsRecordCard({
                   type="button"
                   onClick={() => copy(fqdn, "fqdn")}
                   aria-disabled={copying || undefined}
-                  className="inline-flex items-center gap-1 rounded px-1 py-0.5 font-mono text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+                  className="inline-flex min-w-0 max-w-full items-center gap-1 rounded px-1 py-0.5 text-start font-mono text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
                   title={r.copy}
                 >
-                  {fqdn}
+                  <span translate="no" className="min-w-0 break-all">{fqdn}</span>
                   {isCopied("fqdn", fqdn) ? (
-                    <UiIcon name="check" className="size-3 text-success" />
+                    <UiIcon name="check" className="size-3 shrink-0 text-success" />
                   ) : (
-                    <UiIcon name="copy" className="size-3" />
+                    <UiIcon name="copy" className="size-3 shrink-0" />
                   )}
                 </button>
               </span>
@@ -107,7 +107,6 @@ export default function DnsRecordCard({
           label={r.fieldValue}
           value={record.value}
           placeholder={record.type === "A" ? d.serverIpPlaceholder : undefined}
-          wrap={record.type === "TXT"}
           copied={isCopied("value", record.value)}
           copying={copying}
           onCopy={() => copy(record.value, "value")}
@@ -140,7 +139,6 @@ function FieldRow({
   copied,
   copying,
   onCopy,
-  wrap,
   muted,
 }: {
   label: string;
@@ -150,8 +148,6 @@ function FieldRow({
   copied?: boolean;
   copying?: boolean;
   onCopy?: () => void;
-  /** Long values (TXT tokens) wrap instead of truncating. */
-  wrap?: boolean;
   /** Informational value (TTL) — no box emphasis. */
   muted?: boolean;
 }) {
@@ -168,9 +164,9 @@ function FieldRow({
           }`}
         >
           <code
-            className={`min-w-0 flex-1 text-sm ${
+            className={`min-w-0 flex-1 break-all text-sm ${
               muted ? "text-muted-foreground" : "font-medium text-foreground"
-            } ${wrap ? "break-all" : "truncate"}`}
+            }`}
           >
             {value || (
               <span className="font-normal text-muted-foreground/60">{placeholder ?? "—"}</span>
@@ -181,6 +177,7 @@ function FieldRow({
               type="button"
               onClick={onCopy}
               aria-disabled={copying || undefined}
+              aria-label={`${t.deploy.dns.record.copy} · ${label}`}
               className="-me-1 shrink-0 rounded-md p-1 text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
               title={t.deploy.dns.record.copy}
             >
