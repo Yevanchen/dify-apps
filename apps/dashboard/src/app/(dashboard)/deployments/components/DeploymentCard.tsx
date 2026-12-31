@@ -229,11 +229,11 @@ export const DeploymentCard: React.FC<DeploymentCardProps> = ({
   return (
     <div
       onClick={isMenuOpen || isCommitModalOpen ? undefined : onRowClick}
-      className="group relative grid cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 px-4 py-4 transition-colors first:rounded-t-2xl last:rounded-b-2xl hover:bg-muted/35 sm:flex sm:items-center sm:gap-4"
+      className="group relative grid cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 px-4 py-3 transition-colors first:rounded-t-xl last:rounded-b-xl hover:bg-muted/35 sm:flex sm:items-center sm:gap-4"
     >
       {/* Project icon → catalog logo → framework or service icon */}
-      <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-muted/45 transition-colors group-hover:bg-muted/65">
-        <ProjectIcon project={deployment} appTemplateId={appTemplateId} className="size-5" />
+      <div className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted/45 transition-colors group-hover:bg-muted/65">
+        <ProjectIcon project={deployment} appTemplateId={appTemplateId} className="size-4.5" />
       </div>
 
       {/* Main info */}
@@ -250,7 +250,7 @@ export const DeploymentCard: React.FC<DeploymentCardProps> = ({
             <div className="inline-flex shrink-0 items-center gap-1.5">
               {deployment.version != null && (
                 <span
-                  className="rounded-md bg-muted/60 px-1.5 py-0.5 font-mono text-xs font-medium text-muted-foreground"
+                  className="rounded-sm bg-muted/60 px-1.5 py-0.5 font-mono text-[11px] font-medium text-muted-foreground"
                   title={interpolate(t.deployments.card.versionTitle, { version: String(deployment.version) })}
                 >
                   v{deployment.version}
@@ -268,14 +268,15 @@ export const DeploymentCard: React.FC<DeploymentCardProps> = ({
             </div>
           )}
           <span
-            className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-xs font-medium ${statusConfig.bgColor}`}
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[11px] font-medium ${statusConfig.bgColor}`}
             style={{ color: statusConfig.color }}
           >
+            <span className="size-1.5 shrink-0 rounded-full bg-current" aria-hidden />
             {statusLabel}
           </span>
           {deployment.pinned && (
             <span
-              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-warning-bg px-2 py-0.5 text-xs font-medium text-warning"
+              className="inline-flex shrink-0 items-center gap-1 rounded-md bg-warning-bg px-1.5 py-0.5 text-[11px] font-medium text-warning"
               title={t.deployments.card.pinnedTitle}
             >
               <UiIcon name="pin" className="size-2.5" />
@@ -285,7 +286,7 @@ export const DeploymentCard: React.FC<DeploymentCardProps> = ({
           {!deployment.pinned && deployment.artifactRetainedAt && !deployment.isActive &&
             (deployment.status === "success" || deployment.status === "partial_failure") && (
             <span
-              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-muted/40 px-2 py-0.5 text-xs font-medium text-muted-foreground"
+              className="inline-flex shrink-0 items-center gap-1 rounded-md bg-muted/50 px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground"
               title={t.deployments.card.snapshottedTitle}
             >
               <UiIcon name="archive" className="size-2.5" />

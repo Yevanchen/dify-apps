@@ -194,12 +194,12 @@ const DeploymentHistory: React.FC<DeploymentsContentProps> = ({
   return (
     <div>
       {monitoring && <div className="mb-5">{filters}</div>}
-      {monitoring && <DeploymentOverview summary={summary} loading={isLoading} days={days} projects={projects}
+      {monitoring && <DeploymentOverview summary={summary} loading={isLoading} days={days} activeFilter={filter} projects={projects}
         onDaysChange={days => setQuery(previous => ({ ...previous, days, page: 1 }))}
         onFilterChange={filter => setQuery(previous => ({ ...previous, filter, page: 1 }))}
         onProjectChange={selectedProjectId => setQuery(previous => ({ ...previous, selectedProjectId, filter: "all", page: 1 }))}
         onRefresh={refreshDeployments} />}
-      {monitoring && <h2 className="mb-3 text-base font-medium">{t.deployments.monitoring.history}</h2>}
+      {monitoring && <h2 className="mb-2.5 text-[13px] font-semibold text-foreground">{t.deployments.monitoring.history}</h2>}
       {/* Header */}
       {!hideHeader && (
         <div className="mb-6">

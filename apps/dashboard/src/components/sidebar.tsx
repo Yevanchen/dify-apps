@@ -12,7 +12,7 @@ import { authClient, signOut } from "@/lib/auth-client";
 import { useTheme } from "@/components/theme-provider";
 import { ThemeIcon } from "@/components/theme-icon";
 import { useBrandName, useI18n, interpolate } from "@/components/i18n-provider";
-import { Logo } from "@/components/logo";
+import { BrandLockup, Logo } from "@/components/logo";
 import { useAuth } from "@/context/AuthContext";
 import { usePlatform } from "@/context/PlatformContext";
 import { DismissiblePopover } from "@/components/ui/Popover";
@@ -75,15 +75,15 @@ function SearchRow({ collapsed, onOpen }: { collapsed: boolean; onOpen: () => vo
       aria-haspopup="dialog"
       aria-keyshortcuts="Meta+K Control+K"
       onClick={onOpen}
-      className={`mb-4 flex h-9 w-full items-center rounded-xl text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary ${
-        collapsed ? "justify-center" : "gap-2.5 bg-muted/50 px-3"
+      className={`mb-3 flex h-8 w-full items-center rounded-md text-[13px] text-muted-foreground transition-colors focus-visible:outline-2 focus-visible:outline-primary ${
+        collapsed ? "justify-center hover:bg-muted/60 hover:text-foreground" : "gap-2 border border-border/80 bg-background/60 px-2.5 hover:bg-muted/60 hover:text-foreground"
       }`}
     >
-      <UiIcon name="search" className="size-4 shrink-0" aria-hidden="true" />
+      <UiIcon name="search" className="size-3.5 shrink-0" aria-hidden="true" />
       {!collapsed && (
         <>
           <span className="me-auto truncate">{label}</span>
-          <kbd dir="ltr" className="shrink-0 rounded-md border border-border/60 px-1.5 py-0.5 text-xs">
+          <kbd dir="ltr" className="shrink-0 rounded-sm border border-border/80 bg-card px-1.5 py-0.5 font-mono text-[11px] leading-none text-muted-foreground">
             {shortcut}
           </kbd>
         </>
@@ -302,7 +302,7 @@ export function Sidebar({
           key={item.key}
           href={item.href}
           onClick={() => setOrgsOpen(false)}
-          className="flex w-full items-center gap-2 rounded-xl px-2 py-2 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
+          className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
         >
           <UiIcon name={item.icon} className="size-4 shrink-0" />
           <span className="truncate">{label(item.key)}</span>
@@ -311,11 +311,11 @@ export function Sidebar({
       <button
         type="button"
         disabled
-        className="flex w-full cursor-not-allowed flex-wrap items-center gap-2 rounded-xl px-2 py-2 text-[13px] font-medium text-muted-foreground"
+        className="flex w-full cursor-not-allowed flex-wrap items-center gap-2 rounded-md px-2 py-1.5 text-[13px] font-medium text-muted-foreground"
       >
         <UiIcon name="grid" className="size-4 shrink-0" />
         Dify Portal
-        <span className="ms-auto rounded-md bg-muted px-1.5 py-0.5 text-xs">
+        <span className="ms-auto rounded-sm bg-muted px-1.5 py-0.5 text-[11px]">
           {t.dashboard.pages.apps.comingSoon}
         </span>
       </button>
@@ -325,28 +325,25 @@ export function Sidebar({
   return (
     <aside
       id="dashboard-sidebar"
-      className={`my-3 ms-3 flex shrink-0 flex-col rounded-2xl border border-border/50 bg-card transition-[width] duration-200 overflow-hidden ${
-        collapsed ? "w-[72px]" : "w-[260px]"
+      className={`flex h-full shrink-0 flex-col border-e border-border bg-card transition-[width] duration-200 overflow-hidden ${
+        collapsed ? "w-[60px]" : "w-[240px]"
       }`}
     >
       {/* ── Header ───────────────────────────────────────────── */}
       <div
-        className={`app-sidebar-header flex items-center px-5 py-6 ${collapsed ? "flex-col gap-3 pb-3" : "justify-between"}`}
+        className={`app-sidebar-header flex shrink-0 items-center border-b border-border/80 ${
+          collapsed ? "flex-col gap-2 px-2 py-3" : "h-13 justify-between px-3.5"
+        }`}
       >
-        <div className="flex items-center gap-2.5 min-w-0">
-          <Logo size={26} className="shrink-0" />
-          {!collapsed && (
-            <span className="text-base font-semibold tracking-tight text-foreground truncate">
-              {brand}
-            </span>
-          )}
+        <div className="flex min-w-0 items-center">
+          {collapsed ? <Logo size={26} /> : <BrandLockup brand={brand} />}
         </div>
 
         {/* Controls */}
-        <div className={`flex items-center ${collapsed ? "flex-col gap-1" : "gap-1"}`}>
+        <div className={`flex items-center gap-0.5 ${collapsed ? "flex-col" : ""}`}>
           <button
             onClick={toggle}
-            className="flex size-8 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
+            className="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
             aria-label={t.auth.toggleTheme}
             title={t.auth.toggleTheme}
           >
@@ -360,7 +357,7 @@ export function Sidebar({
             aria-expanded={!collapsed}
             aria-controls="dashboard-sidebar"
             title={collapsed ? t.dashboard.sidebar.expand : t.dashboard.sidebar.collapse}
-            className="flex size-8 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
+            className="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
           >
             {mobileOpen ? <UiIcon name="close" className="size-4" /> : collapsed ? (
               <UiIcon name="sidebar-open" className="size-4 rtl:rotate-180" />
@@ -371,21 +368,27 @@ export function Sidebar({
         </div>
       </div>
 
-      <div className="mx-3 h-px bg-border/60" />
-
       {/* ── Nav sections ────────────────────────────────────────── */}
       <div className="relative flex-1 min-h-0">
-        <nav className="h-full overflow-y-auto px-3 pt-3 pb-12">
+        <nav className="h-full overflow-y-auto px-2.5 pt-2.5 pb-10">
           {onOpenSearch && <SearchRow collapsed={collapsed} onOpen={onOpenSearch} />}
           {navSections.map(({ section, items }, si) => (
-            <div key={section ?? si} className={si > 0 ? "mt-5" : undefined}>
+            <div
+              key={section ?? si}
+              className={
+                si > 0
+                  ? collapsed
+                    ? "mt-3 border-t border-border/60 pt-3"
+                    : "mt-4"
+                  : undefined
+              }
+            >
               {!collapsed && section && (
-                <p className="mb-2 px-2 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground/60">
+                <p className="mb-1 px-2 text-[11px] font-medium uppercase tracking-wider text-muted-foreground/70">
                   {sectionLabel(section)}
                 </p>
               )}
-              {collapsed && si > 0 && <div className="my-3 mx-2 h-px bg-border/60" />}
-              <div className="space-y-1">
+              <div className="space-y-0.5">
                 {items.map((item) => {
                   const { key, href, icon: Icon } = item;
                   const active = isNavItemActive(item, pathname, null);
@@ -402,11 +405,11 @@ export function Sidebar({
                       title={collapsed ? (attentionLabel ?? label(key)) : undefined}
                       aria-label={attentionLabel}
                       aria-current={active ? "page" : undefined}
-                      className={`th-nav-item relative flex items-center rounded-xl px-3 py-2.5 text-[15px] font-medium transition-colors ${
-                        collapsed ? "justify-center" : "gap-3"
+                      className={`th-nav-item relative flex h-8 items-center rounded-md px-2.5 text-[13.5px] font-medium transition-colors ${
+                        collapsed ? "justify-center px-0" : "gap-2.5"
                       }`}
                     >
-                      <UiIcon name={Icon} className="size-5 shrink-0" />
+                      <UiIcon name={Icon} className="size-4 shrink-0" />
                       {!collapsed && (
                         <span className="flex-1 truncate">{label(key)}</span>
                       )}
@@ -415,10 +418,11 @@ export function Sidebar({
                         <span
                           className={[
                             "shrink-0 tabular-nums",
-                            collapsed ? "absolute -end-0.5 -top-0.5 min-w-4 text-center text-[10px]" : "text-[13px]",
                             attentionBadge
-                              ? `rounded-full bg-danger/10 py-0.5 text-danger ${collapsed ? "px-1" : "px-2"}`
-                              : "text-muted-foreground/45",
+                              ? collapsed
+                                ? "absolute -end-0.5 -top-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-danger-bg px-1 text-[10px] font-medium text-danger"
+                                : "inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-danger-bg px-1.5 text-[11px] font-medium text-danger"
+                              : "text-xs text-muted-foreground/70",
                           ].join(" ")}
                         >
                           {count}
@@ -431,69 +435,51 @@ export function Sidebar({
             </div>
           ))}
         </nav>
-        {/* Fade the bottom of the scroll into the sidebar bg so the list ends
-            smoothly behind the CTA instead of cutting off hard. */}
-        {/* Fade masks nav overflow scrolling under the button. --card is a
-            white-based translucent token, so the default fades toward
-            transparent-WHITE — fine on light, but a light sheen on the mid-gray
-            dim card and invisible on the near-black dark card. Use the solid
-            card hue in dim AND dark so the ramp stays the card's own color. */}
-        {/* Scroll fade. ONE gradient for every theme: --th-card-on-page is the
-            opaque composite of this card over the page, so the fade starts at
-            exactly the surface behind it. The per-theme variants this replaces
-            faded from --th-card-bg-solid (the MODAL surface) — #060606 in dark
-            against a real sidebar of #0d0d0d, i.e. a black band. */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[var(--th-card-on-page)] to-transparent" />
+        {/* Scroll fade composites cleanly over the solid sidebar surface. */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-[var(--th-card-on-page)] to-transparent" />
       </div>
 
       {/* ── Primary action ──────────────────────────────────── */}
-      <div className="px-3 pb-2">
+      <div className="px-2.5 pb-2.5">
         <Link
           href="/library"
           title={collapsed ? t.dashboard.nav["new-project"] : undefined}
-          className="th-btn-accent flex items-center justify-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold transition-all overflow-hidden hover:brightness-110"
+          className="flex h-8 w-full items-center justify-center gap-1.5 rounded-md bg-primary px-2.5 text-[13px] font-medium text-primary-foreground transition-colors hover:bg-[var(--th-btn-bg-hover)] overflow-hidden"
         >
-          <UiIcon name="plus" className="size-4" />
-          {!collapsed && <span>{t.dashboard.nav["new-project"]}</span>}
+          <UiIcon name="plus" className="size-4 shrink-0" />
+          {!collapsed && <span className="truncate">{t.dashboard.nav["new-project"]}</span>}
         </Link>
       </div>
 
       {/* ── Account / Org switcher ──────────────────────────── */}
-      <div className="px-3 pb-4 pt-1">
-        <div className="mx-2 mb-3 h-px bg-border/60" />
-        {!collapsed && (
-          <p className="mb-2 px-2 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground/60">
-            {t.dashboard.nav.sections.account}
-          </p>
-        )}
-
+      <div className="border-t border-border/80 p-2">
         {showOrgSwitcher ? (
           <DismissiblePopover open={orgsOpen} onOpenChange={setOrgsOpen} className="relative">
-            {/* Trigger — current org + chevron, Cloudflare-style */}
+            {/* Trigger — current org + chevron */}
             <button
               type="button"
               onClick={() => setOrgsOpen((v) => !v)}
-              className={`group flex w-full items-center rounded-xl px-2 py-2 text-start transition-colors hover:bg-foreground/[0.06] ${
-                collapsed ? "justify-center" : "gap-3"
+              className={`group flex w-full items-center rounded-md px-2 py-1.5 text-start transition-colors hover:bg-foreground/[0.06] ${
+                collapsed ? "justify-center" : "gap-2.5"
               }`}
               aria-haspopup="dialog"
               aria-expanded={orgsOpen}
               title={collapsed ? activeOrg?.name : undefined}
             >
               {/* Org avatar / initial */}
-              {activeOrg?.id === `org_${user?.id}` ? <UserAvatar image={user?.image} name={displayName} /> : (
-                <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-foreground/[0.08] text-sm font-semibold uppercase text-foreground">
-                  {activeOrg?.name?.[0] ?? <UiIcon name="building" className="size-4" />}
+              {activeOrg?.id === `org_${user?.id}` ? <UserAvatar image={user?.image} name={displayName} className="size-7 text-xs" /> : (
+                <div className="flex size-7 shrink-0 items-center justify-center rounded-md bg-foreground/[0.08] text-xs font-semibold uppercase text-foreground">
+                  {activeOrg?.name?.[0] ?? <UiIcon name="building" className="size-3.5" />}
                 </div>
               )}
 
               {!collapsed && (
                 <>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[14px] font-semibold leading-tight text-foreground">
+                    <p className="truncate text-[13px] font-medium leading-tight text-foreground">
                       {activeOrg?.name ?? t.chrome.sidebar.workspaceFallback}
                     </p>
-                    <p className="truncate text-[12px] leading-tight text-muted-foreground">
+                    <p className="truncate text-[11px] leading-tight text-muted-foreground">
                       {orgs.length > 1
                         ? interpolate(t.chrome.sidebar.workspacesCount, {
                             count: String(orgs.length),
@@ -501,7 +487,7 @@ export function Sidebar({
                         : displayEmail}
                     </p>
                   </div>
-                  <UiIcon name="chevrons-up-down" className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" />
+                  <UiIcon name="chevrons-up-down" className="size-3.5 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" />
                 </>
               )}
             </button>
@@ -509,13 +495,13 @@ export function Sidebar({
             {/* Popover — shown to the side when collapsed, above when expanded */}
             {orgsOpen && (
               <div
-                className={`absolute z-50 overflow-hidden rounded-2xl border border-border/50 bg-popover shadow-[var(--th-dropdown-shadow)] ${
+                className={`absolute z-50 overflow-hidden rounded-xl border border-border bg-popover shadow-[var(--th-dropdown-shadow)] ${
                   collapsed ? "start-full bottom-0 ms-2 w-72" : "start-0 end-0 bottom-full mb-2"
                 }`}
               >
                 {/* Heading */}
-                <div className="px-3 pt-3 pb-2">
-                  <p className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground/70">
+                <div className="px-3 pt-2.5 pb-1.5">
+                  <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground/70">
                     {t.chrome.sidebar.switchOrganization}
                   </p>
                 </div>
@@ -535,7 +521,7 @@ export function Sidebar({
                           isCurrent ? "bg-foreground/[0.03]" : ""
                         }`}
                       >
-                        <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-foreground/[0.08] text-[12px] font-semibold uppercase text-foreground">
+                        <div className="flex size-7 shrink-0 items-center justify-center rounded-md bg-foreground/[0.08] text-[12px] font-semibold uppercase text-foreground">
                           {o.name?.[0] ?? <UiIcon name="building" className="size-3.5" />}
                         </div>
                         <div className="min-w-0 flex-1">
@@ -544,7 +530,7 @@ export function Sidebar({
                           </p>
                           <p className="mt-0.5 flex items-center gap-1.5 truncate text-[11px] leading-tight text-muted-foreground">
                             {isCurrent && (
-                              <span className="rounded-md bg-foreground/[0.06] px-1.5 py-0.5 font-medium uppercase tracking-wide text-[10px] text-muted-foreground">
+                              <span className="rounded-sm bg-foreground/[0.06] px-1.5 py-0.5 font-medium uppercase tracking-wide text-[10px] text-muted-foreground">
                                 {t.chrome.sidebar.current}
                               </span>
                             )}
@@ -572,12 +558,13 @@ export function Sidebar({
                 </div>
 
                 {/* Account shortcuts (CLI & MCP, Settings, Audit log) + sign out */}
-                <div className="border-t border-border/40 px-2 py-2">
-                  <div className="mb-1 space-y-0.5">
+                <div className="border-t border-border/70 px-1.5 py-1.5">
+                  <div className="space-y-0.5">
                     {accountShortcuts}
                   </div>
-                  <div className="my-1 h-px bg-border/40" />
-                  <div className="flex items-center gap-2.5 rounded-xl px-2 py-1.5">
+                </div>
+                <div className="border-t border-border/70 px-1.5 py-1.5">
+                  <div className="flex items-center gap-2 px-2 py-1.5">
                     <UserAvatar image={user?.image} name={displayInitial} className="size-7 text-[11px]" />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[12px] font-medium leading-tight text-foreground">
@@ -592,7 +579,7 @@ export function Sidebar({
                     type="button"
                     onClick={handleLogout}
                     disabled={loggingOut}
-                    className="mt-1 flex w-full items-center gap-2 rounded-xl px-2 py-2 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground disabled:opacity-50"
+                    className="mt-0.5 flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground disabled:opacity-50"
                   >
                     {loggingOut ? (
                       <UiIcon name="spinner" className="size-4 animate-spin" />
@@ -613,46 +600,47 @@ export function Sidebar({
             <button
               type="button"
               onClick={() => setOrgsOpen((v) => !v)}
-              className={`group flex w-full items-center rounded-xl px-2 py-2 text-start transition-colors hover:bg-foreground/[0.06] ${
-                collapsed ? "justify-center" : "gap-3"
+              className={`group flex w-full items-center rounded-md px-2 py-1.5 text-start transition-colors hover:bg-foreground/[0.06] ${
+                collapsed ? "justify-center" : "gap-2.5"
               }`}
               aria-haspopup="dialog"
               aria-expanded={orgsOpen}
               title={collapsed ? displayName : undefined}
             >
-              <UserAvatar image={user?.image} name={displayInitial} />
+              <UserAvatar image={user?.image} name={displayInitial} className="size-7 text-xs" />
 
               {!collapsed && (
                 <>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[14px] font-medium leading-tight text-foreground">
+                    <p className="truncate text-[13px] font-medium leading-tight text-foreground">
                       {displayName}
                     </p>
-                    <p className="truncate text-[12px] leading-tight text-muted-foreground">
+                    <p className="truncate text-[11px] leading-tight text-muted-foreground">
                       {displayEmail}
                     </p>
                   </div>
-                  <UiIcon name="chevrons-up-down" className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" />
+                  <UiIcon name="chevrons-up-down" className="size-3.5 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" />
                 </>
               )}
             </button>
 
             {orgsOpen && (
               <div
-                className={`absolute z-50 overflow-hidden rounded-2xl border border-border/50 bg-popover shadow-[var(--th-dropdown-shadow)] ${
+                className={`absolute z-50 overflow-hidden rounded-xl border border-border bg-popover shadow-[var(--th-dropdown-shadow)] ${
                   collapsed ? "start-full bottom-0 ms-2 w-64" : "start-0 end-0 bottom-full mb-2"
                 }`}
               >
-                <div className="px-2 py-2">
+                <div className="px-1.5 py-1.5">
                   <div className="space-y-0.5">
                     {accountShortcuts}
                   </div>
-                  <div className="my-1 h-px bg-border/40" />
+                </div>
+                <div className="border-t border-border/70 px-1.5 py-1.5">
                   <button
                     type="button"
                     onClick={handleLogout}
                     disabled={loggingOut}
-                    className="flex w-full items-center gap-2 rounded-xl px-2 py-2 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground disabled:opacity-50"
+                    className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground disabled:opacity-50"
                   >
                     {loggingOut ? (
                       <UiIcon name="spinner" className="size-4 animate-spin" />
@@ -674,7 +662,7 @@ export function Sidebar({
           <button
             onClick={handleLogout}
             disabled={loggingOut}
-            className="mt-2 flex w-full items-center justify-center rounded-xl py-2.5 text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground disabled:opacity-50"
+            className="mt-1.5 flex h-8 w-full items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground disabled:opacity-50"
             title={isDesktop ? t.chrome.sidebar.backToSetup : t.dashboard.user.logout}
           >
             {loggingOut ? (

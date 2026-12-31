@@ -61,18 +61,18 @@ export function IssueSummary({
   );
 
   return (
-    <div className="rounded-2xl border border-border/50 bg-card">
-      <div className="flex items-center gap-3 border-b border-border/50 px-5 py-4">
-        <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted">
-          <UiIcon name="activity" className="size-[18px] text-muted-foreground" />
+    <div className="rounded-xl border border-border/80 bg-card">
+      <div className="flex items-center gap-3 border-b border-border/70 px-4 py-3.5">
+        <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted">
+          <UiIcon name="activity" className="size-4 text-muted-foreground" />
         </div>
         <div className="min-w-0">
-          <h2 className="text-[15px] font-semibold text-foreground">{c.summary.title}</h2>
+          <h2 className="text-sm font-semibold text-foreground">{c.summary.title}</h2>
           <p className="text-xs text-muted-foreground">{c.summary.subtitle}</p>
         </div>
       </div>
 
-      <div className="space-y-5 p-5">
+      <div className="space-y-4 p-4">
         {/* Headline + severity mix as one bar. */}
         <div>
           <div className="flex items-baseline gap-1.5">
@@ -128,7 +128,7 @@ export function IssueSummary({
 
         {/* By area — the blast radius, worst scope first. */}
         {areas.length > 0 && (
-          <div className="border-t border-border/50 pt-4">
+          <div className="border-t border-border/70 pt-3.5">
             <p className="mb-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground/60">
               {c.summary.byArea}
             </p>

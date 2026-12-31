@@ -273,9 +273,9 @@ export function MonitoringHealth() {
         />
       )}
 
-      <div className="flex flex-col gap-3 rounded-2xl border border-border/50 bg-card p-5 sm:flex-row sm:items-center">
+      <div className="flex flex-col gap-3 rounded-xl border border-border/80 bg-card p-4 sm:flex-row sm:items-center">
         <div className="flex min-w-0 flex-1 items-center gap-3">
-          <div className={`flex size-10 items-center justify-center rounded-xl ${partialCoverage ? "bg-warning-bg text-warning" : problems > 0 ? "bg-danger-bg text-danger" : rows.length > 0 ? "bg-success-bg text-success" : "bg-primary/10 text-primary"}`}>
+          <div className={`flex size-9 items-center justify-center rounded-lg ${partialCoverage ? "bg-warning-bg text-warning" : problems > 0 ? "bg-danger-bg text-danger" : rows.length > 0 ? "bg-success-bg text-success" : "bg-primary/10 text-primary"}`}>
             <UiIcon name="activity" className="size-[19px]" />
           </div>
           <div className="min-w-0">
@@ -345,9 +345,9 @@ export function MonitoringHealth() {
       {!loading && rows.length > 0 && (
         <>
           <div className="grid gap-4 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.35fr)]">
-            <div className="rounded-2xl border border-border/50 bg-card p-5">
+            <div className="rounded-xl border border-border/80 bg-card p-4">
               <div className="mb-2">
-                <h3 className="text-[14px] font-semibold text-foreground">{copy.fleetTitle}</h3>
+                <h3 className="text-[13px] font-semibold text-foreground">{copy.fleetTitle}</h3>
                 <p className="text-xs text-muted-foreground">
                   {latestManualScan
                     ? interpolate(copy.currentChecked, { when: timeAgo(latestManualScan.completedAt, t) })
@@ -377,8 +377,8 @@ export function MonitoringHealth() {
               </div>
             </div>
 
-            <div className="rounded-2xl border border-border/50 bg-card p-5">
-              <div className="mb-3 flex items-end justify-between gap-3"><div><h3 className="text-[14px] font-semibold text-foreground">{copy.byServerTitle}</h3><p className="text-xs text-muted-foreground">{copy.byServerSubtitle}</p></div><span className="text-xs tabular-nums text-muted-foreground">{interpolate(copy.serversCount, { n: metrics.serverRows.length })}</span></div>
+            <div className="rounded-xl border border-border/80 bg-card p-4">
+              <div className="mb-3 flex items-end justify-between gap-3"><div><h3 className="text-[13px] font-semibold text-foreground">{copy.byServerTitle}</h3><p className="text-xs text-muted-foreground">{copy.byServerSubtitle}</p></div><span className="text-xs tabular-nums text-muted-foreground">{interpolate(copy.serversCount, { n: metrics.serverRows.length })}</span></div>
               <div style={{ height: Math.max(190, metrics.serverRows.length * 42) }}>
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={metrics.serverRows} layout="vertical" margin={{ top: 4, right: 8, bottom: 4, left: 8 }} barCategoryGap="28%">
@@ -396,22 +396,27 @@ export function MonitoringHealth() {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border/80 bg-border/70 sm:grid-cols-5">
             {statusSlices(metrics.counts, copy).map((slice) => (
               <button
                 key={slice.key}
                 type="button"
                 aria-pressed={filter === slice.key}
                 onClick={() => setFilter(filter === slice.key ? "all" : slice.key)}
-                className={`min-w-0 rounded-xl border px-4 py-3 text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                className={`relative min-w-0 px-3.5 py-3 text-start transition-colors focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
                   filter === slice.key
-                    ? "border-info-solid bg-info-bg hover:border-info"
-                    : "border-border/50 bg-card hover:bg-muted/30"
+                    ? "bg-info-bg/50"
+                    : "bg-card hover:bg-muted/35"
                 }`}
               >
-                <span className="mb-2 block size-2 rounded-full" style={{ backgroundColor: slice.color }} />
+                <span className="mb-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <span className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: slice.color }} />
+                  <span className="truncate">{slice.label}</span>
+                </span>
                 <span className="block text-2xl font-semibold tabular-nums text-foreground">{slice.value}</span>
-                <span className="block break-words text-xs text-muted-foreground">{slice.label}</span>
+                {filter === slice.key && (
+                  <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-0.5 bg-primary" />
+                )}
               </button>
             ))}
           </div>
@@ -426,7 +431,7 @@ export function MonitoringHealth() {
             onChange={(event) => setQuery(event.target.value)}
             aria-label={copy.searchPlaceholder}
             placeholder={copy.searchPlaceholder}
-            className="h-10 min-w-0 grow basis-full rounded-xl border border-border/50 bg-card px-4 text-sm outline-none focus:ring-2 focus:ring-primary/20 md:basis-56"
+            className="h-9 min-w-0 grow basis-full rounded-lg border border-border/80 bg-card px-3 text-[13px] outline-none focus:ring-2 focus:ring-primary/20 md:basis-56"
           />
           <Tabs<HealthFilter>
             ariaLabel={copy.filterLabel}
@@ -435,7 +440,7 @@ export function MonitoringHealth() {
             onChange={setFilter}
             variant="pills"
             size="sm"
-            className="rounded-xl bg-muted/35 p-1"
+            className="rounded-lg border border-border/80 bg-muted/40 p-0.5"
           />
           <Tabs<HealthView>
             ariaLabel={copy.viewLabel}
@@ -444,7 +449,7 @@ export function MonitoringHealth() {
             onChange={setView}
             variant="pills"
             size="sm"
-            className="rounded-xl bg-muted/35 p-1"
+            className="rounded-lg border border-border/80 bg-muted/40 p-0.5"
           />
           {view === "tree" && (servers.length > 1 || servers[0]?.projects.length > 1) && (
             <Button variant="ghost" size="sm" onClick={() => setCollapsed(new Set(anyCollapsed ? [] : groupKeys))}>
@@ -454,7 +459,7 @@ export function MonitoringHealth() {
         </div>
       )}
 
-      <div className="overflow-hidden rounded-2xl border border-border/50 bg-card">
+      <div className="overflow-hidden rounded-xl border border-border/80 bg-card">
         {loading ? (
           <div role="status" className="space-y-4 p-4">
             <span className="sr-only">{copy.loadingSnapshot}</span>

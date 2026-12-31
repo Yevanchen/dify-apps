@@ -8,7 +8,7 @@ import { usePathname } from "next/navigation";
 import { useUpdates } from "./updates/useUpdates";
 import { UpdateCenter } from "./updates/UpdateCenter";
 import { Sidebar } from "./sidebar";
-import { Logo } from "./logo";
+import { BrandLockup } from "./logo";
 import { useBrandName, useI18n } from "./i18n-provider";
 import { SidebarLayoutProvider } from "@/context/SidebarLayoutContext";
 
@@ -65,15 +65,15 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   }, [mobileOpen]);
 
   return <SidebarLayoutProvider><UpdateCenter updates={updates} /><div className="relative flex min-h-0 flex-1 flex-col md:flex-row">
-    <header inert={mobileOpen} className="flex h-14 shrink-0 items-center justify-between border-b border-border/40 px-4 md:hidden">
-      <span className="me-auto flex items-center gap-2.5 text-sm font-semibold text-foreground"><Logo size={24} />{brand}</span>
+    <header inert={mobileOpen} className="flex h-14 shrink-0 items-center justify-between border-b border-border/80 px-4 md:hidden">
+      <BrandLockup brand={brand} size="sm" className="me-auto" />
       <button type="button" onClick={openSearch} aria-label={t.chrome.commandPalette.search}
         aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K"
-        className="flex size-10 items-center justify-center rounded-xl text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary">
+        className="flex size-10 items-center justify-center rounded-lg text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary">
         <UiIcon name="search" className="size-5" aria-hidden="true" />
       </button>
       <button ref={trigger} type="button" onClick={() => setMobileOpen(true)} aria-label={t.dashboard.sidebar.expand}
-        aria-controls="dashboard-navigation" aria-expanded={mobileOpen} className="flex size-10 items-center justify-center rounded-xl text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary">
+        aria-controls="dashboard-navigation" aria-expanded={mobileOpen} className="flex size-10 items-center justify-center rounded-lg text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary">
         <UiIcon name="menu" className="size-5" aria-hidden="true" />
       </button>
     </header>

@@ -76,7 +76,7 @@
 .th-card {
   background-color: var(--th-card-bg);
   border: 1px solid var(--th-card-bd);
-  border-radius: 1rem;
+  border-radius: var(--radius-card);
   box-shadow: var(--th-card-shadow);
   transition: border-color .2s;
 }

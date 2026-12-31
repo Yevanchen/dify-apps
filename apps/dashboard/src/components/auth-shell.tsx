@@ -5,7 +5,7 @@ import { Icon as UiIcon } from "@repo/ui/icons";
 import { useTheme } from "@/components/theme-provider";
 import { ThemeIcon } from "@/components/theme-icon";
 import { useBrandName, useI18n } from "@/components/i18n-provider";
-import { Logo } from "@/components/logo";
+import { BrandLockup } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 
 /**
@@ -57,10 +57,7 @@ export function AuthShell({
               <UiIcon name="arrow-left" className="size-4 rtl:rotate-180" />
             </Button>
           )}
-          <Logo size={24} />
-          <span className="text-[16px] font-semibold tracking-tight text-foreground">
-            {brand}
-          </span>
+          <BrandLockup brand={brand} />
         </div>
         <div className="flex items-center gap-1">
           <Button

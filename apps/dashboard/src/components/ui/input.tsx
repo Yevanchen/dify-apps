@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 
 /** Shared appearance for text inputs and form-style select triggers. */
 export const inputVariants = cva(
-  "flex h-11 w-full rounded-xl px-3.5 py-2 text-sm text-[color:var(--th-input-text)] transition-all duration-150 placeholder:text-[color:var(--th-input-placeholder)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--th-input-bd-focus)]/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50",
+  "flex h-11 w-full rounded-lg px-3.5 py-2 text-sm text-[color:var(--th-input-text)] transition-all duration-150 placeholder:text-[color:var(--th-input-placeholder)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--th-input-bd-focus)]/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50",
   {
     variants: {
       variant: {

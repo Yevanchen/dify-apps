@@ -24,7 +24,7 @@ export const DeploymentsList: React.FC<DeploymentsListProps> = ({
   }
 
   return (
-    <div className="rounded-2xl bg-card divide-y divide-border/50">
+    <div className="overflow-hidden rounded-xl border border-border/80 bg-card divide-y divide-border/70">
       {deployments.map((deployment, index) => (
         <DeploymentCard
           key={deployment.id || index}

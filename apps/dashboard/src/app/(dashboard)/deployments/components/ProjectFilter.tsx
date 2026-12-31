@@ -40,70 +40,69 @@ export const ProjectFilter: React.FC<ProjectFilterProps> = ({
     <div className="relative" ref={dropdownRef}>
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="flex h-10 min-w-[170px] items-center justify-between gap-2 rounded-xl border border-border/50 bg-card px-3.5 text-sm font-medium text-foreground/80 transition-colors hover:bg-muted/25"
+        className="flex h-9 min-w-[160px] items-center justify-between gap-2 rounded-lg border border-border/80 bg-card px-3 text-[13px] font-medium text-foreground/85 transition-colors hover:bg-muted/35"
       >
         <div className="flex items-center gap-2">
-          <UiIcon name="layers" className="size-4 text-muted-foreground" />
+          <UiIcon name="layers" className="size-3.5 text-muted-foreground" />
           <span className="truncate">{selectedProject.name}</span>
         </div>
         <UiIcon name="chevron-down"
-          className={`w-4 h-4 text-muted-foreground transition-transform ${isOpen ? 'rotate-180' : ''}`} 
+          className={`size-3.5 text-muted-foreground transition-transform ${isOpen ? 'rotate-180' : ''}`}
         />
       </button>
 
       {isOpen && (
-        <div className="absolute top-full start-0 z-50 mt-2 max-h-96 w-72 overflow-y-auto rounded-xl border border-border/50 bg-popover overflow-hidden">
+        <div className="absolute top-full start-0 z-50 mt-1.5 max-h-96 w-72 overflow-y-auto overflow-hidden rounded-xl border border-border bg-popover shadow-[var(--shadow-floating)]">
           {/* All Projects Option */}
           <button
             onClick={() => {
               onProjectChange("all");
               setIsOpen(false);
             }}
-            className={`flex w-full items-center gap-3 px-4 py-3 text-start text-sm transition-colors ${
+            className={`flex w-full items-center gap-2.5 px-3 py-2 text-start text-[13px] transition-colors ${
               selectedProjectId === "all"
-                ? "bg-primary/10 text-primary font-semibold"
+                ? "bg-muted/60 text-foreground font-medium"
                 : "text-foreground/80 hover:bg-muted/40"
             }`}
           >
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10">
-              <UiIcon name="layers" className="size-4 text-primary" />
+            <div className="flex size-7 shrink-0 items-center justify-center rounded-md bg-muted">
+              <UiIcon name="layers" className="size-3.5 text-foreground" />
             </div>
             <span>{t.deployments.projectFilter.allProjects}</span>
             {selectedProjectId === "all" && (
               <div className="ms-auto">
-                <UiIcon name="check" className="size-4 text-primary" />
+                <UiIcon name="check" className="size-3.5 text-primary" />
               </div>
             )}
           </button>
 
-          {/* Divider */}
-          <div className="h-px bg-border/50 mx-2" />
-
           {/* Individual Projects */}
-          {projects.map((project) => (
-            <button
-              key={project.id}
-              onClick={() => {
-                onProjectChange(project.id);
-                setIsOpen(false);
-              }}
-              className={`flex w-full items-center gap-3 px-4 py-3 text-start text-sm transition-colors ${
-                selectedProjectId === project.id
-                  ? "bg-primary/10 text-primary font-semibold"
-                  : "text-foreground/80 hover:bg-muted/40"
-              }`}
-            >
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border/50 bg-muted/40">
-                <UiIcon name="layers" className="size-4 text-muted-foreground" />
-              </div>
-              <span className="truncate flex-1">{project.name}</span>
-              {selectedProjectId === project.id && (
-                <div className="flex-shrink-0">
-                  <UiIcon name="check" className="size-4 text-primary" />
+          <div className="border-t border-border/70">
+            {projects.map((project) => (
+              <button
+                key={project.id}
+                onClick={() => {
+                  onProjectChange(project.id);
+                  setIsOpen(false);
+                }}
+                className={`flex w-full items-center gap-2.5 px-3 py-2 text-start text-[13px] transition-colors ${
+                  selectedProjectId === project.id
+                    ? "bg-muted/60 text-foreground font-medium"
+                    : "text-foreground/80 hover:bg-muted/40"
+                }`}
+              >
+                <div className="flex size-7 shrink-0 items-center justify-center rounded-md border border-border/70 bg-muted/40">
+                  <UiIcon name="layers" className="size-3.5 text-muted-foreground" />
                 </div>
-              )}
-            </button>
-          ))}
+                <span className="truncate flex-1">{project.name}</span>
+                {selectedProjectId === project.id && (
+                  <div className="flex-shrink-0">
+                    <UiIcon name="check" className="size-3.5 text-primary" />
+                  </div>
+                )}
+              </button>
+            ))}
+          </div>
         </div>
       )}
     </div>

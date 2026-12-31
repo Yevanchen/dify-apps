@@ -33,7 +33,7 @@ export function MonitoringNavigation({
   ];
 
   return (
-    <div ref={navigation} dir={dir} className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4 sm:border-b sm:border-border/50">
+    <div ref={navigation} dir={dir} className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4 sm:border-b sm:border-border/80">
       <Tabs
         tabs={tabs}
         value={value}

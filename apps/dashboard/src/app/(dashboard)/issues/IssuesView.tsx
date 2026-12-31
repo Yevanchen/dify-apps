@@ -394,25 +394,24 @@ export function IssuesView() {
 
   return (
     <PageContainer>
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+      <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 flex-1 basis-64">
           <h1
-            className="text-2xl font-medium text-foreground/80"
-            style={{ letterSpacing: "-0.2px" }}
+            className="text-xl font-semibold tracking-tight text-foreground"
           >
             {c.title}
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground/70">{c.subtitle}</p>
+          <p className="mt-1 text-[13px] text-muted-foreground">{c.subtitle}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <InvestigationLink target={{ kind: "monitoring" }} className="h-10" />
+          <InvestigationLink target={{ kind: "monitoring" }} className="h-8 rounded-lg" />
           {/* Re-scan updates the current issue feed; Health owns its check control. */}
           {showFleet && (
             <button
               type="button"
               onClick={monitoringScan.rescan}
               disabled={rescanning || !monitoringScan.canRescan}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-border/60 bg-card px-4 py-2.5 text-[13px] font-medium text-foreground transition-colors hover:bg-muted/50 disabled:opacity-60"
+              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-border/80 bg-card px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted/50 disabled:opacity-60"
             >
               {rescanning ? (
                 <UiIcon name="spinner" className="size-4 animate-spin" />
@@ -642,21 +641,21 @@ export function IssuesView() {
                 <EmptyIssues filtered={false} resolved={tab === "resolved"} />
               ) : (
                 <>
-                  <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+                  <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
                     <div className="relative w-full sm:flex-1 sm:min-w-[220px]">
                       <UiIcon
                         name="search"
-                        className="pointer-events-none absolute start-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                        className="pointer-events-none absolute start-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
                       />
                       <input
                         type="text"
                         placeholder={c.filters.searchPlaceholder}
                         value={queryDraft}
                         onChange={(e) => onQueryChange(e.target.value)}
-                        className="h-10 w-full rounded-xl border border-border/50 bg-card ps-10 pe-4 text-sm text-foreground transition-all placeholder:text-muted-foreground focus:border-primary/20 focus:outline-none focus:ring-2 focus:ring-primary/20"
+                        className="h-9 w-full rounded-lg border border-border/80 bg-card ps-9 pe-3 text-[13px] text-foreground transition-colors placeholder:text-muted-foreground focus:border-input focus:outline-none focus:ring-2 focus:ring-primary/20"
                       />
                     </div>
-                    <div className="inline-flex max-w-full shrink-0 flex-wrap items-center gap-1 rounded-xl bg-muted/35 p-1">
+                    <div className="inline-flex h-9 max-w-full shrink-0 flex-wrap items-center gap-0.5 rounded-lg border border-border/80 bg-muted/40 p-0.5">
                       {SEVERITY_FILTERS.map((f) => {
                         const n = facetCount(f);
                         return (
@@ -664,10 +663,10 @@ export function IssuesView() {
                             key={f}
                             type="button"
                             onClick={() => setSeverity(f)}
-                            className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3.5 text-[12px] font-medium transition-colors ${
+                            className={`inline-flex h-full items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors ${
                               severity === f
-                                ? "border border-border/60 bg-card text-foreground"
-                                : "text-muted-foreground hover:bg-background/60 hover:text-foreground"
+                                ? "bg-card text-foreground shadow-[0_1px_2px_var(--color-shadow-shadow-3)]"
+                                : "text-muted-foreground hover:text-foreground"
                             }`}
                           >
                             {c.filters[f]}

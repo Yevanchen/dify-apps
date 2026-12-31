@@ -62,7 +62,7 @@ html:root {
   --th-card-bg: var(--color-components-panel-bg);
   --th-card-on-page: var(--color-components-panel-bg);
   --th-card-bg-solid: var(--color-components-panel-bg);
-  --th-card-bd: var(--color-divider-subtle);
+  --th-card-bd: var(--color-components-panel-border-subtle);
   --th-card-bd-hover: var(--color-divider-deep);
   --th-card-shadow: none;
   --th-overlay: var(--color-background-overlay);
@@ -148,11 +148,11 @@ html:root {
   --border: var(--color-divider-regular);
   --input: var(--color-divider-deep);
   --ring: var(--color-state-accent-solid);
-  --radius: var(--radius-card);
+  --radius: var(--radius-control);
 }
 
-/* Selected rail entry: Dify accent tint instead of a neutral wash. */
+/* Selected rail entry: quiet neutral wash matching modern developer consoles. */
 html .th-nav-item[aria-current="page"] {
-  color: var(--color-text-accent);
-  background-color: var(--color-state-accent-active);
+  color: var(--color-text-primary);
+  background-color: var(--color-state-base-hover);
 }

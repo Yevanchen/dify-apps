@@ -129,7 +129,7 @@ export function Tabs<K extends string>({
           ? "grid grid-cols-2 items-stretch overflow-y-auto"
           : orientation === "vertical"
             ? "flex flex-col items-stretch overflow-y-auto"
-            : ["flex items-center overflow-x-auto", !filled && "border-b border-border/50"],
+            : ["flex items-center overflow-x-auto", !filled && "border-b border-border/80"],
         !stacked && fullWidth && "justify-between",
         className,
       )}
@@ -138,17 +138,17 @@ export function Tabs<K extends string>({
         const active = key === value;
         const className = cn(
           "relative inline-flex min-w-0 shrink-0 items-center gap-2 whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/40",
-          size === "sm" ? "px-3 text-xs" : "px-4 text-sm",
+          size === "sm" ? "px-2.5 text-xs" : "px-3 text-[13px]",
           !stacked && filled && fullWidth && centered && ["grow", size === "sm" && "gap-1.5 px-0.5"],
           centered && "justify-center",
-          variant === "pills" && !stacked ? "py-2" : "py-2.5",
+          variant === "pills" && !stacked ? "py-1.5" : "py-2",
           filled
-            ? ["rounded-xl text-start", active
-              ? "bg-muted font-medium text-foreground"
-              : "text-muted-foreground hover:bg-muted hover:text-foreground"]
+            ? ["rounded-md text-start", active
+              ? "bg-card font-medium text-foreground shadow-[0_1px_2px_var(--color-shadow-shadow-3)]"
+              : "text-muted-foreground hover:text-foreground"]
             : ["font-medium", active
               ? "text-foreground"
-              : "text-muted-foreground hover:text-foreground/70"],
+              : "text-muted-foreground hover:text-foreground"],
         );
         const inner = (
           <>
@@ -156,7 +156,7 @@ export function Tabs<K extends string>({
             {filled ? <span className={cn("min-w-0 truncate", !centered && "flex-1")}>{label}</span> : label}
             {count !== undefined && (
               <span
-                className={`rounded-full px-1.5 py-0.5 text-xs font-medium tabular-nums ${
+                className={`rounded-sm px-1.5 py-0.5 text-[11px] font-medium tabular-nums ${
                   active ? "bg-muted text-foreground" : "bg-muted/60 text-muted-foreground"
                 }`}
               >
@@ -164,8 +164,8 @@ export function Tabs<K extends string>({
               </span>
             )}
             {active && !filled && (
-              // Align the underline with the label inside the tab's padding.
-              <span className={`absolute bottom-0 h-0.5 rounded-full bg-primary ${size === "sm" ? "start-3 end-3" : "start-4 end-4"}`} />
+              // Flush underline along the tab bar bottom seam.
+              <span className={`absolute bottom-0 h-[2px] bg-primary ${size === "sm" ? "start-2.5 end-2.5" : "start-3 end-3"}`} />
             )}
           </>
         );

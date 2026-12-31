@@ -3,7 +3,7 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Logo } from "@/components/logo";
+import { BrandLockup } from "@/components/logo";
 import { cn } from "@/lib/utils";
 
 /**
@@ -111,10 +111,7 @@ export function ErrorView({
     <div className="mx-auto flex w-full max-w-md flex-col items-center text-center">
       {/* Brand lockup — same as the auth shell, so a dead end still says where
           you are instead of dropping you on unbranded text. */}
-      <div className="flex items-center gap-2.5">
-        <Logo size={22} />
-        <span className="text-[15px] font-semibold tracking-tight text-foreground">{brand}</span>
-      </div>
+      <BrandLockup brand={brand} size="sm" />
 
       <ErrorIllustration variant={variant} className="mt-6" />
 

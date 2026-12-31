@@ -341,18 +341,19 @@ describe("workload health views", () => {
       ["Down", "Index"], ["Unknown", "Charts"],
     ];
     for (const [label, name] of statuses) {
-      await click(`1${label}`);
-      expect(button(`1${label}`)?.getAttribute("aria-pressed")).toBe("true");
-      expect(button(`1${label}`)?.classList.contains("border-info-solid")).toBe(true);
+      await click(`${label}1`);
+      expect(button(`${label}1`)?.getAttribute("aria-pressed")).toBe("true");
+      expect(button(`${label}1`)?.classList.contains("bg-info-bg/50")).toBe(true);
+      expect(button(`${label}1`)?.querySelector(".bg-primary")).toBeTruthy();
       expect(button("All services")?.getAttribute("aria-pressed")).toBe("false");
       expect(button("Needs attention")?.getAttribute("aria-pressed")).toBe("false");
       expect(container.querySelectorAll('a[href$="/health"]')).toHaveLength(1);
       expect(service(name)).toBeTruthy();
     }
     expect(group("West").textContent).not.toContain("problem");
-    expect(button("1Down")?.getAttribute("aria-pressed")).toBe("false");
-    await click("1Unknown");
-    expect(button("1Unknown")?.getAttribute("aria-pressed")).toBe("false");
+    expect(button("Down1")?.getAttribute("aria-pressed")).toBe("false");
+    await click("Unknown1");
+    expect(button("Unknown1")?.getAttribute("aria-pressed")).toBe("false");
     expect(button("All services")?.getAttribute("aria-pressed")).toBe("true");
     expect(container.querySelectorAll('a[href$="/health"]')).toHaveLength(5);
   });
@@ -364,15 +365,15 @@ describe("workload health views", () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search, "store");
       search.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    await click("1Down");
+    await click("Down1");
     expect(container.textContent).toContain("No services match this filter.");
-    await click("1Healthy");
+    await click("Healthy1");
     expect(group("Store")).toBeTruthy();
     expect(service("Jobs")).toBeUndefined();
     await click("Flat");
     expect(service("Web")).toBeTruthy();
     expect(service("Jobs")).toBeUndefined();
-    await click("1Healthy");
+    await click("Healthy1");
     expect(service("Jobs")).toBeTruthy();
     expect(service("Index")).toBeUndefined();
     expect(search.value).toBe("store");

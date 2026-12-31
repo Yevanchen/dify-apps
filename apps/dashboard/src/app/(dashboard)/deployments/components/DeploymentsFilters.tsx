@@ -73,18 +73,18 @@ export const DeploymentsFilters: React.FC<DeploymentsFiltersProps> = React.memo(
     // ONE row from `sm` up: search grows, the status switch sits beside it instead
     // of below. Wraps (rather than squashing) when a project filter is also present
     // and the viewport is tight; stacks on mobile.
-    <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+    <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
       <div className="relative w-full sm:flex-1 sm:min-w-[220px]">
-        <UiIcon name="search" className="absolute start-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
+        <UiIcon name="search" className="absolute start-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground pointer-events-none" />
         <Input
-          variant="filled"
+          variant="default"
           type="text"
           placeholder={t.deployments.filters.searchPlaceholder}
           aria-label={t.deployments.filters.searchPlaceholder}
           value={localSearchQuery}
           maxLength={200}
           onChange={(e) => handleSearchChange(e.target.value)}
-          className="h-10 bg-muted/60 ps-10 pe-4"
+          className="h-9 rounded-lg border-border/80 bg-card ps-9 pe-3 text-[13px]"
         />
       </div>
       {!isProject && (
@@ -95,22 +95,20 @@ export const DeploymentsFilters: React.FC<DeploymentsFiltersProps> = React.memo(
         />
       )}
 
-      {/* Status switch — same line as the search (shrink-0 so the input yields).
-          Chips scroll horizontally instead of wrapping - on a narrow screen
-          wrapping made the pill row jump to two ragged lines; a single
-          scrollable row keeps the control's height constant. */}
+      {/* Status segmented control — aligned with search and project selector.
+          Scrolls horizontally on narrow screens so height stays constant. */}
       <div className="max-w-full shrink-0 overflow-x-auto scrollbar-hide">
-        <div className="inline-flex items-center gap-1">
+        <div className="inline-flex h-9 items-center gap-0.5 rounded-lg border border-border/80 bg-muted/40 p-0.5">
           {FILTERS.filter(f => !isProject || f.value !== "active").map((f) => (
             <button
               key={f.value}
               type="button"
               aria-pressed={filter === f.value}
               onClick={() => onFilterChange(f.value)}
-              className={`inline-flex h-10 shrink-0 items-center rounded-lg px-4 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
+              className={`inline-flex h-full shrink-0 items-center rounded-md px-2.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
                 filter === f.value
-                  ? "bg-foreground text-background"
-                  : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                  ? "bg-card text-foreground shadow-[0_1px_2px_var(--color-shadow-shadow-3)]"
+                  : "text-muted-foreground hover:text-foreground"
               }`}
             >
               {f.value === "active" ? t.deployments.stats.inProgress : t.deployments.filters[f.value]}
